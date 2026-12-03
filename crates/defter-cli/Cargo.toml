@@ -17,3 +17,5 @@ anyhow.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 clap.workspace = true
+# Slice 1.1 (--print): tokio runtime for the agent loop.
+tokio.workspace = true

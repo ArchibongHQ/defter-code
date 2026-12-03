@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish = false
-description = "DefterCode core library (UI-free) — Phase 0 stubs only"
+description = "DefterCode core library (UI-free) — Phase 1 slices 1.1 llm, 1.3 tools, 1.4 store/memory, 1.5 driver, 1.6 skills, 1.7 safety implemented"
 
 # Phase 0: the stubs use no external crates. The plan §2.2 dependencies
 # (tokio, serde, thiserror, anyhow, tracing) stay pinned at workspace level
@@ -12,3 +12,39 @@ description = "DefterCode core library (UI-free) — Phase 0 stubs only"
 # them, so `cargo build` stays warning-free. Phase 1 slices add them here
 # as they land (1.1 llm, 1.3 tools, 1.4 store, 1.5 driver, 1.6 skills).
 [dependencies]
+# Slice 1.4: SQLite store + FTS5 (rusqlite), error types (thiserror),
+# migration SHA-256 (sha2), UUID v4 session ids (uuid).
+rusqlite.workspace = true
+thiserror.workspace = true
+sha2.workspace = true
+uuid.workspace = true
+# Slice 1.7 (safety): serde for the TOML policy schema, similar for unified
+# diffs, tracing for the decision log, libc for landlock syscalls.
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+similar.workspace = true
+tracing.workspace = true
+libc.workspace = true
+# Slice 1.1 (llm): async-openai 0.43.0 (plan §2.2, features
+# chat-completion + responses, rustls TLS) + futures for its SSE
+# streams. The raw-reqwest fallback uses the workspace reqwest 0.12.
+async-openai = { version = "=0.43.0", features = ["chat-completion", "responses", "rustls"] }
+futures = "0.3"
+# Slice 1.3 (tools): anyhow errors, git2, in-process search (ignore,
+# grep-searcher/regex/matcher, memchr, regex), ropey file splices, reqwest
+# fetch/websearch, tokio process/fs.
+anyhow = { workspace = true }
+git2 = { workspace = true }
+grep-searcher = { workspace = true }
+grep-regex = { workspace = true }
+grep-matcher = { workspace = true }
+ignore = { workspace = true }
+memchr = { workspace = true }
+regex = { workspace = true }
+reqwest = { workspace = true }
+ropey = { workspace = true }
+tokio = { workspace = true }
+
+[dev-dependencies]
+tempfile = "3"

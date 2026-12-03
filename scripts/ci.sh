@@ -29,9 +29,20 @@ echo "== clean-room grep =="
 # class as the plan §1.3 exception ("this plan, the research files"). The
 # shipped-binary requirement is enforced by the separate binary-strings
 # step below, which is the actual release gate.
+# EXCEPTION (deferred-features doc, 3 Dec 2026): docs/deferred/ is excluded
+# for the same reason. docs/deferred/DEFERRED_FEATURES.md must name the
+# comparator harnesses for traceability — that is the point of the document —
+# and it is reference prose, never compiled into the Rust binary. The
+# binary-strings step below remains the release gate.
+# EXCEPTION (grep exclusions, Peter approved 3 Dec 2026 ~20:56 WAT):
+# --exclude-dir=.git — version-control metadata is not source; without it,
+# any historical commit message naming a comparator fails CI forever.
+# --exclude=AGENTS.md — standing-rules prose (same exception class as
+# docs/deferred/: reference prose, never compiled into the Rust binary).
+# The binary-strings step below remains the release gate for both.
 PATTERN="open""code|her""mes|no""us|ze""n|darwin""ian|hon""cho|me""m0"
 if grep -riw -E "$PATTERN" \
-    --exclude-dir=target --exclude-dir=bench --exclude=Cargo.lock . ; then
+    --exclude-dir=target --exclude-dir=bench --exclude-dir=deferred --exclude-dir=.git --exclude=Cargo.lock --exclude=AGENTS.md . ; then
     echo "CI FAIL: clean-room grep found a forbidden name (see above)" >&2
     exit 1
 fi
