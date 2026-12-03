@@ -2,9 +2,13 @@
 //!
 //! The registry is the single entry point for tool execution:
 //! `ToolRegistry::dispatch(&self, call: &ToolCall) -> ToolResult` (async).
-//! Tools are pure execution: approval is checked by the CALLER via
-//! `safety::Policy::decide` (slice 1.7) before dispatch, and `dispatch`
-//! re-checks with the local stub as defence in depth (see `policy.rs`).
+//! Approval is checked by `dispatch` itself, via
+//! `safety::Policy::decide` over the reconciled shipped default policy
+//! (slice 1.5; see `docs/contracts/05-permission-policy.md` §7.5): the
+//! registry holds a `Policy::default_policy()`, overridable per
+//! registry with [`ToolRegistry::with_policy`]. An `Ask` decision is
+//! satisfied by the call's `approved` flag for that call only; a `Deny`
+//! is never overturned.
 //!
 //! Tool names (frozen by `COORDINATION.md`): `bash`, `read`, `write`,
 //! `edit`, `search`, `fetch`, `websearch`, `git`, `question`, `task`,
@@ -33,11 +37,11 @@ use anyhow::anyhow;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::safety::{Decision, Policy};
 use bounding::DEFAULT_MAX_OUTPUT_BYTES;
 use dispatchers::{
     MemoryWebSearchCache, SessionSearcher, SkillLoader, SubagentRunner, WebSearchCache,
 };
-use policy::{Decision, decide_allow_all_except_destructive};
 
 /// Stub status string for the skeleton wiring test (updated by slice 1.3).
 pub fn status() -> &'static str {
@@ -88,6 +92,10 @@ impl ToolCall {
 
 /// The result of one tool execution. `content` is always bounded
 /// (plan §2.5); `truncated`/`truncated_bytes` say how much was omitted.
+/// `timed_out` / `exit_code` are set by the shell-backed tools so the
+/// driver can map a timeout to the protocol's `-32004` error instead of
+/// parsing prose; `policy_rule` is set when the approval gate denied
+/// the call, so the driver can report the firing rule id.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ToolResult {
     pub content: String,
@@ -96,6 +104,17 @@ pub struct ToolResult {
     pub truncated: bool,
     #[serde(default)]
     pub truncated_bytes: u64,
+    /// True when the tool was killed by its timeout (process group
+    /// killed). Only shell-backed tools set this.
+    #[serde(default)]
+    pub timed_out: bool,
+    /// Process exit code, when the tool ran a process that reported one.
+    #[serde(default)]
+    pub exit_code: Option<i64>,
+    /// Id of the permission-policy rule that denied this call, if the
+    /// approval gate denied it (`Ask` without approval, or `Deny`).
+    #[serde(default)]
+    pub policy_rule: Option<String>,
 }
 
 impl ToolResult {
@@ -106,6 +125,9 @@ impl ToolResult {
             duration_ms,
             truncated: false,
             truncated_bytes: 0,
+            timed_out: false,
+            exit_code: None,
+            policy_rule: None,
         }
     }
 
@@ -116,6 +138,9 @@ impl ToolResult {
             duration_ms,
             truncated: false,
             truncated_bytes: 0,
+            timed_out: false,
+            exit_code: None,
+            policy_rule: None,
         }
     }
 }
@@ -175,6 +200,10 @@ pub struct ToolRegistry {
     session_searcher: Option<Arc<dyn SessionSearcher>>,
     web_cache: Arc<dyn WebSearchCache>,
     subagent: Option<Arc<dyn SubagentRunner>>,
+    /// Approval policy for the gate in `dispatch` (slice 1.5 swap:
+    /// `safety::Policy::decide` over the reconciled shipped default).
+    /// Shared by child registries; see [`ToolRegistry::with_policy`].
+    policy: Arc<Policy>,
     /// Depth of this registry in a `task` nesting chain (0 = top level).
     task_depth: u8,
 }
@@ -193,8 +222,23 @@ impl ToolRegistry {
             session_searcher: None,
             web_cache: MemoryWebSearchCache::new(),
             subagent: None,
+            policy: Arc::new(Policy::default_policy()),
             task_depth: 0,
         }
+    }
+
+    /// Override the approval policy used by the `dispatch` gate (e.g.
+    /// the driver loading an operator-supplied policy file). The
+    /// default is the shipped default policy
+    /// (`Policy::default_policy()`).
+    pub fn with_policy(mut self, policy: Policy) -> Self {
+        self.policy = Arc::new(policy);
+        self
+    }
+
+    /// The approval policy this registry gates on.
+    pub fn policy(&self) -> &Policy {
+        &self.policy
     }
 
     /// Plug in slice 1.6's skill loader at integration.
@@ -236,6 +280,7 @@ impl ToolRegistry {
             session_searcher: self.session_searcher.clone(),
             web_cache: self.web_cache.clone(),
             subagent: self.subagent.clone(),
+            policy: self.policy.clone(),
             task_depth: self.task_depth + 1,
         }
     }
@@ -479,20 +524,14 @@ impl ToolRegistry {
         ]
     }
 
-    /// Dispatch one tool call. Approval is checked by the caller via
-    /// `safety::Policy::decide` (slice 1.7) before dispatch; `dispatch`
-    /// re-checks with the local stub (see `policy.rs`) as defence in
-    /// depth.
-    ///
-    /// NOTE (coordinator, 1.3 integration): the swap to
-    /// `safety::Policy::decide` is DEFERRED to slice 1.5, not skipped.
-    /// The safety default policy denies every unmatched tool by contract
-    /// §3 (ordinary `bash`, `git status`, `fetch`, `task` all deny with
-    /// no rule matched), which would break this registry's tested
-    /// behaviour and the loop's ability to run ordinary commands. Slice
-    /// 1.5 owns reconciling the policy default with plan §2.5
-    /// ("deny/ask for destructive actions") and updating these tests
-    /// and the shipped default policy together.
+    /// Dispatch one tool call. The approval gate runs first, via
+    /// `safety::Policy::decide` over this registry's policy (slice 1.5
+    /// swap — the 1.3 stub gate is gone; see contract §7.5 for why the
+    /// shipped default now allows ordinary non-destructive work while
+    /// destructive actions still deny). An `Ask` decision is satisfied
+    /// by the call's `approved` flag for this call only; a `Deny` is
+    /// never overturned. The firing rule id is carried on the returned
+    /// `ToolResult::policy_rule` so the driver can report it.
     pub async fn dispatch(&self, call: &ToolCall) -> ToolResult {
         let started = Instant::now();
         let result = self.dispatch_inner(call, started).await;
@@ -514,25 +553,29 @@ impl ToolRegistry {
             );
         }
         let cwd = self.resolve_cwd(call);
-        // Approval gate (local stub; see the NOTE on `dispatch` above:
-        // the swap to safety::Policy::decide is deferred to slice 1.5,
-        // pending reconciliation of the policy default).
-        match decide_allow_all_except_destructive(
-            &call.name,
-            &call.arguments,
-            &cwd,
-            &self.config.project_root,
-        ) {
+        // Approval gate (slice 1.5 swap): `safety::Policy::decide`
+        // over the reconciled shipped default policy. `decide_as`
+        // returns the firing rule id alongside the decision, so a
+        // denial is always attributable to a rule.
+        let policy_args = gate_args(&call.name, &call.arguments);
+        let record = self.policy.decide_as(None, &call.name, &policy_args, &cwd);
+        match record.decision {
             Decision::Allow => {}
-            Decision::Ask(_reason) if call.approved => {}
+            Decision::Ask(reason) if call.approved => {
+                let _ = reason;
+            }
             Decision::Ask(reason) => {
-                return ToolResult::err(
+                let mut result = ToolResult::err(
                     format!("approval required: {reason} (re-run with approved=true)"),
                     duration(),
                 );
+                result.policy_rule = record.rule_id;
+                return result;
             }
             Decision::Deny(reason) => {
-                return ToolResult::err(format!("denied by policy: {reason}"), duration());
+                let mut result = ToolResult::err(format!("denied by policy: {reason}"), duration());
+                result.policy_rule = record.rule_id;
+                return result;
             }
         }
         let timeout_ms = if call.timeout_ms == 0 {
@@ -630,6 +673,9 @@ impl ToolRegistry {
                     duration_ms: duration(),
                     truncated,
                     truncated_bytes,
+                    timed_out: false,
+                    exit_code: None,
+                    policy_rule: None,
                 }
             }
             Err(e) => ToolResult::err(format!("`read`: {e}"), duration()),
@@ -675,6 +721,9 @@ impl ToolRegistry {
                     duration_ms: duration(),
                     truncated: bounded.truncated,
                     truncated_bytes: bounded.truncated_bytes,
+                    timed_out: false,
+                    exit_code: None,
+                    policy_rule: None,
                 }
             }
             Err(e) => ToolResult::err(format!("`write`: {e}"), duration()),
@@ -737,6 +786,9 @@ impl ToolRegistry {
                     duration_ms: duration(),
                     truncated: bounded.truncated,
                     truncated_bytes: bounded.truncated_bytes,
+                    timed_out: false,
+                    exit_code: None,
+                    policy_rule: None,
                 }
             }
             Err(e) => ToolResult::err(format!("`edit`: {e}"), duration()),
@@ -779,6 +831,9 @@ impl ToolRegistry {
                     duration_ms: duration(),
                     truncated,
                     truncated_bytes: 0,
+                    timed_out: false,
+                    exit_code: None,
+                    policy_rule: None,
                 }
             }
             Err(e) => ToolResult::err(format!("`search`: {e}"), duration()),
@@ -797,6 +852,9 @@ impl ToolRegistry {
                 duration_ms: duration(),
                 truncated,
                 truncated_bytes,
+                timed_out: false,
+                exit_code: None,
+                policy_rule: None,
             },
             Err(e) => ToolResult::err(format!("`fetch`: {e}"), duration()),
         }
@@ -856,6 +914,9 @@ impl ToolRegistry {
                     duration_ms: duration(),
                     truncated,
                     truncated_bytes: 0,
+                    timed_out: false,
+                    exit_code: None,
+                    policy_rule: None,
                 }
             }
             Err(e) => ToolResult::err(format!("`websearch`: {e}"), duration()),
@@ -933,6 +994,9 @@ impl ToolRegistry {
                     duration_ms: duration(),
                     truncated: bounded.truncated,
                     truncated_bytes: bounded.truncated_bytes,
+                    timed_out: false,
+                    exit_code: None,
+                    policy_rule: None,
                 }
             }
             Err(e) => ToolResult::err(format!("`git`: {e}"), duration()),
@@ -947,6 +1011,9 @@ impl ToolRegistry {
                 duration_ms: duration(),
                 truncated: false,
                 truncated_bytes: 0,
+                timed_out: false,
+                exit_code: None,
+                policy_rule: None,
             },
             Err(e) => ToolResult::err(format!("`question`: {e}"), duration()),
         }
@@ -995,6 +1062,9 @@ impl ToolRegistry {
                     duration_ms: duration(),
                     truncated: bounded.truncated,
                     truncated_bytes: bounded.truncated_bytes,
+                    timed_out: false,
+                    exit_code: None,
+                    policy_rule: None,
                 }
             }
             Err(e) => ToolResult::err(format!("`task`: subagent failed: {e}"), duration()),
@@ -1040,6 +1110,9 @@ impl ToolRegistry {
                     duration_ms: duration(),
                     truncated: bounded.truncated,
                     truncated_bytes: bounded.truncated_bytes,
+                    timed_out: false,
+                    exit_code: None,
+                    policy_rule: None,
                 }
             }
             Err(e) => ToolResult::err(format!("`mcp`: {e}"), duration()),
@@ -1086,6 +1159,9 @@ impl ToolRegistry {
                     duration_ms: duration(),
                     truncated: bounded.truncated,
                     truncated_bytes: bounded.truncated_bytes,
+                    timed_out: false,
+                    exit_code: None,
+                    policy_rule: None,
                 }
             }
             None => ToolResult::err(format!("skill `{name}` not found"), duration()),
@@ -1127,8 +1203,49 @@ impl ToolRegistry {
             duration_ms: duration(),
             truncated: bounded.truncated,
             truncated_bytes: bounded.truncated_bytes,
+            timed_out: false,
+            exit_code: None,
+            policy_rule: None,
         }
     }
+}
+
+/// Build the arguments object the approval gate decides on.
+///
+/// Usually the call's own arguments. For `git`, the registry passes
+/// the subcommand in a `subcommand` field, but the policy matcher's
+/// `git` branch reads the `command` argument (contract §2.3: the git
+/// match string is "the git subcommand + args"), so a raw
+/// `{"subcommand": "status"}` call would produce the match string
+/// `"git"` and no `git status*` rule could ever fire. The gate
+/// therefore sees `command` set to `git <subcommand> <args>`; the
+/// call itself is dispatched unchanged (see contract §7.5).
+fn gate_args(tool_name: &str, args: &Value) -> Value {
+    if tool_name != "git" {
+        return args.clone();
+    }
+    let sub = args
+        .get("subcommand")
+        .or_else(|| args.get("command"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
+    let extra = args.get("args").and_then(|v| v.as_str()).unwrap_or("");
+    let command = if extra.is_empty() {
+        format!("git {sub}")
+    } else {
+        format!("git {sub} {extra}")
+    };
+    let mut out = match args {
+        Value::Object(map) => Value::Object(map.clone()),
+        other => other.clone(),
+    };
+    if let Value::Object(map) = &mut out {
+        map.insert(
+            "command".to_string(),
+            Value::String(command.trim().to_string()),
+        );
+    }
+    out
 }
 
 /// Argument helpers: all tolerant of missing/wrong-typed values (the tool

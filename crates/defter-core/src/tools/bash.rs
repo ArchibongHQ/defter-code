@@ -229,6 +229,13 @@ pub fn render_shell_outcome(outcome: &ShellOutcome, command: &str, timeout_ms: u
         duration_ms: outcome.duration_ms,
         truncated: outcome.truncated,
         truncated_bytes: outcome.truncated_bytes,
+        // Set from the outcome here (single source of truth for every
+        // shell-backed path, including `run_shell_with_defaults`): the
+        // driver maps `timed_out` to the protocol's `-32004` error and
+        // reports `exit_code` in the call result.
+        timed_out: outcome.timed_out,
+        exit_code: outcome.exit_code.map(i64::from),
+        policy_rule: None,
     }
 }
 

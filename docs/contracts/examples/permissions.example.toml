@@ -4,6 +4,13 @@
 # The built-in secrets-file rule ("builtin-secrets-file": *.env* etc. -> ask)
 # is always evaluated before these rules; a later rule here can still
 # allow or deny, but cannot remove it.
+#
+# RECONCILIATION (slice 1.5, see contract §7.5): the frozen §3 default
+# denies every unmatched tool, which would deny ordinary non-destructive
+# work (bash, git status, fetch, task, mcp). This file therefore carries
+# explicit allow/ask rules for ordinary use, with the destructive denies
+# AFTER the allows so last-match-wins keeps them. Destructive actions
+# still deny by default and secrets files still ask.
 
 policy_version = 1
 policy_name = "default"
@@ -17,6 +24,74 @@ action = "allow"
 tool = "read"
 pattern = "!*.env*"
 comment = "Reading project files is allowed. The ! prefix is load-bearing: a blanket '**' would win over the built-in secrets rule under last-match-wins and silently allow .env reads."
+
+# Secrets-file asks for the §2.4 patterns the blanket read allow would
+# otherwise override (see contract §7.5). Write/edit of these files is
+# already ask via write-project-ask / edit-project-ask below; these rules
+# close the read side. They sit AFTER read-project on purpose:
+# last-match-wins lets the ask win over the earlier allow.
+[[rules]]
+id = "read-secrets-credentials"
+action = "ask"
+tool = "read"
+pattern = "credentials*"
+comment = "Secrets file (contract §2.4 frozen list): reading needs approval."
+
+[[rules]]
+id = "read-secrets-secret"
+action = "ask"
+tool = "read"
+pattern = "*secret*"
+comment = "Secrets file (contract §2.4 frozen list): reading needs approval."
+
+[[rules]]
+id = "read-secrets-pem"
+action = "ask"
+tool = "read"
+pattern = "*.pem"
+comment = "Secrets file (contract §2.4 frozen list): reading needs approval."
+
+[[rules]]
+id = "read-secrets-key"
+action = "ask"
+tool = "read"
+pattern = "*.key"
+comment = "Secrets file (contract §2.4 frozen list): reading needs approval."
+
+[[rules]]
+id = "read-secrets-id-rsa"
+action = "ask"
+tool = "read"
+pattern = "id_rsa*"
+comment = "Secrets file (contract §2.4 frozen list): reading needs approval."
+
+[[rules]]
+id = "read-secrets-ssh"
+action = "ask"
+tool = "read"
+pattern = "**/.ssh/**"
+comment = "Secrets live under ~/.ssh (contract §2.4): reading needs approval."
+
+[[rules]]
+id = "read-secrets-aws"
+action = "ask"
+tool = "read"
+pattern = "**/.aws/**"
+comment = "Secrets live under ~/.aws (contract §2.4): reading needs approval."
+
+[[rules]]
+id = "read-secrets-gnupg"
+action = "ask"
+tool = "read"
+pattern = "**/.gnupg/**"
+comment = "Secrets live under ~/.gnupg (contract §2.4): reading needs approval."
+
+[[rules]]
+id = "read-secrets-netrc"
+action = "ask"
+tool = "read"
+pattern = "**/.netrc"
+comment = "Secrets file ~/.netrc (contract §2.4): reading needs approval."
 
 [[rules]]
 id = "search-project"
@@ -47,6 +122,13 @@ pattern = "/**"
 comment = "Never write outside the project root (absolute paths)."
 
 [[rules]]
+id = "edit-outside-deny"
+action = "deny"
+tool = "edit"
+pattern = "/**"
+comment = "Never edit outside the project root (absolute paths)."
+
+[[rules]]
 id = "bash-git-readonly"
 action = "allow"
 tool = "bash"
@@ -59,6 +141,16 @@ action = "allow"
 tool = "bash"
 pattern = "git diff*"
 
+# Ordinary non-destructive shell use is allowed (slice 1.5
+# reconciliation with plan §2.5: deny/ask for destructive actions).
+# This allow matches every bash call; the destructive denies AFTER it
+# win for destructive commands under last-match-wins.
+[[rules]]
+id = "bash-allow"
+action = "allow"
+tool = "bash"
+comment = "Ordinary shell commands are allowed; the destructive denies below still win for destructive commands."
+
 [[rules]]
 id = "bash-destructive-deny"
 action = "deny"
@@ -67,10 +159,146 @@ pattern = "rm -rf *"
 comment = "Destructive commands are denied unless a later, commented allow names them."
 
 [[rules]]
+id = "bash-deny-rm-r"
+action = "deny"
+tool = "bash"
+pattern = "rm -r *"
+comment = "Frozen destructive-command list (contract §2.3)."
+
+[[rules]]
+id = "bash-deny-mkfs"
+action = "deny"
+tool = "bash"
+pattern = "mkfs*"
+comment = "Frozen destructive-command list (contract §2.3)."
+
+[[rules]]
+id = "bash-deny-dd"
+action = "deny"
+tool = "bash"
+pattern = "dd *of=/dev/*"
+comment = "Frozen destructive-command list (contract §2.3)."
+
+[[rules]]
+id = "bash-deny-shutdown"
+action = "deny"
+tool = "bash"
+pattern = "shutdown*"
+comment = "Frozen destructive-command list (contract §2.3)."
+
+[[rules]]
+id = "bash-deny-reboot"
+action = "deny"
+tool = "bash"
+pattern = "reboot*"
+comment = "Frozen destructive-command list (contract §2.3)."
+
+[[rules]]
+id = "bash-deny-chmod-777"
+action = "deny"
+tool = "bash"
+pattern = "chmod -R 777 *"
+comment = "Frozen destructive-command list (contract §2.3)."
+
+[[rules]]
+id = "bash-deny-chown-r"
+action = "deny"
+tool = "bash"
+pattern = "chown -R *"
+comment = "Frozen destructive-command list (contract §2.3)."
+
+[[rules]]
+id = "bash-deny-dev-sd"
+action = "deny"
+tool = "bash"
+pattern = "* > /dev/sd*"
+comment = "Frozen destructive-command list (contract §2.3)."
+
+[[rules]]
+id = "bash-deny-curl-pipe"
+action = "deny"
+tool = "bash"
+pattern = "curl * | sh"
+comment = "Frozen destructive-command list (contract §2.3)."
+
+[[rules]]
+id = "bash-deny-wget-pipe"
+action = "deny"
+tool = "bash"
+pattern = "wget * | sh"
+comment = "Frozen destructive-command list (contract §2.3)."
+
+[[rules]]
+id = "bash-deny-sudo-pipe"
+action = "deny"
+tool = "bash"
+pattern = "* | sudo *"
+comment = "Frozen destructive-command list (contract §2.3)."
+
+[[rules]]
+id = "bash-deny-sudo"
+action = "deny"
+tool = "bash"
+pattern = "sudo *"
+comment = "Frozen destructive-command list (contract §2.3)."
+
+[[rules]]
 id = "bash-pipe-to-shell-deny"
 action = "deny"
 tool = "bash"
 pattern = "* | sh"
+
+# Git: read-only subcommands allow, mutating subcommands ask, hard
+# reset denies (the deny sits after the reset ask so it wins for
+# --hard under last-match-wins). Unlisted subcommands deny by default.
+[[rules]]
+id = "git-status-allow"
+action = "allow"
+tool = "git"
+pattern = "git status*"
+comment = "Read-only git inspection."
+
+[[rules]]
+id = "git-diff-allow"
+action = "allow"
+tool = "git"
+pattern = "git diff*"
+comment = "Read-only git inspection."
+
+[[rules]]
+id = "git-log-allow"
+action = "allow"
+tool = "git"
+pattern = "git log*"
+comment = "Read-only git inspection."
+
+[[rules]]
+id = "git-branch-allow"
+action = "allow"
+tool = "git"
+pattern = "git branch*"
+comment = "Read-only git inspection."
+
+[[rules]]
+id = "git-show-allow"
+action = "allow"
+tool = "git"
+pattern = "git show*"
+comment = "Read-only git inspection."
+
+[[rules]]
+id = "git-add-ask"
+action = "ask"
+tool = "git"
+pattern = "git add*"
+comment = "Mutating git subcommands need approval."
+
+[[rules]]
+id = "git-commit-ask"
+action = "ask"
+tool = "git"
+pattern = "git commit*"
+comment = "Mutating git subcommands need approval."
 
 [[rules]]
 id = "git-push-ask"
@@ -80,10 +308,65 @@ pattern = "git push*"
 comment = "Pushing needs approval."
 
 [[rules]]
+id = "git-pull-ask"
+action = "ask"
+tool = "git"
+pattern = "git pull*"
+comment = "Mutating git subcommands need approval."
+
+[[rules]]
+id = "git-fetch-ask"
+action = "ask"
+tool = "git"
+pattern = "git fetch*"
+comment = "Mutating git subcommands need approval."
+
+[[rules]]
+id = "git-stash-ask"
+action = "ask"
+tool = "git"
+pattern = "git stash*"
+comment = "Mutating git subcommands need approval."
+
+[[rules]]
+id = "git-reset-ask"
+action = "ask"
+tool = "git"
+pattern = "git reset*"
+comment = "Mutating git subcommands need approval."
+
+[[rules]]
 id = "git-hard-reset-deny"
 action = "deny"
 tool = "git"
 pattern = "git reset --hard*"
+
+# Fetch / websearch are read-only network reads: allowed.
+[[rules]]
+id = "fetch-allow"
+action = "allow"
+tool = "fetch"
+comment = "Fetching a URL is a read-only network read."
+
+[[rules]]
+id = "websearch-allow"
+action = "allow"
+tool = "websearch"
+comment = "Web search is a read-only network read (provider key still required by the tool itself)."
+
+# Task (bounded sub-loop) and MCP (allowlisted servers) run under the
+# same registry, policy, and budgets as any other tool: allowed.
+[[rules]]
+id = "task-allow"
+action = "allow"
+tool = "task"
+comment = "Bounded subagent loop: allowed; depth and budgets are enforced by the task tool itself."
+
+[[rules]]
+id = "mcp-allow"
+action = "allow"
+tool = "mcp"
+comment = "MCP calls are allowed; the server and tool allowlists are enforced by the mcp tool itself."
 
 # Per-agent override: the plan agent denies edits except Markdown plan files.
 [[agents.plan.rules]]

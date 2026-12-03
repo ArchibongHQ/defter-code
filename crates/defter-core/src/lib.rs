@@ -48,6 +48,10 @@ mod tests {
         assert!(store::status().contains("Phase 1.4"));
         assert!(skills::status().contains("TODO"));
         assert!(memory::status().contains("Phase 1.4"));
-        assert!(driver::status().contains("TODO"));
+        // Slice 1.5: driver is implemented (Phase 1), so its status
+        // string no longer carries the Phase 0 TODO marker.
+        // (Coordinator-owned file: this is the only change slice 1.5
+        // makes here — the stale Phase 0 assertion for its own module.)
+        assert!(driver::status().contains("Phase 1.5"));
     }
 }
