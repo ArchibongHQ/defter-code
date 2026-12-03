@@ -673,12 +673,14 @@ mod tests {
             ToolCall::new("read", serde_json::json!({"path": "a.rs"})),
         )));
         app.apply(UiMessage::Agent(AgentEvent::ToolResult(ToolResult::ok(
-            "contents",
+            "contents".to_string(),
+            0,
         ))));
         app.apply(UiMessage::Agent(AgentEvent::Done(Usage {
             prompt_tokens: 10,
             completion_tokens: 5,
             cached_tokens: 2,
+            ..Default::default()
         })));
         let rows = app.transcript.wrapped_rows(80);
         assert!(rows.iter().any(|r| r.text.contains("hello world")));

@@ -12,9 +12,10 @@ path = "src/main.rs"
 
 # Slice 1.2: ratatui + crossterm + ropey editor + similar diffs, one
 # tokio mpsc channel feeding a single render thread. No LLM call here;
-# defter-core is wired in at integration (slice 1.1 events are stubbed
-# in src/events.rs until then).
+# slice 1.1 wired defter-core in (src/events.rs re-exports the real
+# `defter_core::llm::AgentEvent`).
 [dependencies]
+defter-core = { path = "../defter-core" }
 ratatui.workspace = true
 crossterm.workspace = true
 anyhow.workspace = true

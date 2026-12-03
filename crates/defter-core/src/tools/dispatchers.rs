@@ -1,9 +1,11 @@
 //! Local wiring traits for the tools that call into modules owned by
 //! other Phase 1 slices (skills §1.6, store §1.4, agent loop §1.1).
 //!
-//! The coordinator wires real implementations at integration; until then
-//! the registry runs with `None` for these and the corresponding tools
-//! return an honest "not wired yet" error instead of inventing data.
+//! Slice 1.1 wires the real implementations here:
+//! `SkillIndexLoader` over `skills::SkillIndex` (1.6),
+//! `StoreSessionSearcher` over `store::Store::search_sessions` (1.4),
+//! and the `task` sub-loop via `llm::LoopSubagentRunner` (1.1, in
+//! `llm::agent` — the registry's `with_subagent` takes it).
 //!
 //! The websearch cache is also a trait here: the plan (§2.5) caches
 //! results in SQLite with a TTL, which is slice 1.4's store. The default
@@ -15,6 +17,9 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
+
+use crate::skills::SkillIndex;
+use crate::store::Store;
 
 /// One past-session hit for `session_search` (slice 1.4 defines the real
 /// shape; this is the minimal contract the tool needs).
@@ -58,11 +63,11 @@ pub struct TaskBudget {
 /// implementation; tools themselves never call an LLM (plan §4.2, and
 /// there is no LLM client inside `tools/`).
 pub trait SubagentRunner: Send + Sync {
-    fn run_task(
-        &self,
-        prompt: &str,
+    fn run_task<'a>(
+        &'a self,
+        prompt: &'a str,
         budget: TaskBudget,
-    ) -> Pin<Box<dyn Future<Output = anyhow::Result<String>> + Send + '_>>;
+    ) -> Pin<Box<dyn Future<Output = anyhow::Result<String>> + Send + 'a>>;
 }
 
 /// Cache for websearch results (plan §2.5: cached in SQLite with a TTL).
@@ -70,6 +75,62 @@ pub trait SubagentRunner: Send + Sync {
 pub trait WebSearchCache: Send + Sync {
     fn get(&self, key: &str) -> Option<String>;
     fn put(&self, key: &str, value: String, ttl: Duration);
+}
+
+/// Slice 1.1 wiring: the `skill` tool over the landed 1.6
+/// [`SkillIndex`] (L0 names, L1 body, L2 reference).
+pub struct SkillIndexLoader {
+    index: Arc<SkillIndex>,
+}
+
+impl SkillIndexLoader {
+    pub fn new(index: Arc<SkillIndex>) -> Self {
+        Self { index }
+    }
+}
+
+impl SkillLoader for SkillIndexLoader {
+    fn list_skills(&self) -> Vec<String> {
+        self.index.names()
+    }
+
+    fn load_body(&self, name: &str) -> Option<String> {
+        self.index.load_body(name).ok()
+    }
+
+    fn load_reference(&self, name: &str, path: &str) -> Option<String> {
+        self.index.load_reference(name, path).ok()
+    }
+}
+
+/// Slice 1.1 wiring: the `session_search` tool over the landed 1.4
+/// [`Store::search_sessions`] (FTS5 `MATCH` + recency). A store error
+/// yields no hits (the tool renders "no past sessions match") rather
+/// than inventing data.
+pub struct StoreSessionSearcher {
+    store: Arc<Store>,
+}
+
+impl StoreSessionSearcher {
+    pub fn new(store: Arc<Store>) -> Self {
+        Self { store }
+    }
+}
+
+impl SessionSearcher for StoreSessionSearcher {
+    fn search(&self, query: &str) -> Vec<SessionHit> {
+        self.store
+            .search_sessions(query)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|hit| SessionHit {
+                session_id: hit.session_id,
+                role: hit.role,
+                content: hit.snippet,
+                score: hit.rank as f32,
+            })
+            .collect()
+    }
 }
 
 /// In-memory TTL cache — the default until 1.4's SQLite cache lands.
@@ -116,5 +177,44 @@ mod tests {
         cache.put("k2", "v2".to_string(), Duration::from_millis(1));
         std::thread::sleep(Duration::from_millis(5));
         assert_eq!(cache.get("k2"), None);
+    }
+
+    #[test]
+    fn skill_index_loader_lists_and_loads() {
+        // The bundled seed library (approved seed v1) is the fixture:
+        // it must load, list names, and serve at least one body.
+        let index = Arc::new(crate::skills::load_bundled_library().expect("bundled library loads"));
+        let loader = SkillIndexLoader::new(index);
+        let names = loader.list_skills();
+        assert!(!names.is_empty(), "bundled library must have skills");
+        let first = names[0].clone();
+        assert!(
+            loader.load_body(&first).is_some(),
+            "body for {first} must load"
+        );
+        assert_eq!(loader.load_body("no-such-skill"), None);
+    }
+
+    #[test]
+    fn store_session_searcher_searches_fts5() {
+        let path = std::env::temp_dir().join(format!(
+            "defter-dispatch-search-{}.db",
+            uuid::Uuid::new_v4()
+        ));
+        let store = Arc::new(Store::open(&path).expect("store opens"));
+        let session = store
+            .create_session("foreground", "t", "/tmp")
+            .expect("session");
+        store
+            .record_message(&session, "user", "the zebra migration plan")
+            .expect("record");
+        let searcher = StoreSessionSearcher::new(store);
+        let hits = searcher.search("zebra");
+        assert_eq!(hits.len(), 1, "FTS5 must find the recorded message");
+        assert_eq!(hits[0].session_id, session);
+        assert!(searcher.search("no-such-term-xyz").is_empty());
+        for suffix in ["", "-wal", "-shm", "-journal"] {
+            let _ = std::fs::remove_file(format!("{}{suffix}", path.display()));
+        }
     }
 }

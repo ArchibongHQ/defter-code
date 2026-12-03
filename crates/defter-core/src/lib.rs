@@ -35,7 +35,10 @@ mod tests {
     fn modules_are_present_as_stubs() {
         // Each stub module exposes a `status()` string so the skeleton is
         // wired end-to-end without any feature code.
-        assert!(llm::status().contains("TODO"));
+        // Slice 1.1: llm is implemented (Phase 1); the assertion is
+        // updated here following the slice 1.4 precedent for its own
+        // modules (coordinator-owned file, one-line change).
+        assert!(llm::status().contains("Phase 1.1"));
         // Slice 1.3: tools is implemented (Phase 1); the remaining modules
         // are still Phase 0 stubs. (Coordinator: same one-line pattern as
         // slice 1.4's store/memory update above.)

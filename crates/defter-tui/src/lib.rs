@@ -58,8 +58,9 @@ pub fn smoke_test() -> Result<()> {
     Ok(())
 }
 
-/// Scripted stub agent loop for `--demo-events`: emits fake
-/// [`AgentEvent`]s for a prompt, as slice 1.1's loop will once it lands.
+/// Scripted stub agent loop for `--demo-events`: emits the real
+/// [`AgentEvent`]s (slice 1.1 types) with scripted content, so the
+/// interactive TUI can be exercised without a provider.
 /// No LLM call is made anywhere in the TUI.
 pub async fn demo_events(tx: mpsc::Sender<UiMessage>, prompt: String) {
     let send = |tx: &mpsc::Sender<UiMessage>, ev: AgentEvent| {
@@ -85,12 +86,10 @@ pub async fn demo_events(tx: mpsc::Sender<UiMessage>, prompt: String) {
     tokio::time::sleep(Duration::from_millis(60)).await;
     send(
         &tx,
-        AgentEvent::ToolResult(ToolResult {
-            content: "fn main() {\n    println!(\"hello\");\n}".to_string(),
-            is_error: false,
-            duration_ms: 3,
-            truncated: false,
-        }),
+        AgentEvent::ToolResult(ToolResult::ok(
+            "fn main() {\n    println!(\"hello\");\n}".to_string(),
+            3,
+        )),
     )
     .await;
     tokio::time::sleep(Duration::from_millis(60)).await;
@@ -105,6 +104,7 @@ pub async fn demo_events(tx: mpsc::Sender<UiMessage>, prompt: String) {
             prompt_tokens: 128,
             completion_tokens: 42,
             cached_tokens: 96,
+            ..Default::default()
         }),
     )
     .await;
