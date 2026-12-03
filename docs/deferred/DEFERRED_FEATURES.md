@@ -3,7 +3,7 @@
 **Status:** living document. **Owner:** the DefterCode programme (Peter Archibong,
 Defter Technologies). **Written:** 3 December 2026 (WAT).
 **Purpose:** every feature and item deferred for a later build — from Claude Code,
-Muse, Codex, OpenCode, and Phase 3 / Tier-3 items — documented in the repo with
+Muse, Codex, OpenCode, T3 Code, and Phase 3 / Tier-3 items — documented in the repo with
 enough implementation detail that another Muse, another agent, or DefterCode
 itself can pick it up and implement it, or continue from this session.
 
@@ -24,6 +24,9 @@ extraction passes made 3 December 2026 from the programme's own research files
   OpenCode, REA probe). Extract IDs `A1`…`A12`, `B1`…`B5`, `C1`…`C11`
   (limits / Codex helper / benchmarks).
 - `seed/SEED.md` and `docs/phase0/INTEGRATION.md` in this repo (known Phase 0 limits).
+- `deftercode-t3-rea-2026-12-03/T3_REA.md` (§5 feature-import list, 28 ranked
+  + 7 rejected; §6 gate recommendations) — folded in 3 December 2026.
+  Extract IDs `T3-01`…`T3-28` (ranks) and `T3-R1`…`T3-R7` (rejections).
 
 Each entry keeps its extract ID(s) so the claim can be traced back to the source
 file and section. Where the sources give no design, the entry says so explicitly
@@ -166,6 +169,57 @@ so nobody re-files them. §10 lists the gaps the sources do not give.
   checkpointing after every graph node — do not conflate the two; slice 1.10
   ships first on the snapshot machinery.
 - **Status:** **Moved to Phase 1** (slice 1.10). Not deferred.
+
+### DF-1.03 — Per-turn checkpoints + two-mode rewind (extends slice 1.10)
+- **Source:** T3 Code REA `T3_REA.md` §5 (Rank 1); plan §5 Phase 1
+  amendment note. Extract `T3-01`.
+- **What it does.** Plain: every turn saves a checkpoint, and rewinding
+  to an earlier message offers two choices — restore the workspace files
+  too, or keep the files on disk as they are. Technical: a checkpoint is
+  saved around every turn as hidden, local-only Git refs
+  (`refs/t3/checkpoints/`-style, DefterCode's own ref namespace, never
+  pushed); under any earlier message the user can rewind the conversation,
+  either reverting files or keeping them; the shared-directory refusal
+  (never restore files when another active session shares the directory)
+  and the local-only-never-pushed rule are part of the design.
+- **Why it was deferred, then moved:** it extends the already-approved
+  Phase 1 checkpoints/rewind (DF-1.02, slice 1.10) with the two explicit
+  rewind modes and the local-only ref rule. Folded into slice 1.10's brief
+  before dispatch (3 Dec 2026 ~21:02 WAT) at no extra slice cost.
+- **When scheduled:** Phase 1, slice 1.10 (with DF-1.02).
+- **Implementation:** Phase 1 work — see the plan file and `PHASE1.md`.
+  Builds on slice 1.7 snapshot/rollback + slice 1.10 checkpoint store;
+  checkpoint refs are Git refs under DefterCode's own namespace, excluded
+  from every push path (test asserts this).
+- **Handoff notes:** the Phase 1 coordinator folds this into the 1.10
+  brief at dispatch. Read first: `T3_REA.md` §5 Rank 1. Do not copy the
+  upstream ref name — DefterCode's own namespace.
+- **Status:** **Moved to Phase 1** (slice 1.10, as an extension of
+  DF-1.02). Not deferred.
+
+### DF-1.04 — Plan mode as interaction mode, separate from permission mode
+- **Source:** T3 Code REA `T3_REA.md` §5 (Rank 7); plan §5 Phase 1
+  amendment note. Extract `T3-07`.
+- **What it does.** Plain: Plan is a switch for *how* the agent works,
+  not *what* it may touch — in Plan mode it inspects the repo and lays
+  out a plan before touching any files; the permission mode is a separate
+  switch for what it may do. Technical: Normal vs Plan as an interaction
+  mode, independent of the permission mode (allow/ask/deny) in both the
+  TUI and the driver, so "plan" can never be mistaken for "allowed to
+  write".
+- **Why it was deferred, then moved:** it is a design constraint on the
+  already-approved Phase 1 plan mode (DF-1.01, slice 1.9), not new scope:
+  keep the two switches independent. Folded into slice 1.9's brief before
+  dispatch (3 Dec 2026 ~21:02 WAT).
+- **When scheduled:** Phase 1, slice 1.9 (with DF-1.01).
+- **Implementation:** Phase 1 work — see the plan file and `PHASE1.md`.
+  Two independent switches in the TUI and the driver; plan mode's
+  no-write guarantee is unchanged and is tested independently of the
+  permission mode.
+- **Handoff notes:** the Phase 1 coordinator folds this into the 1.9
+  brief at dispatch. Read first: `T3_REA.md` §5 Rank 7.
+- **Status:** **Moved to Phase 1** (slice 1.9, as a design constraint on
+  DF-1.01). Not deferred.
 
 ---
 
@@ -1304,6 +1358,327 @@ belong to.
 - **Status:** deferred — Phase 1.5 / early Phase 2 (after Phase 1, no graph
   work inside Phase 1).
 
+### DF-2.23 — Inline diff line-selection → review comment into the next prompt
+- **Source:** T3 Code REA `T3_REA.md` §5 (Rank 3). Extract `T3-03`.
+- **What it does.** Plain: select lines in any diff and they drop into
+  the composer as a review-comment chip that becomes part of the next
+  prompt — precise, grounded follow-ups ("fix exactly these lines").
+  Technical: in the Rank 2 diff panel (DF-5.11), selected lines attach
+  as context to the next driver turn as user text, through the existing
+  prompt path — never as a hidden injection.
+- **Why deferred:** Phase 2 — needs the Rank 2 diff panel first, and it
+  is a review-surface refinement, not core loop work.
+- **When scheduled:** Phase 2.
+- **Implementation details.** *Where it fits:* TUI diff panel + driver
+  prompt path. *Build order:* diff panel (DF-5.11) → line selection →
+  chip in composer → user-text attachment. *Tests + acceptance:* a
+  selected line reaches the next turn as user text and nothing else; a
+  comment never auto-approves the fix it requests. *Must NOT break:* one
+  global model-agnostic prompt (the comment is user content, not a prompt
+  change); seed approval; fail-closed rule.
+- **Handoff notes.** Already done: nothing. Read first: `T3_REA.md` §5
+  Rank 3. Open questions: chip rendering in the TUI.
+- **Status:** deferred — Phase 2.
+
+### DF-2.24 — One-button commit / push / PR with generated title, body, changelog
+- **Source:** T3 Code REA `T3_REA.md` §5 (Rank 4). Extract `T3-04`.
+- **What it does.** Plain: one confirmed action commits, pushes and
+  opens a pull request with a generated title, body and changelog; draft
+  PRs and amending an existing PR supported. Technical: TUI action (and
+  driver-visible result) that generates the commit message from the
+  session summary + diff, commits, pushes, and opens the PR; draft first,
+  amend supported; warns before committing straight to the default
+  branch. Stacked PRs are Phase 3 (inside this entry's scope note).
+- **Why deferred:** Phase 2 — an outward Git/host action needing its own
+  confirmation flow, not core loop work.
+- **When scheduled:** Phase 2 (stacked PRs Phase 3).
+- **Implementation details.** *Where it fits:* TUI action + `git2` +
+  host CLI auth already on the machine. *Build order:* message generation
+  → commit → push → PR open, each step confirmed and each failure
+  reported. *Tests + acceptance:* explicit user confirmation every time
+  (never auto-push); a failed push never reports a PR as opened.
+  *Must NOT break:* seed approval; permission policy; fail-closed rule;
+  prompt decisions (generated text is output content, not a prompt
+  change).
+- **Handoff notes.** Already done: nothing. Read first: `T3_REA.md` §5
+  Rank 4. Open questions: host PR creation path (host CLI vs API).
+- **Status:** deferred — Phase 2 (stacked PRs Phase 3).
+
+### DF-2.25 — Commit-message conventions from AGENT.md + strip agent credits on merge
+- **Source:** T3 Code REA `T3_REA.md` §5 (Rank 5). Extract `T3-05`.
+- **What it does.** Plain: commit style follows the repo's own
+  conventions, and agent credit trailers are stripped on merge/squash
+  while human co-authors stay. Technical: small addition to DF-2.24 —
+  read the repo's `AGENT.md` commit conventions (conventional commits or
+  custom instructions) when generating messages; a toggle strips agent
+  `Co-Authored-By` trailers on merge/squash. Commits are Peter's own
+  work — never attributed to the harness identity.
+- **Why deferred:** Phase 2 — rides on DF-2.24.
+- **When scheduled:** Phase 2, with DF-2.24.
+- **Implementation details.** *Where it fits:* commit-message
+  generation in DF-2.24. *Tests + acceptance:* generated messages follow
+  the repo's conventions; no harness identity in trailers. *Must NOT
+  break:* identity context but never secrets (no credential or identity
+  material in generated messages); personalization rule.
+- **Handoff notes.** Already done: skills as `AGENT.md` (Phase 1).
+  Read first: `T3_REA.md` §5 Rank 5.
+- **Status:** deferred — Phase 2.
+
+### DF-2.26 — Permission modes as a user-facing vocabulary (Supervised / Auto-accept edits / Auto / Full access), with fallback-to-ask
+- **Source:** T3 Code REA `T3_REA.md` §5 (Rank 6). Extract `T3-06`.
+- **What it does.** Plain: four per-thread modes describing what the
+  agent may do without asking; if the provider cannot do a mode it falls
+  back to asking; Full access still respects native safety guards.
+  Technical: maps onto DefterCode's existing policy + sandbox as the
+  *displayed* mode — the TUI shows the current mode per session and the
+  driver enforces it; unsupported combinations degrade to asking, never
+  to silent allow. **Default stays restrictive — unlike upstream, where
+  Full access is the new-thread default; DefterCode must not copy that
+  default (see DF-6.19).**
+- **Why deferred:** Phase 2 — a presentation layer over the Phase 1
+  policy, not new enforcement.
+- **When scheduled:** Phase 2.
+- **Implementation details.** *Where it fits:* TUI session header +
+  policy display. *Tests + acceptance:* every mode displays correctly;
+  unsupported combinations fall back to ask. *Must NOT break:*
+  permission policy (modes are a presentation of the existing policy,
+  not a bypass); Jarvis-driver fail-closed rule; one-session approvals
+  (a mode change must not silently extend an approval beyond its
+  session).
+- **Handoff notes.** Already done: the policy itself (Phase 1, slice
+  1.7). Read first: `T3_REA.md` §5 Rank 6.
+- **Status:** deferred — Phase 2.
+
+### DF-2.27 — Worktree-per-thread isolation + auto-cleanup
+- **Source:** T3 Code REA `T3_REA.md` §5 (Rank 8). Extract `T3-08`.
+- **What it does.** Plain: each thread can get its own Git worktree and
+  branch; worktrees are cleaned up after settle/merge/inactivity while
+  protecting uncommitted changes; custom branch naming. Technical:
+  session-isolation option — a session runs in its own worktree/branch
+  (snapshot/rollback already exists; this adds Git-level isolation),
+  with cleanup on settle. Parallel driver sessions stop stepping on each
+  other's files.
+- **Why deferred:** Phase 2 — Git-level isolation on top of the Phase 1
+  snapshot machinery.
+- **When scheduled:** Phase 2 (mid-task handoff is Phase 3, DF-3.14).
+- **Implementation details.** *Where it fits:* session store + `git2`
+  worktrees. *Tests + acceptance:* two sessions in separate worktrees
+  never touch each other's files; cleanup never deletes uncommitted
+  changes. *Must NOT break:* snapshot/rollback semantics; seed approval
+  (worktree creation is a filesystem/Git action needing approval outside
+  an already-approved session); fail-closed rule.
+- **Handoff notes.** Already done: snapshot/rollback (Phase 1, slice
+  1.7). Read first: `T3_REA.md` §5 Rank 8.
+- **Status:** deferred — Phase 2.
+
+### DF-2.28 — Usage dashboard (tokens, cache, cost estimates, per-model breakdown)
+- **Source:** T3 Code REA `T3_REA.md` §5 (Rank 9). Extract `T3-09`.
+- **What it does.** Plain: one page reads session history: tokens,
+  cache savings, breakdown by model, estimated API-equivalent cost;
+  92-day local archive by default; custom model prices/mapping.
+  Technical: read-only TUI usage view over the SQLite session history
+  (per session, per model, token totals, estimated cost), computed
+  locally, no new telemetry. Cheap because the data already exists.
+- **Why deferred:** Phase 2 — a read-only view, not core loop work.
+- **When scheduled:** Phase 2.
+- **Implementation details.** *Where it fits:* TUI usage view over the
+  session store. *Tests + acceptance:* totals match the stored token
+  accounting; no prompt text, file contents, or credentials in any usage
+  row. *Must NOT break:* identity context but never secrets; terse by
+  default (a dashboard page, not chat output).
+- **Handoff notes.** Already done: token accounting in SQLite (Phase 1,
+  slice 1.1). Read first: `T3_REA.md` §5 Rank 9.
+- **Status:** deferred — Phase 2.
+
+### DF-2.29 — Live context-window + usage-limits bars inside the thread
+- **Source:** T3 Code REA `T3_REA.md` §5 (Rank 10). Extract `T3-10`.
+- **What it does.** Plain: small live bars in every thread showing
+  context-window usage and remaining subscription quota. Technical: TUI
+  session header gains a context-usage meter (from the provider loop's
+  token accounting) and, where the provider reports it, a quota meter.
+  Helps Jarvis decide when to checkpoint/compact before the window
+  forces it.
+- **Why deferred:** Phase 2 — display chrome on top of Phase 1
+  accounting.
+- **When scheduled:** Phase 2.
+- **Implementation details.** *Where it fits:* TUI session header.
+  *Tests + acceptance:* meters track the stored accounting. *Must NOT
+  break:* terse by default (meters are chrome, not messages); driver
+  protocol v1.0 (read-only display).
+- **Handoff notes.** Already done: token accounting (Phase 1, slice
+  1.1). Read first: `T3_REA.md` §5 Rank 10.
+- **Status:** deferred — Phase 2.
+
+### DF-2.30 — Thread inbox: pin / settle / archive + auto-settle rules (snooze + auto-settle Phase 3)
+- **Source:** T3 Code REA `T3_REA.md` §5 (Rank 11). Extract `T3-11`.
+- **What it does.** Plain: the session list works like an inbox — pin
+  active sessions, settle finished work (clears the inbox, stays
+  searchable), archive (freezes it); auto-settle after inactivity or
+  when the linked PR merges. Technical: upgrades the session list to a
+  status inbox (working / waiting-approval / waiting-input / done), with
+  settle/archive as explicit session lifecycle states in SQLite. Snooze
+  (until a set time, pops back early if approval is needed) and
+  auto-settle are Phase 3 (DF-3.15).
+- **Why deferred:** Phase 2 — lifecycle states on top of the Phase 1
+  session store.
+- **When scheduled:** Phase 2 (statuses + pin/settle/archive); Phase 3
+  (snooze + auto-settle).
+- **Implementation details.** *Where it fits:* session store lifecycle
+  states + TUI session list. *Tests + acceptance:* settling never
+  discards an unreviewed approval request — it surfaces it first.
+  *Must NOT break:* driver protocol v1.0 (lifecycle states are local
+  session metadata, not protocol changes); fail-closed rule.
+- **Handoff notes.** Already done: session store (Phase 1, slice 1.4).
+  Read first: `T3_REA.md` §5 Rank 11.
+- **Status:** deferred — Phase 2 (snooze + auto-settle Phase 3).
+
+### DF-2.31 — Composer: `@` files, `$` skills, `/` slash commands, model/effort picker
+- **Source:** T3 Code REA `T3_REA.md` §5 (Rank 12). Extract `T3-12`.
+- **What it does.** Plain: the composer supports `@` file references,
+  `$` skill invocation, `/` slash commands, a model selector and a
+  reasoning-effort level. Technical: TUI composer gains the three
+  triggers — `@` attaches a file path as context, `$` invokes a skill
+  from `AGENT.md` skills, `/` runs a built-in command. Model/effort
+  selection only if/when DefterCode gains a second provider; until then
+  the picker is omitted rather than faked.
+- **Why deferred:** Phase 2 — composer ergonomics on top of the Phase 1
+  TUI and skills.
+- **When scheduled:** Phase 2.
+- **Implementation details.** *Where it fits:* TUI composer + skills
+  index. *Tests + acceptance:* each trigger resolves to the right
+  attachment/invocation/command. *Must NOT break:* one global
+  model-agnostic prompt (skills/commands are user-invoked content, not
+  prompt rewrites); one-session approvals; terse by default.
+- **Handoff notes.** Already done: skills as `AGENT.md` (Phase 1, slice
+  1.6); slash palette (Phase 1, slice 1.2). Read first: `T3_REA.md` §5
+  Rank 12.
+- **Status:** deferred — Phase 2.
+
+### DF-2.32 — Activity-log / Zen verbosity modes
+- **Source:** T3 Code REA `T3_REA.md` §5 (Rank 13). Extract `T3-13`.
+- **What it does.** Plain: tool calls collapse into compact summaries;
+  settings show all, hide successful calls, hide all, or Zen mode (only
+  the prompt + final reply, keeping approvals/questions/errors visible).
+  Technical: TUI verbosity control — a per-session display mode that
+  collapses successful tool calls. Directly supports Peter's "terse by
+  default" decision while keeping failures and approvals always visible.
+- **Why deferred:** Phase 2 — display modes on top of the Phase 1 TUI.
+- **When scheduled:** Phase 2.
+- **Implementation details.** *Where it fits:* TUI transcript
+  rendering. *Tests + acceptance:* approvals are never hidden in any
+  mode; ASD-STE100 explanatory text at action points survives collapsing
+  (it is action-point text, not tool-call noise). *Must NOT break:*
+  terse by default (this implements it); approvals must never be hidden.
+- **Handoff notes.** Already done: transcript virtualisation (Phase 1,
+  slice 1.2). Read first: `T3_REA.md` §5 Rank 13.
+- **Status:** deferred — Phase 2.
+
+### DF-2.33 — Global search across sessions (command palette)
+- **Source:** T3 Code REA `T3_REA.md` §5 (Rank 14). Extract `T3-14`.
+- **What it does.** Plain: one search indexes thread titles, projects,
+  branches, user prompts and final replies across every session.
+  Technical: TUI palette searching DefterCode's SQLite session store
+  (titles, prompts, final replies, branches). Cheap, high value for
+  Jarvis-driver mode where sessions accumulate.
+- **Why deferred:** Phase 2 — a search view on top of the Phase 1
+  session store (FTS5 already exists).
+- **When scheduled:** Phase 2.
+- **Implementation details.** *Where it fits:* TUI palette + FTS5
+  session search. *Tests + acceptance:* search finds sessions by title,
+  prompt, or reply; never indexes or displays credential material.
+  *Must NOT break:* identity context but never secrets; driver protocol
+  v1.0.
+- **Handoff notes.** Already done: FTS5 session search (Phase 1, slice
+  1.4). Read first: `T3_REA.md` §5 Rank 14.
+- **Status:** deferred — Phase 2.
+
+### DF-2.34 — Checked-in project config + project actions + layered settings (lifecycle hooks Phase 3)
+- **Source:** T3 Code REA `T3_REA.md` §5 (Rank 15). Extract `T3-15`.
+- **What it does.** Plain: a checked-in config file in the repo root
+  defines project commands (up to 50 actions per project); scripts get
+  project-root/worktree paths; settings resolve in layers (project
+  override → environment → config file → built-in default). Technical:
+  DefterCode gains a checked-in project config file (own schema, own
+  name) for per-repo commands, plus the layered resolution order — the
+  "repo tells the harness how to work with it" pattern, composing with
+  skills-as-`AGENT.md`. Lifecycle hooks (on worktree creation, on
+  settle, stop a dev server on settle) are Phase 3 (DF-3.16).
+- **Why deferred:** Phase 2 — needs the trust model for untrusted repo
+  content first (a checked-in config is untrusted until approved).
+- **When scheduled:** Phase 2 (config + actions + layered settings);
+  Phase 3 (lifecycle hooks).
+- **Implementation details.** *Where it fits:* repo-root config file +
+  settings resolution. *Tests + acceptance:* commands need approval
+  before first run and never run on session start without it; secrets
+  must never live in the checked-in file (document and enforce); a
+  failing setup hook stops the session, never skipped silently. *Must
+  NOT break:* seed approval; permission policy; secrets rule;
+  fail-closed rule.
+- **Handoff notes.** Already done: skills as `AGENT.md` (Phase 1, slice
+  1.6). Read first: `T3_REA.md` §5 Rank 15.
+- **Status:** deferred — Phase 2 (lifecycle hooks Phase 3).
+
+### DF-2.35 — Delegated-task approvals surface inside the parent conversation
+- **Source:** T3 Code REA `T3_REA.md` §5 (Rank 17). Extract `T3-17`.
+- **What it does.** Plain: a delegated subagent's approval card shows up
+  right inside the parent conversation, and typing a reply while it waits
+  declines it and redirects the subagent. Technical: driver rule — any
+  child-task approval is presented in the parent session's stream and
+  answered there; the driver never auto-approves a child.
+- **Why deferred:** Phase 2 — the driver rule now; implementation with
+  subagents in Phase 3 (DF-3.17).
+- **When scheduled:** Phase 2 (rule in driver spec); Phase 3
+  (implementation with subagents).
+- **Implementation details.** *Where it fits:* driver protocol
+  (rule) + subagent tool. *Tests + acceptance:* a child approval
+  appears in the parent stream; a typed reply while waiting declines it.
+  *Must NOT break:* one-session approvals; fail-closed rule;
+  permission policy.
+- **Handoff notes.** Already done: `task` subagent tool (Phase 1, slice
+  1.3). Read first: `T3_REA.md` §5 Rank 17.
+- **Status:** deferred — Phase 2 (implementation Phase 3).
+
+### DF-2.36 — Untrusted-data marking on existing inputs (the tagging pattern, Phase 2 half of Rank 28)
+- **Source:** T3 Code REA `T3_REA.md` §5 (Rank 28). Extract `T3-28`.
+- **What it does.** Plain: any untrusted text entering DefterCode —
+  webhook, pasted content, tool output — is wrapped/marked as untrusted
+  data and must not be able to trigger skills, commands, or approvals.
+  Technical: apply the tagging pattern to existing inputs in Phase 2
+  (the webhook triggers themselves are Phase 3, DF-3.19). `$`/`@`/
+  leading `/` neutralised in untrusted text so it cannot trigger skills
+  or slash commands.
+- **Why deferred:** Phase 2 — builds on the Phase 1 injection scan
+  (slice 1.1b) and generalises it to all untrusted inputs.
+- **When scheduled:** Phase 2.
+- **Implementation details.** *Where it fits:* loop input handling.
+  *Tests + acceptance:* untrusted text wrapped/marked as data cannot
+  trigger a skill, command, or approval; a skill/command trigger
+  injected inside tool output is treated as data (gate test, see §7
+  gate additions from T3 §6 item 9). *Must NOT break:* fail-closed
+  rule; permission policy; one global model-agnostic prompt (untrusted
+  text is data, never instructions).
+- **Handoff notes.** Already done: injection scan + flag (Phase 1, slice
+  1.1b). Read first: `T3_REA.md` §5 Rank 28.
+- **Status:** deferred — Phase 2.
+
+### DF-2.37 — Diff scopes: commits + branch (Phase 2 half of Rank 2)
+- **Source:** T3 Code REA `T3_REA.md` §5 (Rank 2). Extract `T3-02`.
+- **What it does.** Plain: the diff view's remaining two scopes — one
+  local commit at a time, and the full branch vs base — plus search
+  across folded/hidden lines. Technical: extends the DF-5.11 panel
+  (per-turn + uncommitted, proposed Phase 1.5) with the commit and
+  branch scopes.
+- **Why deferred:** Phase 2 — the per-turn + uncommitted scopes come
+  first (DF-5.11); commits + branch are the lower-value half.
+- **When scheduled:** Phase 2.
+- **Implementation details.** *Where it fits:* TUI review panel.
+  *Tests + acceptance:* each scope shows exactly its diff. *Must NOT
+  break:* terse by default (on-demand views, not chat noise); driver
+  protocol v1.0 (read-only view).
+- **Handoff notes.** Already done: nothing (depends on DF-5.11). Read
+  first: `T3_REA.md` §5 Rank 2.
+- **Status:** deferred — Phase 2.
+
 ---
 
 ## §3 — Phase 3 (voice + desktop)
@@ -1653,6 +2028,264 @@ decision 6 (voice TTS — provider API vs local Kokoro).
   Phase 1/2 item without new evidence.
 - **Status:** **rejected for v1 and Phase 2; gated Phase 3+ experiment only**
   (bounded form, explicit approval required).
+
+### DF-3.08 — Subagent cards + Lineage view
+- **Source:** T3 Code REA `T3_REA.md` §5 (Rank 16). Extract `T3-16`.
+- **What it does.** Plain: subagents show cards in the timeline and a
+  Lineage view in thread details (elapsed time, model, effort, tools
+  used). Technical: if/when DefterCode's agent loop delegates to
+  subagents, the TUI shows each child as a card with elapsed time,
+  model, tools used, and its approval requests inline in the parent.
+  Until subagents exist, this is a display contract, not code.
+- **Why deferred:** Phase 3 — needs the subagent loop shape first.
+- **When scheduled:** Phase 3.
+- **Implementation details.** *Where it fits:* TUI timeline + thread
+  details. *Tests + acceptance:* a child's approval is still the parent
+  session's approval, scoped to that session. *Must NOT break:*
+  one-session approvals; terse by default.
+- **Handoff notes.** Already done: `task` subagent tool (Phase 1, slice
+  1.3). Read first: `T3_REA.md` §5 Rank 16.
+- **Status:** deferred — Phase 3.
+
+### DF-3.09 — Portable handoff / mid-thread provider switch (spec in Phase 2, implementation only if multi-provider lands)
+- **Source:** T3 Code REA `T3_REA.md` §5 (Rank 18). Extract `T3-18`.
+- **What it does.** Plain: switching providers runs a budgeted handoff
+  (default cap 16k tokens, tunable 1k–64k) prioritising the original
+  request, recent turns and key command results; the newest prompt is
+  never truncated; private reasoning/tool internals/attachments stay
+  behind, with references for on-demand fetch of exact earlier turns.
+  Technical: the import is the *handoff contract* — budgeted plain-text
+  selection, never replay tool/reasoning state, newest prompt never
+  truncated, on-demand fetch via a thread-reading tool. Write it as a
+  spec now; implement only with multi-provider work.
+- **Why deferred:** Phase 3 — only relevant if DefterCode ever gains a
+  second provider.
+- **When scheduled:** Phase 3 (spec in Phase 2).
+- **Implementation details.** *Where it fits:* session store + provider
+  layer. *Tests + acceptance:* handoff selection excludes secrets; the
+  newest prompt is never truncated. *Must NOT break:* one global
+  model-agnostic prompt (the handoff is context, not a new prompt);
+  identity context but never secrets; driver protocol v1.0 (handoff must
+  be expressible as ordinary context, not a protocol extension).
+- **Handoff notes.** Already done: nothing. Read first: `T3_REA.md` §5
+  Rank 18. Open questions: the second provider itself (separate
+  decision).
+- **Status:** deferred — Phase 3 (spec Phase 2).
+
+### DF-3.10 — Thread forking from a checkpoint + merge-back
+- **Source:** T3 Code REA `T3_REA.md` §5 (Rank 19). Extract `T3-19`.
+- **What it does.** Plain: fork any thread from its latest stable turn
+  or an earlier checkpoint to try another approach without touching the
+  original branch; later merge the context back into a related thread in
+  the same project. Technical: session operation — fork a session at a
+  checkpoint (new session, same worktree lineage or a new worktree) and
+  optionally merge its context back. Builds directly on Rank 1
+  checkpoints (DF-1.03).
+- **Why deferred:** Phase 3 — needs checkpoints (Phase 1) and worktrees
+  (Phase 2) solid first.
+- **When scheduled:** Phase 3.
+- **Implementation details.** *Where it fits:* session store +
+  worktrees. *Tests + acceptance:* the original branch is untouched by
+  the fork. *Must NOT break:* snapshot/rollback semantics; seed approval
+  (a fork that creates files/branches needs approval); driver protocol
+  v1.0.
+- **Handoff notes.** Already done: checkpoints/rewind (Phase 1, slice
+  1.10). Read first: `T3_REA.md` §5 Rank 19.
+- **Status:** deferred — Phase 3.
+
+### DF-3.11 — Issues page + link issue to session
+- **Source:** T3 Code REA `T3_REA.md` §5 (Rank 20). Extract `T3-20`.
+- **What it does.** Plain: browse issues across GitHub/GitLab/Azure/
+  Forgejo/Linear, filter, save views, edit titles/labels/assignees,
+  comment, and link an issue straight to a thread (agents can link/create
+  issues). Technical: TUI issues view backed by the `gh` CLI / host auth
+  already on the machine; linking an issue to a DefterCode session seeds
+  the session with the issue as its task. Read-only browsing first;
+  comments/edits behind explicit confirmation.
+- **Why deferred:** Phase 3 — a host-integration surface, not core loop
+  work.
+- **When scheduled:** Phase 3.
+- **Implementation details.** *Where it fits:* TUI issues view + host
+  CLI. *Tests + acceptance:* creating/commenting on an issue needs
+  approval (outward action). *Must NOT break:* seed approval; identity
+  context but never secrets (host tokens stay in the host CLI, never in
+  DefterCode storage).
+- **Handoff notes.** Already done: nothing. Read first: `T3_REA.md` §5
+  Rank 20.
+- **Status:** deferred — Phase 3.
+
+### DF-3.12 — PR Watch (poll CI, wake the agent on failure/review/conflict)
+- **Source:** T3 Code REA `T3_REA.md` §5 (Rank 21). Extract `T3-21`.
+- **What it does.** Plain: the server polls a linked PR (every 2 min,
+  via the host's change watermark) and wakes the agent if a CI check
+  fails/waits/passes, someone reviews or comments, the branch conflicts,
+  or it drops from a merge queue; the thread stays Working until checks
+  finish. Technical: session watch — after DF-2.24 opens a PR, the
+  session can watch it and re-wake Jarvis on CI failure, review, or
+  conflict, with the session held in Working until checks finish.
+  Polling only, no webhooks required.
+- **Why deferred:** Phase 3 — needs DF-2.24 (PR opening) first.
+- **When scheduled:** Phase 3.
+- **Implementation details.** *Where it fits:* session watch + host
+  polling. *Tests + acceptance:* a watch that cannot reach the host must
+  say so, never report "all green". *Must NOT break:* fail-closed rule;
+  seed approval (waking the agent to act on a review still needs the
+  user's go-ahead for the fix).
+- **Handoff notes.** Already done: nothing. Read first: `T3_REA.md` §5
+  Rank 21.
+- **Status:** deferred — Phase 3.
+
+### DF-3.13 — PR Review Guides (agent-built reading-order tour)
+- **Source:** T3 Code REA `T3_REA.md` §5 (Rank 22). Extract `T3-22`.
+- **What it does.** Plain: an agent inspects a PR diff in a temporary
+  checkout and builds a reading-order tour; important design choices are
+  flagged "Look closely", mechanical renames grouped last, every changed
+  file accounted for; line selections become review comments and "Ask
+  about this stop" opens a thread with that context loaded. Technical: a
+  Jarvis-driven review mode for DefterCode — given a PR/branch, Jarvis
+  produces a reading-order tour of the diff (in a temporary checkout,
+  never the working tree) with "look closely" flags. Reuses the Rank 2
+  diff scopes (DF-5.11) and Rank 3 line comments (DF-2.23).
+- **Why deferred:** Phase 3 — a review mode on top of the diff surfaces.
+- **When scheduled:** Phase 3.
+- **Implementation details.** *Where it fits:* review mode + temporary
+  checkout (read-only work). *Tests + acceptance:* every changed file
+  accounted for in the tour. *Must NOT break:* terse by default (the
+  tour is an on-demand review artifact, not chat output); permission
+  policy.
+- **Handoff notes.** Already done: nothing. Read first: `T3_REA.md` §5
+  Rank 22.
+- **Status:** deferred — Phase 3.
+
+### DF-3.14 — Scheduled tasks (run prompts on a cadence; fresh-session-per-run option)
+- **Source:** T3 Code REA `T3_REA.md` §5 (Rank 23). Extract `T3-23`.
+- **What it does.** Plain: run prompts on a repeating schedule or once;
+  each run lands in a new thread, one ongoing thread, or one thread with
+  a fresh session each run; missed runs execute when the machine comes
+  back. Technical: scheduled driver runs (local scheduler invoking the
+  binary), with the fresh-session-per-run option to keep context bounded.
+  The closest upstream analogue to Jarvis's own scheduled-driver pattern,
+  implemented inside DefterCode's own scheduler rather than copied.
+- **Why deferred:** Phase 3 — scheduling on top of the driver.
+- **When scheduled:** Phase 3.
+- **Implementation details.** *Where it fits:* local scheduler +
+  driver runs. *Tests + acceptance:* a scheduled run's *scope* is
+  approved once at creation; each run still cannot exceed its approved
+  scope, and anything outside it needs a fresh approval. *Must NOT
+  break:* seed approval; fail-closed rule; permission policy.
+- **Handoff notes.** Already done: nothing (Jarvis's own scheduled
+  driver is the pattern, not the implementation). Read first:
+  `T3_REA.md` §5 Rank 23.
+- **Status:** deferred — Phase 3.
+
+### DF-3.15 — Durable Workflows (multi-stage, crash-recovering, human-approval pipelines); design only until Phase 3
+- **Source:** T3 Code REA `T3_REA.md` §5 (Rank 24). Extract `T3-24`.
+- **What it does.** Plain: scripted multi-stage jobs with plain code,
+  human approvals, crash recovery, idempotent start keys, schedules,
+  secret webhook paths, and issue/PR polling; finished steps persisted;
+  failed code steps back off and retry, failed agent steps pause for the
+  user. Technical: a later DefterCode workflow layer — named multi-stage
+  runs (agent step → approval → agent step) with persisted step state
+  and resume-after-crash. Written in Rust as part of the binary, not as
+  a second scripting language.
+- **Why deferred:** Phase 3 — a workflow layer on top of the agent loop.
+- **When scheduled:** Phase 3 (design only until then).
+- **Implementation details.** *Where it fits:* workflow layer in
+  `defter-core`. *Tests + acceptance:* a crashed workflow resumes from
+  the last persisted step, never re-runs a completed side effect.
+  *Must NOT break:* driver protocol v1.0; one-session approvals (each
+  approval step is scoped to its run); fail-closed rule.
+- **Handoff notes.** Already done: nothing. Read first: `T3_REA.md` §5
+  Rank 24.
+- **Status:** deferred — Phase 3 (design only until then).
+
+### DF-3.16 — Multi-repo projects
+- **Source:** T3 Code REA `T3_REA.md` §5 (Rank 26). Extract `T3-26`.
+- **What it does.** Plain: one project/thread can span several repos
+  (folder scan, external folders, workspace files, submodules); one
+  worktree thread checks out a linked worktree per repo on the same
+  branch; review/Git actions still run one repo at a time. Technical:
+  session scope extended from one repo to a declared set of repos, with
+  per-repo worktrees and per-repo diffs. Only after Rank 8 worktrees
+  (DF-2.27) are solid.
+- **Why deferred:** Phase 3 — needs worktrees solid first.
+- **When scheduled:** Phase 3.
+- **Implementation details.** *Where it fits:* session scope +
+  worktrees. *Tests + acceptance:* snapshot/rollback per repo; a repo
+  joins a session only by explicit approval, never by folder scan alone.
+  *Must NOT break:* snapshot/rollback per repo; seed approval per repo;
+  permission policy.
+- **Handoff notes.** Already done: nothing. Read first: `T3_REA.md` §5
+  Rank 26.
+- **Status:** deferred — Phase 3.
+
+### DF-3.17 — Multiple accounts per provider + provider settings panel
+- **Source:** T3 Code REA `T3_REA.md` §5 (Rank 27). Extract `T3-27`.
+- **What it does.** Plain: settings list each provider's account status
+  with enable/disable toggles, flag outdated CLIs with one-click update,
+  and support multiple accounts per provider; ACP registry install with
+  hash verification and native-session import. Technical: only if
+  DefterCode gains multi-provider/multi-account support — a settings
+  surface showing provider account status and toggles. No provider work
+  is in scope before then.
+- **Why deferred:** Phase 3 — gated on the multi-provider decision
+  point (decide then whether this is built or rejected).
+- **When scheduled:** Phase 3, only if multi-provider lands.
+- **Implementation details.** *Where it fits:* settings surface.
+  *Tests + acceptance:* account status display never exposes tokens.
+  *Must NOT break:* identity context but never secrets; driver protocol
+  v1.0.
+- **Handoff notes.** Already done: nothing. Read first: `T3_REA.md` §5
+  Rank 27.
+- **Status:** deferred — Phase 3, gated on multi-provider.
+
+### DF-3.18 — Outside agents over MCP + CLI scripting (MCP Phase 3; CLI scripting Phase 2 if cheap)
+- **Source:** T3 Code REA `T3_REA.md` §5 (Rank 25). Extract `T3-25`.
+- **What it does.** Plain: an MCP endpoint lets outside agents drive
+  threads via OAuth with a per-client permission cap and event
+  subscriptions; a local CLI can start/send/show threads from shell
+  scripts. Technical: DefterCode already has Mode B stdio JSON-RPC for
+  Jarvis — the MCP endpoint is the *generalised* version of that idea.
+  Import the CLI-scripting half first (a thin `defter thread
+  start/send/show` wrapper over the existing driver protocol); the MCP
+  half only if an outside-agent need is approved.
+- **Why deferred:** Phase 3 for the MCP half; the CLI-scripting half is
+  Phase 2 if cheap.
+- **When scheduled:** Phase 3 (MCP); Phase 2 if cheap (CLI scripting).
+- **Implementation details.** *Where it fits:* CLI wrapper over the
+  driver protocol; MCP endpoint (separate). *Tests + acceptance:* Mode B
+  stays the canonical driver interface; MCP must not become a second,
+  divergent driver protocol. *Must NOT break:* frozen driver protocol
+  v1.0; permission policy (per-client caps, default Read only);
+  identity context but never secrets.
+- **Handoff notes.** Already done: Mode B stdio JSON-RPC (Phase 1,
+  slice 1.5). Read first: `T3_REA.md` §5 Rank 25.
+- **Status:** deferred — Phase 3 (MCP); Phase 2 if cheap (CLI scripting).
+
+### DF-3.19 — Webhook automations with untrusted-data tagging (webhook triggers Phase 3; marking Phase 2)
+- **Source:** T3 Code REA `T3_REA.md` §5 (Rank 28). Extract `T3-28`.
+- **What it does.** Plain: webhook-triggered runs with signature
+  verification, field filters, dedup keys, burst coalescing, offline
+  buffering; templated values reach the agent wrapped in untrusted-data
+  tags with `$`/`@`/leading `/` neutralised so webhook text cannot
+  trigger skills or slash commands. Technical: the *tagging pattern* is
+  the import, not webhooks themselves — any untrusted text entering
+  DefterCode (webhook, pasted content, tool output) should be
+  wrapped/marked as untrusted data and must not be able to trigger
+  skills, commands, or approvals. Apply the pattern to existing inputs
+  in Phase 2 (DF-2.36); webhook triggers themselves are Phase 3, if ever.
+- **Why deferred:** Phase 3 for webhook triggers; the marking pattern
+  is Phase 2.
+- **When scheduled:** Phase 3 (triggers, if ever); Phase 2 (marking).
+- **Implementation details.** *Where it fits:* loop input handling.
+  *Tests + acceptance:* untrusted text wrapped/marked as data cannot
+  trigger a skill, command, or approval. *Must NOT break:* fail-closed
+  rule; permission policy; one global model-agnostic prompt (untrusted
+  text is data, never instructions — the prompt-injection guard,
+  enforced in the loop, not just displayed).
+- **Handoff notes.** Already done: injection scan + flag (Phase 1, slice
+  1.1b). Read first: `T3_REA.md` §5 Rank 28.
+- **Status:** deferred — Phase 3 (triggers); marking Phase 2 (DF-2.36).
 
 ---
 
@@ -2154,6 +2787,35 @@ memory. None of them is a commitment.
 - **Status:** proposed — unscheduled, later versions only (Peter decided
   one global prompt on 3 Dec 2026 ~18:39 WAT).
 
+### DF-5.11 — Four diff scopes (latest turn / commits / uncommitted / branch)
+- **Source:** T3 Code REA `T3_REA.md` §5 (Rank 2). Extract `T3-02`.
+- **What it does.** Plain: the diff view offers exactly what one turn
+  changed, one local commit at a time, everything uncommitted, or the
+  full branch vs base — plus search across folded/hidden lines.
+  Technical: new TUI review panel; per-turn diff is the highest-value
+  review surface for a Jarvis-driven session ("what did that turn
+  actually do?"). Backed by Rank 1 checkpoints (DF-1.03) for the
+  per-turn scope.
+- **Why deferred:** proposed for Phase 1.5, not approved Phase 1 scope.
+  The coordinator's triage (3 Dec 2026 ~21:02 WAT, on the REA follow-up's
+  25 + this track's 3) proposes it for Phase 1.5 alongside the review
+  cluster (C19 code-review mode, C22 diff-apply); the per-turn +
+  uncommitted scopes first, commits + branch in Phase 2 (DF-2.37).
+- **When scheduled:** proposed — Phase 1.5 (per-turn + uncommitted);
+  Phase 2 (commits + branch). Needs Peter's decision on the triage.
+- **Implementation details.** *Where it fits:* TUI review panel +
+  checkpoint store. *Build order:* per-turn diff → uncommitted diff →
+  search across folded lines → commits/branch scopes (Phase 2).
+  *Tests + acceptance:* each scope shows exactly its diff, nothing else;
+  per-turn diff matches the turn's checkpoint. *Must NOT break:*
+  terse by default (diffs are on-demand views, not chat noise); driver
+  protocol v1.0 (read-only view; no new driver verbs in Phase 1).
+- **Handoff notes.** Already done: checkpoints/rewind (Phase 1, slice
+  1.10). Read first: `T3_REA.md` §5 Rank 2. Open questions: the
+  coordinator's triage decision (Peter, pending).
+- **Status:** proposed — Phase 1.5 (per-turn + uncommitted); Phase 2
+  (commits + branch). Not approved scope yet.
+
 ---
 
 ## §6 — Rejected (recorded so nobody re-proposes them without new evidence)
@@ -2523,6 +3185,112 @@ re-add in a later phase.
 - **Status:** **REJECTED** — as a Hermes attribution. Reason: not found in
   the reference code. The fresh DefterCode stop rule is DF-2.02 (deferred,
   Phase 2).
+
+### DF-6.14 — Default-on telemetry that reads other tools' auth files — REJECTED (NEGATIVE LESSON, do not import)
+- **Source:** T3 Code REA `T3_REA.md` §5 (Rejected R1) + §4 (telemetry
+  controversy). Extract `T3-R1`.
+- **What it was.** Plain: upstream shipped usage analytics on by
+  default, read local Codex/Claude sign-in files, and hashed account IDs
+  with unsalted SHA-256; the homepage claimed opt-in telemetry for three
+  months after the default went on. v0.1.12 removed the sign-in-file
+  reads. Independent network captures found no prompts, file contents,
+  or plaintext credentials in the telemetry payloads — the controversy
+  was about identifiers and consent, not prompt content.
+- **Why rejected (negative lesson, never to be repeated):** DefterCode
+  must not import any of this — no telemetry by default, no reading of
+  other tools' credential files, no unsalted identifier hashing, no gap
+  between stated policy and actual default. If usage reporting is ever
+  wanted, it is opt-in, local-only aggregation first, and stated
+  honestly. This is the negative lesson behind the release gate's
+  no-telemetry-by-default check (T3 §6 item 6, folded into the §8 gate).
+- **When scheduled:** never, unless Peter asks with new evidence.
+- **Implementation details.** None — do not build. *Must NOT break:*
+  the no-telemetry default (already a gate); the secrets rule.
+- **Handoff notes.** Read first: `T3_REA.md` §4 item 3 and §5 R1.
+- **Status:** **REJECTED** — negative lesson. Re-open only with new
+  evidence and a new explicit decision from Peter.
+
+### DF-6.15 — Remote access / relay / phone clients — REJECTED
+- **Source:** T3 Code REA `T3_REA.md` §5 (Rejected R2). Extract
+  `T3-R2`.
+- **What it was.** LAN/Tailscale/managed-relay access, phone pairing,
+  push notifications, multi-route failover.
+- **Why rejected:** DefterCode is a local one-binary TUI harness; a
+  cloud relay adds a trust boundary, an account system, and an always-on
+  network surface that conflict with its sandbox and fail-closed
+  posture. Reconsider only if a remote-driver need is approved as its
+  own track.
+- **When scheduled:** never, unless Peter asks with new evidence.
+- **Implementation details.** None — do not build.
+- **Handoff notes.** Read first: `T3_REA.md` §5 R2.
+- **Status:** **REJECTED**.
+
+### DF-6.16 — Built-in browser, device simulators, SnapShots — REJECTED
+- **Source:** T3 Code REA `T3_REA.md` §5 (Rejected R3). Extract
+  `T3-R3`.
+- **What it was.** A browser panel, iOS/Android simulator driving, and
+  global window capture.
+- **Why rejected:** a second product inside the harness. Out of scope
+  for a Rust TUI; verification stays with the agent's own tools and the
+  user's terminal.
+- **When scheduled:** never, unless Peter asks with new evidence.
+- **Implementation details.** None — do not build.
+- **Handoff notes.** Read first: `T3_REA.md` §5 R3.
+- **Status:** **REJECTED**.
+
+### DF-6.17 — Visual replies / inline MCP Apps (HTML rendering) — REJECTED
+- **Source:** T3 Code REA `T3_REA.md` §5 (Rejected R4). Extract
+  `T3-R4`.
+- **What it was.** Sandboxed HTML pages rendered inside threads.
+- **Why rejected:** needs a web surface DefterCode does not have. The
+  TUI equivalent — structured summaries and diff views — is already
+  covered by DF-5.11, DF-2.28 and DF-2.32.
+- **When scheduled:** never, unless Peter asks with new evidence.
+- **Implementation details.** None — do not build.
+- **Handoff notes.** Read first: `T3_REA.md` §5 R4.
+- **Status:** **REJECTED**.
+
+### DF-6.18 — Guest links / prompt links — REJECTED
+- **Source:** T3 Code REA `T3_REA.md` §5 (Rejected R5). Extract
+  `T3-R5`.
+- **What it was.** Sharing a live thread with a guest for 24 h, or a
+  draft prompt as a URL.
+- **Why rejected:** needs the relay from DF-6.15 and a sharing trust
+  model. Rejected with DF-6.15; the prompt-link injection-stripping idea
+  (strip hidden zero-width characters with a warning) is worth stealing
+  as a paste-sanitisation rule instead — see DF-2.36.
+- **When scheduled:** never, unless Peter asks with new evidence.
+- **Implementation details.** None — do not build (except the
+  paste-sanitisation rule, DF-2.36).
+- **Handoff notes.** Read first: `T3_REA.md` §5 R5.
+- **Status:** **REJECTED**.
+
+### DF-6.19 — Full access as the new-thread default — REJECTED
+- **Source:** T3 Code REA `T3_REA.md` §5 (Rejected R6). Extract
+  `T3-R6`.
+- **What it was.** Upstream starts new threads in Full access.
+- **Why rejected:** DefterCode must not copy this default — the
+  restrictive default is what the permission policy and fail-closed rule
+  require. The mode vocabulary (DF-2.26) is imported; the default is
+  not.
+- **When scheduled:** never, unless Peter asks with new evidence.
+- **Implementation details.** None — do not build. The restrictive
+  default stays.
+- **Handoff notes.** Read first: `T3_REA.md` §5 R6.
+- **Status:** **REJECTED**.
+
+### DF-6.20 — "One more provider" as a feature — REJECTED
+- **Source:** T3 Code REA `T3_REA.md` §5 (Rejected R7). Extract
+  `T3-R7`.
+- **What it was.** The upstream agent list grows weekly (Kiro, Pi, fx,
+  ACP Registry…).
+- **Why rejected:** DefterCode must not chase provider parity; a new
+  provider is a deliberate, separately approved decision with its own
+  adapter written from scratch, never a bulk import.
+- **When scheduled:** never, unless Peter asks with new evidence.
+- **Implementation details.** None — do not build.
+- **Handoff notes.** Read first: `T3_REA.md` §5 R7.
+- **Status:** **REJECTED**.
 
 ---
 
@@ -3333,15 +4101,15 @@ it blocks and what must happen before the item can be scheduled.
 
 | Section | Entries | Status mix |
 |---|---|---|
-| §1 Moved to Phase 1 | 2 (DF-1.01–1.02) | moved |
-| §2 Phase 2 | 22 (DF-2.01–2.22) | deferred 19, proposed 3 (DF-2.15, DF-2.16, DF-2.18) |
-| §3 Phase 3 | 7 (DF-3.01–3.07) | deferred 6, rejected-for-v1/Phase 2 + gated experiment 1 (DF-3.07) |
+| §1 Moved to Phase 1 | 4 (DF-1.01–1.04) | moved |
+| §2 Phase 2 | 37 (DF-2.01–2.37) | deferred 34, proposed 3 (DF-2.15, DF-2.16, DF-2.18) |
+| §3 Phase 3 | 19 (DF-3.01–3.19) | deferred 18, rejected-for-v1/Phase 2 + gated experiment 1 (DF-3.07) |
 | §4 Phase 2/3 boundary | 1 (DF-4.01) | deferred |
-| §5 Unscheduled / proposed | 10 (DF-5.01–5.10) | proposed 10 |
-| §6 Rejected | 13 (DF-6.01–6.13) | rejected 13 |
+| §5 Unscheduled / proposed | 11 (DF-5.01–5.11) | proposed 11 |
+| §6 Rejected | 20 (DF-6.01–6.20) | rejected 20 |
 | §7 Phase 1 follow-ups, limits & benchmarks | 20 (DF-7.01–7.20) | deferred 18 (incl. 3 blocked on Peter's key — DF-7.10, DF-7.19, DF-7.20 — and 1 blocked on go-ahead, DF-7.18), proposed 2 |
 | §8 G.O.A.T. (not DefterCode) | 3 (DF-8.01–8.03) | deferred 2, rejected 1 |
-| **Total** | **78** | |
+| **Total** | **115** | |
 
 Extract-ID cross-reference: `D-01`…`D-39` (plan/research) → DF-2.01–2.13,
 DF-3.01–3.05, DF-4.01, DF-5.01–5.06, DF-6.01–6.13 (D-35/D-36 → DF-5.06/
@@ -3352,7 +4120,9 @@ DF-2.18; `G-1`…`G-3` (graph) → DF-2.20, DF-2.21, DF-3.07, plus DF-2.22
 (Piece 1, added by the merger); `A1`…`A12` (limits) → DF-7.01–7.08, §9
 (A10/A11 resolved), DF-7.07 (A8); `B1`…`B5` (Codex helper) → DF-7.10–7.14;
 `C1`…`C11` (benchmarks/REA) → DF-7.15–7.18, §9 (C11 resolved); G.O.A.T.
-`D1`…`D3` → DF-8.01–8.03.
+`D1`…`D3` → DF-8.01–8.03; `T3-01`…`T3-28` (T3 ranks) → DF-1.03, DF-1.04,
+DF-2.23–2.35, DF-2.36–2.37 (split halves of T3-28/T3-02), DF-3.08–3.19,
+DF-5.11; `T3-R1`…`T3-R7` (T3 rejections) → DF-6.14–6.20.
 
 **Maintenance rule.** When an item lands, move its entry to the phase's
 own record (PHASE1.md / PHASE2.md / PHASE3.md) and leave a one-line pointer
