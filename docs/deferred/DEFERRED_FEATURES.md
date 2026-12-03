@@ -36,7 +36,14 @@ extraction passes made 3 December 2026 from the programme's own research files
   import list: 25 Phase 1, 22 Phase 2, 14 Phase 3 items + 20 rejections;
   §7 gates) + child reports `claude/`, `opencode/`, `codex/` — folded in
   3 December 2026. Extract IDs `RF-C1`…`RF-C25`, `RF-D1`…`RF-D22`,
-  `RF-E1`…`RF-E14`, `RF-R-01`…`RF-R-20`.
+  `RF-E1`…`RF-E14`,   `RF-R-01`…`RF-R-20`.
+- `deftercode-updates-audit-2026-12-03/UPDATES_AUDIT.md` (§3 Phase 1: 34
+  entries from 69 filed; §4 Phase 2: ~185 items in 28 themed bundles; §5
+  Phase 3: ~61 items in 8 themes; §6 rejections: 25; §7 mistakes table +
+  5 lessons; §8 gates G-01–G-16) + 12 per-track reports (10,698 lines) —
+  folded in 3 December 2026. Window 3 Sep – 3 Dec 2026 (or last 10
+  releases). Extract IDs `UP-P1-01`…`UP-P1-34`, `UP-P2-*`, `UP-P3-*`,
+  `UP-R-01`…`UP-R-25`.
 
 Each entry keeps its extract ID(s) so the claim can be traced back to the source
 file and section. Where the sources give no design, the entry says so explicitly
@@ -125,9 +132,9 @@ no phase assigned; needs a design and/or Peter's ask before scheduling.
 `Rejected` — recorded so nobody re-proposes it without new evidence; the
 reason is part of the entry. `Moved to Phase 1` — no longer deferred.
 
-**Counts.** 235 entries: §1 moved to Phase 1: 4 · §2 Phase 2: 90 · §3 Phase 3: 51 ·
-§4 Phase 2/3 boundary: 1 · §5 unscheduled / proposed: 11 · §6 rejected: 35 ·
-§7 Phase 1 follow-ups, limits & benchmark work: 40 · §8 G.O.A.T. (not
+**Counts.** 316 entries: §1 moved to Phase 1: 4 · §2 Phase 2: 118 · §3 Phase 3: 59 ·
+§4 Phase 2/3 boundary: 1 · §5 unscheduled / proposed: 11 · §6 rejected: 46 ·
+§7 Phase 1 follow-ups, limits & benchmark work: 74 · §8 G.O.A.T. (not
 DefterCode): 3. §9 records items already resolved or explicitly not deferred,
 so nobody re-files them. §10 lists the gaps the sources do not give.
 
@@ -2632,6 +2639,846 @@ rules apply.
 - **Handoff notes.** Read first: follow-up §6.2 D22 and §7 gate 12 (worker-isolation gate). Related: DF-2.69 (stall sampler), DF-2.70 (background file index), DF-3.36 (syntax-highlight worker), DF-3.37 (preview-refusal worker) — specific workers; this entry is the general pattern they all follow. Gaps: the follow-up does not enumerate DefterCode's worker set — the builder derives it from the jobs that exist when the entry lands.
 - **Status:** deferred — Phase 2.
 
+### DF-2.91 — Blocking + narrowing hooks (updates audit UP-P2-hooks-blocking)
+- **Source:** Updates audit §4.1. Extract `UP-P2-hooks-blocking`. Items:
+  CX-07, K8, PI-18, AG-5.
+- **What it does.** Plain: a check that runs before a tool call can stop
+  the call, and a hook may only make a call safer — never more permitted.
+  Technical: a failed pre-tool check blocks the tool; a hook may rewrite
+  the call's input to a safer form or deny it, and a hook answering
+  *allow* must never grant more than the permission policy already allows
+  for that call; a hook that errors answers nothing and the call waits for
+  Peter; hook output may be replaced or redacted before the model sees it.
+- **Why deferred:** Phase 2 — builds on the Phase 1 permission policy and
+  hook surface; the narrowing-only rule is the guardrail every later
+  Phase 2 theme touches.
+- **When scheduled:** Phase 2, first in the Phase 2 order (hooks first).
+- **Implementation details.** *Where it fits:* hook runtime + permission
+  evaluation. *Build order:* (1) fail-closed hook-error semantics; (2)
+  narrow-only enforcement (rewrite-to-safer or deny); (3) output
+  replace/redact. *Dependencies/crates:* none named in the audit — do not
+  pick one here. *Config surface:* hook definitions; the narrowing rule
+  itself is not configurable. *Tests + acceptance:* a hook answering allow
+  on a call the policy denies still denies; a hook that errors leaves the
+  call waiting for Peter, never auto-allowed; redacted output never reaches
+  the model. *Must NOT break:* the permission policy (deny is terminal);
+  fail-closed rule; the frozen driver protocol v1.0.
+- **Handoff notes.** Read first: audit §4.1 and the per-track §5s for
+  CX-07, K8, PI-18, AG-5. Related gate: audit §8 G-15 (hook errors answer
+  nothing; hook output bounded; hook runtime time-boxed).
+- **Status:** deferred — Phase 2.
+
+### DF-2.92 — Hook events (updates audit UP-P2-hooks-events)
+- **Source:** Updates audit §4.1. Extract `UP-P2-hooks-events`. Items:
+  N-10, K14, K15, AG-17, PI-17.
+- **What it does.** Plain: new moments in a session that a hook can
+  observe or vet, so Peter's rules fire at the right point instead of
+  after the fact. Technical: new hook events — vet a skill's inline shell
+  commands before the skill loads; notify on interruption with the
+  interrupting party named; a last-instruction-before-return event on
+  subagent completion; block-or-pass on the submitted prompt; hooks
+  receive the current user message and a continuation flag so
+  "run the tests before finishing" hooks do not loop.
+- **Why deferred:** Phase 2 — new event surface on the Phase 1 hook
+  runtime.
+- **When scheduled:** Phase 2, with the hooks theme.
+- **Implementation details.** *Where it fits:* hook runtime + skill
+  loader + subagent lifecycle. *Build order:* (1) interrupt + prompt
+  events; (2) skill-shell vetting; (3) subagent-completion event with
+  continuation flag. *Dependencies/crates:* none named in the audit.
+  *Config surface:* hook matchers for the new events. *Tests +
+  acceptance:* each event fires with the named payload; a
+  block-or-pass prompt hook can stop the prompt; the continuation flag
+  prevents a finish-hook loop. *Must NOT break:* the permission policy;
+  subagent lifecycle; the frozen driver protocol v1.0.
+- **Handoff notes.** Read first: audit §4.1 and the per-track §5s for
+  N-10, K14, K15, AG-17, PI-17. The subagent-completion event touches
+  UP-P2-subagent-lifecycle — build the two together or in that order.
+- **Status:** deferred — Phase 2.
+
+### DF-2.93 — Hook bounds (updates audit UP-P2-hooks-bounds)
+- **Source:** Updates audit §4.1. Extract `UP-P2-hooks-bounds`. Items:
+  N-19, K6, PI-18.
+- **What it does.** Plain: hooks cannot flood the session or run forever
+  — their output and runtime are capped, and the cap is visible.
+  Technical: hook outputs are bounded (head-plus-tail preview with an
+  omission marker, full text to managed storage); hook runtime is
+  time-boxed; a hook that exceeds either is cut off and reported.
+- **Why deferred:** Phase 2 — bounds on the Phase 1 hook runtime.
+- **When scheduled:** Phase 2, with the hooks theme.
+- **Implementation details.** *Where it fits:* hook runtime.
+  *Build order:* (1) output bounding + omission marker; (2) runtime
+  time-box. *Dependencies/crates:* none named in the audit. *Config
+  surface:* the bound values (defaults set here, not guessed at build
+  time). *Tests + acceptance:* an over-long hook output is previewed
+  with the marker and the full text is in managed storage; an over-time
+  hook is cut off and reported. *Must NOT break:* the fail-closed rule
+  (audit §8 G-12: a failed retention fails the execution, never publishes
+  a lossy success — extended to hook output); the permission policy.
+- **Handoff notes.** Read first: audit §4.1 and the per-track §5s for
+  N-19, K6, PI-18. Related gate: audit §8 G-15.
+- **Status:** deferred — Phase 2.
+
+### DF-2.94 — Compaction behaviour (updates audit UP-P2-compaction-behaviour)
+- **Source:** Updates audit §4.2. Extract `UP-P2-compaction-behaviour`.
+  Items: N-24, PI-9, AG-9, AG-18, ACP-32, K9.
+- **What it does.** Plain: the session shrinks itself as it grows, and
+  Peter can always see what was kept, what was dropped, and steer it once
+  per run. Technical: idle compaction in the background (toggleable, never
+  while typing); per-model compaction budgets and output limits; named
+  auto-compact thresholds shown live; compaction emits an event naming
+  what was summarized away and pins standing instructions across it; a
+  thinking-only turn recovers instead of ending silently; one compaction
+  steerable per run (guided compaction with an instruction, plus
+  pre/post-compaction hooks).
+- **Why deferred:** Phase 2 — builds on the Phase 1 compaction ladder
+  (P1-24) and the frozen prompt.
+- **When scheduled:** Phase 2, second in the Phase 2 order.
+- **Implementation details.** *Where it fits:* session store +
+  compaction + prompt builder. *Build order:* (1) per-model budgets and
+  named thresholds; (2) drop-reporting event + standing-instruction
+  pinning; (3) idle compaction; (4) guided compaction. *Dependencies/
+  crates:* none named in the audit. *Config surface:* idle-compaction
+  toggle; per-model budgets (from the model table); named thresholds.
+  *Tests + acceptance:* standing instructions survive compaction or the
+  client is told they are gone; the drop event names what was summarized
+  away; idle compaction never runs while typing; a thinking-only turn
+  recovers. *Must NOT break:* the frozen prompt (one global
+  model-agnostic prompt); the session store; the compaction ladder.
+- **Handoff notes.** Read first: audit §4.2 and the per-track §5s for
+  N-24, PI-9, AG-9, AG-18, ACP-32, K9. Already done: P1-24 (compaction
+  ladder + per-model threshold, Phase 1).
+- **Status:** deferred — Phase 2.
+
+### DF-2.95 — Prompt/cache economics (updates audit UP-P2-prompt-cache-economics)
+- **Source:** Updates audit §4.2. Extract `UP-P2-prompt-cache-economics`.
+  Items: N-11, N-12, N-13, F9, PI-21.
+- **What it does.** Plain: the prompt sent to the model is arranged so
+  the provider reuses its cached prefix instead of re-charging for it,
+  and only what changed is re-sent. Technical: cache-friendly prompt
+  placement per provider API shape; cache TTLs per provider/model plus
+  warming from TTL; keyed instruction entries (small updates without
+  busting the cache); one discovery entry point with capped tool
+  descriptions; incremental send (only new messages) with full-request
+  fallback when earlier context changes; tool-definition slimming.
+- **Why deferred:** Phase 2 — builds on the Phase 1 cache-prefix
+  preservation discipline (P1-26) and the frozen prompt.
+- **When scheduled:** Phase 2, with the compaction/context theme.
+- **Implementation details.** *Where it fits:* prompt builder + provider
+  adapter. *Build order:* (1) cache-friendly placement; (2) keyed
+  instruction entries; (3) TTLs + warming; (4) incremental send.
+  *Dependencies/crates:* none named in the audit. *Config surface:*
+  TTLs per provider/model; warming toggle. *Tests + acceptance:* a small
+  instruction update does not bust the cache; incremental send falls back
+  to a full request when earlier context changes; the cache-break counter
+  in diagnostics counts any break. *Must NOT break:* the frozen prompt;
+  the cache-prefix discipline (P1-26); the provider adapter contract.
+- **Handoff notes.** Read first: audit §4.2 and the per-track §5s for
+  N-11, N-12, N-13, F9, PI-21. Already done: P1-26 (cache-prefix
+  preservation, Phase 1). Hermes H-05 (prompt slimming) is NOT in this
+  bundle's source list — see the H-04/H-05 verification note at the top
+  of this file; it lands as a Phase 1.5 item with the prompt gate.
+- **Status:** deferred — Phase 2.
+
+### DF-2.96 — MCP reliability (updates audit UP-P2-mcp-reliability)
+- **Source:** Updates audit §4.3. Extract `UP-P2-mcp-reliability`. Items:
+  N-14, N-18, G6, F19.
+- **What it does.** Plain: a misbehaving or slow tool server can never
+  hang the session, leak credentials, or block startup — it fails loudly
+  and the rest keeps working. Technical: every MCP tool call gets a
+  timeout, a malformed-reply path (error, not hang), reconnection after a
+  cut stream, and output bounding; credential files are re-read per
+  request; oversized results spill to managed storage; one bad server
+  entry is skipped and the others load; SSRF-shaped URLs are rejected;
+  linked-file refusal; per-repo login separation; minimal environment
+  inheritance; a flooding server can never block interrupt.
+- **Why deferred:** Phase 2 — hardening on the Phase 1 MCP client.
+- **When scheduled:** Phase 2, third in the Phase 2 order.
+- **Implementation details.** *Where it fits:* MCP client. *Build
+  order:* (1) timeout + malformed-reply path + reconnection; (2) output
+  bounding + oversized-result spill; (3) credential freshness +
+  SSRF/linked-file guards; (4) never-block-startup. *Dependencies/
+  crates:* none named in the audit. *Config surface:* timeouts; the
+  oversized-result spill threshold. *Tests + acceptance:* a malformed
+  reply errors, never hangs; a cut stream reconnects; one bad server
+  entry is skipped with the others loading; a flooding server cannot
+  block interrupt; startup never blocks on MCP. *Must NOT break:* the
+  credential rules (credential-shaped values memory-only, placeholders
+  in storage); the permission policy; the frozen driver protocol v1.0.
+- **Handoff notes.** Read first: audit §4.3 and the per-track §5s for
+  N-14, N-18, G6, F19.
+- **Status:** deferred — Phase 2.
+
+### DF-2.97 — MCP surface (updates audit UP-P2-mcp-surface)
+- **Source:** Updates audit §4.3. Extract `UP-P2-mcp-surface`. Items:
+  N-11, K18, F8, PI-14, ACP-21, ACP-16.
+- **What it does.** Plain: tool servers attach, load lazily, and share
+  cleanly — Peter adds one by URL, tools appear when first used, and
+  sessions in one profile share each server instead of starting one each.
+  Technical: remote MCP servers attachable by URL from the CLI; tool
+  definitions load on first call, not at session start; sessions in one
+  profile share each stdio server with idle shutdown and per-server
+  opt-out; `server.json` import with unmapped fields reported, never
+  silently dropped; credential identity by name + URL, project overrides,
+  OAuth options; tighter approvals + custom CA support.
+- **Why deferred:** Phase 2 — surface growth on the Phase 1 MCP client.
+- **When scheduled:** Phase 2, with the MCP theme.
+- **Implementation details.** *Where it fits:* MCP client + CLI.
+  *Build order:* (1) on-demand tool loading; (2) shared pool with idle
+  shutdown; (3) remote registration by URL; (4) `server.json` import.
+  *Dependencies/crates:* none named in the audit. *Config surface:*
+  per-server idle shutdown + opt-out; project overrides. *Tests +
+  acceptance:* tools load on first call; idle servers shut down; an
+  import reports unmapped fields. *Must NOT break:* the permission policy
+  (server tools are permission-gated like built-in tools); the credential
+  rules; the trust gate (a new server source is a new trust boundary).
+- **Handoff notes.** Read first: audit §4.3 and the per-track §5s for
+  N-11, K18, F8, PI-14, ACP-21, ACP-16. Already done: P1-25 (skills
+  served by MCP servers, Phase 1) — server skills need approval before
+  first use in a session.
+- **Status:** deferred — Phase 2.
+
+### DF-2.98 — Subagent lifecycle (updates audit UP-P2-subagent-lifecycle)
+- **Source:** Updates audit §4.4. Extract `UP-P2-subagent-lifecycle`.
+  Items: F7, G9, N-22, K14.
+- **What it does.** Plain: Peter's main session hands work to helper
+  agents and stays in charge — it ends its turn after delegating, sees
+  each helper's status, and can stop one helper without stopping the
+  others. Technical: the main agent ends its turn after delegating; the
+  subagent's report starts the next turn; per-child status
+  (purpose/failed/stopped/waiting); a silence notice; idle-child reuse;
+  per-child usage in its own session; agents message each other to
+  steer or queue; nesting to a bounded depth (5); selective stop of one
+  worker without stopping siblings; turn handover and a silence watchdog.
+- **Why deferred:** Phase 2 — builds on the Phase 1 subagent surface.
+- **When scheduled:** Phase 2, after review/goals/asking in the audit's
+  order.
+- **Implementation details.** *Where it fits:* subagent runtime +
+  session store + driver event feed. *Build order:* (1) turn handover +
+  per-child status + usage; (2) steer/queue messaging; (3) selective
+  stop; (4) bounded nesting. *Dependencies/crates:* none named in the
+  audit. *Config surface:* the nesting bound (5, not configurable upward
+  without a decision); the silence-watchdog interval. *Tests +
+  acceptance:* delegating ends the main turn; the report starts the next
+  turn; stopping one worker leaves siblings running; nesting past the
+  bound is refused. *Must NOT break:* the permission policy (a subagent
+  call is permission-gated exactly as a direct call); the driver event
+  feed; the session store.
+- **Handoff notes.** Read first: audit §4.4 and the per-track §5s for
+  F7, G9, N-22, K14. K14 (SubagentStop hook) is shared with
+  UP-P2-hooks-events.
+- **Status:** deferred — Phase 2.
+
+### DF-2.99 — Teams and coordination (updates audit UP-P2-teams-coordination)
+- **Source:** Updates audit §4.4. Extract `UP-P2-teams-coordination`.
+  Items: CU-22, AG-23, K25, G10.
+- **What it does.** Plain: for bigger jobs, a coordinator plans, helpers
+  work in parallel, and Peter watches it all on one board — without
+  anything leaving his box. Technical: a coordinator role that plans and
+  delegates without writing code; a shared message board with
+  roster/posts/status; a task board with re-plan-only-the-failed-item; a
+  workflow is parallel subagents + verification + one summary report,
+  implemented in Rust.
+- **Why deferred:** Phase 2 — multi-agent coordination on the Phase 1
+  subagent surface.
+- **When scheduled:** Phase 2, with the subagents/teams theme.
+- **Implementation details.** *Where it fits:* subagent runtime + TUI.
+  *Build order:* (1) coordinator role + task board; (2) shared message
+  board; (3) re-plan-only-the-failed-item. *Dependencies/crates:* none
+  named in the audit — Rust, not a scripting host. *Config surface:*
+  none named in the audit. *Tests + acceptance:* the coordinator
+  delegates without writing code; a failed item re-plans alone; the board
+  shows roster, posts, and status. *Must NOT break:* the permission
+  policy; the local-only rule; the frozen driver protocol v1.0.
+- **Handoff notes.** Read first: audit §4.4 and the per-track §5s for
+  CU-22, AG-23, K25, G10. Cloud/team hosting is NOT imported — rejected
+  (UP-R-05 / UP-R-17 in this file; DF-6.01). Shared with
+  UP-P2-workflow-orchestration (the workflow shape) — build the two
+  together or in that order.
+- **Status:** deferred — Phase 2.
+
+### DF-2.100 — Session tree and navigation (updates audit UP-P2-session-tree)
+- **Source:** Updates audit §4.5. Extract `UP-P2-session-tree`. Items:
+  PI-6, ACP-19, G4.
+- **What it does.** Plain: sessions branch like a tree, Peter can jump to
+  any earlier point and continue from there, and every abandoned branch
+  says what it was asked to do. Technical: sessions stored as a tree;
+  navigate to any earlier point and continue; each branch carries a
+  summary stating what the abandoned branch was asked to do; the session
+  header shows current branch + depth after rewind/fork.
+- **Why deferred:** Phase 2 — builds on the Phase 1 session store and
+  rewind.
+- **When scheduled:** Phase 2, fourth in the Phase 2 order.
+- **Implementation details.** *Where it fits:* session store + TUI
+  header. *Build order:* (1) tree storage; (2) branch summaries; (3)
+  header position display. *Dependencies/crates:* none named in the
+  audit. *Config surface:* none named in the audit. *Tests +
+  acceptance:* navigating to an earlier point and continuing works;
+  every branch carries its summary; the header shows branch + depth
+  after rewind/fork. *Must NOT break:* the session store; rewind/fork
+  semantics; the migration discipline (dry-run + explicit `--apply`).
+- **Handoff notes.** Read first: audit §4.5 and the per-track §5s for
+  PI-6, ACP-19, G4. G4 (picker badges) is shared with P1-18 (session
+  picker, Phase 1).
+- **Status:** deferred — Phase 2.
+
+### DF-2.101 — Session operations (updates audit UP-P2-session-operations)
+- **Source:** Updates audit §4.5. Extract `UP-P2-session-operations`.
+  Items: PI-7, F12, F22, F23, AG-7, AG-8, K20, ACP-12, ACP-31, ACP-13,
+  CU-13, CU-19.
+- **What it does.** Plain: finding, resuming, and recovering sessions
+  stays fast and honest — listings never scan everything, recovery never
+  rewrites the damaged session, and Peter can see what is open and what
+  is missing. Technical: listing/resume use cached summaries or an index
+  with a CI performance budget; recovery always writes a *new* session,
+  never mutates the damaged one, and reports unavailable content; a live
+  view of open sessions + subagents + holder PID; main-vs-derived and
+  current-directory filters, remembered; side chats as durable parallel
+  conversations with main-chat context; lazy checkpoint reads (metadata
+  first, payload on demand); missing-folder recovery offering
+  Continue/Fork/Cancel; a scriptable conversation-management API;
+  reply-phrase search with return to a pending approval; move a chat into
+  a worktree; change directory mid-session (setting-gated).
+- **Why deferred:** Phase 2 — operations on the Phase 1 session store.
+- **When scheduled:** Phase 2, with the sessions theme.
+- **Implementation details.** *Where it fits:* session store + CLI +
+  TUI. *Build order:* (1) cached summaries/index + performance budget;
+  (2) new-session recovery; (3) live view + filters; (4) side chats +
+  lazy checkpoint reads. *Dependencies/crates:* none named in the audit.
+  *Config surface:* the change-directory gate setting; remembered
+  filters. *Tests + acceptance:* listing/resume meet the CI performance
+  budget; recovery writes a new session and reports what is unavailable;
+  the live view names open sessions, subagents, and holder PID. *Must
+  NOT break:* the session store (a damaged session is never mutated);
+  the store-failure taxonomy (P1-09); the permission policy.
+- **Handoff notes.** Read first: audit §4.5 and the per-track §5s for
+  PI-7, F12, F22, F23, AG-7, AG-8, K20, ACP-12, ACP-31, ACP-13, CU-13,
+  CU-19. AG-8 (offline store compaction) is shared with
+  UP-P2-durability-continued.
+- **Status:** deferred — Phase 2.
+
+### DF-2.102 — Durability (continued) (updates audit UP-P2-durability-continued)
+- **Source:** Updates audit §4.5. Extract `UP-P2-durability-continued`.
+  Items: AG-8, K16, M15.
+- **What it does.** Plain: the local store can be tidied without risk,
+  and Peter can ask for a short recap of where a session stands.
+  Technical: offline store compaction with dry-run, backups, and undo; a
+  short structured recap on request (plus an idle variant that stays off
+  by default).
+- **Why deferred:** Phase 2 — continued durability work on the Phase 1
+  store-failure taxonomy (P1-09).
+- **When scheduled:** Phase 2, with the sessions theme.
+- **Implementation details.** *Where it fits:* session store. *Build
+  order:* (1) offline compaction with dry-run/backups/undo; (2) on-demand
+  recap. *Dependencies/crates:* none named in the audit. *Config
+  surface:* the idle-recap toggle (off by default). *Tests +
+  acceptance:* compaction dry-run reports before changing anything;
+  undo restores the pre-compaction store; the recap is short and
+  structured. *Must NOT break:* the store-failure taxonomy (P1-09); the
+  session store (compaction never loses a turn silently).
+- **Handoff notes.** Read first: audit §4.5 and the per-track §5s for
+  AG-8, K16, M15. **Gaps:** the audit gives this bundle two lines only —
+  no per-item acceptance detail beyond the table row; the per-track §5s
+  (AG-8, K16, M15) hold what detail exists.
+- **Status:** deferred — Phase 2.
+
+### DF-2.103 — Review (updates audit UP-P2-review)
+- **Source:** Updates audit §4.6. Extract `UP-P2-review`. Items: N-09,
+  K12, CU-16, CU-20, M36.
+- **What it does.** Plain: review is a first-class flow — the repo's own
+  review instructions drive it, findings become a triage list Peter works
+  through, and nothing is sent anywhere without him seeing what leaves
+  the box. Technical: review instructions read from a review file in the
+  repo (root, then folders above the change); findings become a triage
+  list (Fix / Fix-with-note / Dismiss / select-all / select-blocking)
+  with re-review; pre-send disclosure (show what will be sent, redact
+  secrets) before any review sends code anywhere; a second,
+  exploitable-only review mode (severity + attack path + fix); review
+  dedup by diff fingerprint + only-new-since-last-review; a plan-critic
+  skill that grills a plan before approval.
+- **Why deferred:** Phase 2 — review flows on the Phase 1 core.
+- **When scheduled:** Phase 2, fifth in the Phase 2 order.
+- **Implementation details.** *Where it fits:* TUI review panel + skill
+  loader. *Build order:* (1) review-file-driven review + triage list;
+  (2) dedup + only-new; (3) pre-send disclosure; (4) exploitable-only
+  mode + plan-critic skill. *Dependencies/crates:* none named in the
+  audit. *Config surface:* the review file location; the triage actions.
+  *Tests + acceptance:* the triage list covers every finding with
+  re-review; pre-send disclosure shows exactly what leaves the box with
+  secrets redacted; dedup keys on the diff fingerprint. *Must NOT
+  break:* the credential rules (secrets never leave the box unredacted);
+  the permission policy; the local-only rule.
+- **Handoff notes.** Read first: audit §4.6 and the per-track §5s for
+  N-09, K12, CU-16, CU-20, M36. The cloud-hosted form of multi-agent
+  review stays rejected (DF-6.30); only the local form is built here.
+- **Status:** deferred — Phase 2.
+
+### DF-2.104 — Goals and automations (updates audit UP-P2-goals-automations)
+- **Source:** Updates audit §4.6. Extract `UP-P2-goals-automations`.
+  Items: N-04, N-16, G11, G20, CU-11, AG-25.
+- **What it does.** Plain: Peter can set a long-lived objective or a
+  schedule and DefterCode works towards it, pauses honestly when it stops
+  making progress, and shows what runs when. Technical: a long-lived
+  objective the agent works towards until a completion test passes, with
+  a no-progress pause after N rounds that states why it stopped;
+  scheduled and MCP-event-triggered runs with a management view and
+  run-now; scheduled loops visible in the tasks pane with next-fire time.
+  The spend cap is a hard stop on goal loops.
+- **Why deferred:** Phase 2 — long-lived loops on the Phase 1 core.
+- **When scheduled:** Phase 2, with the review/goals/asking theme.
+- **Implementation details.** *Where it fits:* scheduler + session
+  store + TUI tasks pane. *Build order:* (1) goal loop with completion
+  test + no-progress pause; (2) scheduled + event-triggered runs with
+  management view; (3) tasks-pane visibility with next-fire time.
+  *Dependencies/crates:* none named in the audit. *Config surface:*
+  schedules; the no-progress round count; per-automation model choice
+  (Phase 3-gated — see UP-P3-multi-provider-gated). *Tests +
+  acceptance:* a goal stops at its completion test; a no-progress pause
+  states why it stopped; the spend cap stops a goal loop. *Must NOT
+  break:* the spend cap (hard stop, never advisory); the permission
+  policy (scheduled runs are permission-gated like live ones); the
+  daemon decision (optional, local-only, never on by default).
+- **Handoff notes.** Read first: audit §4.6 and the per-track §5s for
+  N-04, N-16, G11, G20, CU-11, AG-25. AG-25 (per-automation model
+  choice) is Phase 3-gated on a second provider — do not build that
+  slice here.
+- **Status:** deferred — Phase 2.
+
+### DF-2.105 — Asking and steering (updates audit UP-P2-asking-steering)
+- **Source:** Updates audit §4.6. Extract `UP-P2-asking-steering`. Items:
+  CX-10, CU-10, F11, F21, K13, AG-12, G9.
+- **What it does.** Plain: Peter can steer the agent while it works
+  without cutting it off mid-action, and the agent can ask him things
+  mid-call and carry on. Technical: a follow-up sent while the agent
+  works waits for the next tool call instead of cutting it off
+  mid-action; steering moves a running shell command to the background
+  so the message reaches the model within ~1 s; a tool may pause
+  mid-call, ask the user, and resume that same call; questions batch
+  (up to a stated cap) with Markdown rendering; queued follow-ups show
+  what is holding delivery.
+- **Why deferred:** Phase 2 — steering/asking on the Phase 1 driver and
+  TUI.
+- **When scheduled:** Phase 2, with the review/goals/asking theme.
+- **Implementation details.** *Where it fits:* driver + TUI + tool
+  runtime. *Build order:* (1) queued follow-ups + batching; (2)
+  background-on-steer; (3) mid-call elicitation. *Dependencies/crates:*
+  none named in the audit. *Config surface:* the question-batch cap.
+  *Tests + acceptance:* a follow-up never cuts a tool call off
+  mid-action; steering reaches the model within ~1 s; a mid-call
+  question resumes the same call; a blank answer never submits.
+  *Must NOT break:* the frozen driver protocol v1.0 (mid-response
+  steering is protocol-adjacent — audit §9 Q12, coordinator decision
+  before any driver change); the permission policy.
+- **Handoff notes.** Read first: audit §4.6 and the per-track §5s for
+  CX-10, CU-10, F11, F21, K13, AG-12, G9. CX-10 (steer mid-response) is
+  flagged protocol-adjacent in the audit — TUI-first or driver too is
+  a coordinator decision (audit §9 Q12). Do not change the driver
+  protocol silently for this bundle.
+- **Status:** deferred — Phase 2.
+
+### DF-2.106 — Usage and cost (updates audit UP-P2-usage-cost)
+- **Source:** Updates audit §4.7. Extract `UP-P2-usage-cost`. Items:
+  N-20, CU-14, F17, AG-10, AG-15, G16, ACP-09, ACP-11.
+- **What it does.** Plain: Peter sees what a run really cost, where the
+  context went, and how long a rate limit lasts — billed numbers, not
+  estimates. Technical: billed cost from the provider (not estimates);
+  tokens per step and per subagent; context usage broken down by source
+  (rules, skills, MCPs, subagents, history) and by category against its
+  own budget; quota query without starting a session with low-quota
+  alerts (≤20%); per-attempt (not just per-turn) attribution with reason
+  + model; a visible cool-down countdown on 429.
+- **Why deferred:** Phase 2 — usage surfacing on the Phase 1 spend
+  reporting (P1-11).
+- **When scheduled:** Phase 2, after subagents/teams in the audit's
+  order.
+- **Implementation details.** *Where it fits:* usage records + TUI.
+  *Build order:* (1) billed cost + per-step/per-subagent tokens; (2)
+  context breakdown by source and category; (3) quota query + alerts +
+  cool-down countdown. *Dependencies/crates:* none named in the audit.
+  *Config surface:* low-quota alert threshold; per-category budgets.
+  *Tests + acceptance:* billed cost matches the provider's number;
+  per-attempt attribution names reason + model; the 429 countdown is
+  visible. *Must NOT break:* the spend-cap reporting (P1-11 — usage
+  from completed calls recorded durably, partial totals marked as a
+  lower bound); the frozen driver protocol v1.0.
+- **Handoff notes.** Read first: audit §4.7 and the per-track §5s for
+  N-20, CU-14, F17, AG-10, AG-15, G16, ACP-09, ACP-11.
+- **Status:** deferred — Phase 2.
+
+### DF-2.107 — Config and settings (updates audit UP-P2-config-settings)
+- **Source:** Updates audit §4.7. Extract `UP-P2-config-settings`. Items:
+  CX-09, CX-19, F24, PI-15, K19.
+- **What it does.** Plain: settings are findable, say whether they need a
+  restart, and reload safely — changing config never silently widens what
+  the agent may do. Technical: searchable settings with immediate-apply
+  vs restart-required declared per setting; config reload re-admits the
+  permission policy for live sessions; additive tool selection instead of
+  replace-only (`+name` / `-name`, `*` patterns, `--no-mcp`); a live
+  context meter with a configurable auto-compaction threshold and a notice
+  naming the model and reason whenever a turn moves to a different model.
+- **Why deferred:** Phase 2 — settings UX on the Phase 1 config surface.
+- **When scheduled:** Phase 2, with the usage/config/doctor theme.
+- **Implementation details.** *Where it fits:* config loader + TUI.
+  *Build order:* (1) searchable settings with apply/restart flags; (2)
+  reload re-admits permission policy; (3) additive tool selection; (4)
+  context meter. *Dependencies/crates:* none named in the audit.
+  *Config surface:* the settings themselves (this bundle is the surface
+  for them). *Tests + acceptance:* reload re-admits the permission
+  policy for live sessions; a model move names the model and reason;
+  additive selection composes instead of replacing. *Must NOT break:*
+  the permission policy (reload never widens it silently); strict config
+  (unknown keys are hard errors); the frozen prompt.
+- **Handoff notes.** Read first: audit §4.7 and the per-track §5s for
+  CX-09, CX-19, F24, PI-15, K19.
+- **Status:** deferred — Phase 2.
+
+### DF-2.108 — Doctor and diagnostics (updates audit UP-P2-doctor-diagnostics)
+- **Source:** Updates audit §4.7. Extract `UP-P2-doctor-diagnostics`.
+  Items: F14, N-02, G17.
+- **What it does.** Plain: one machine-readable trace of everything a run
+  did, with secrets masked even when split across lines — so a failure
+  can be diagnosed without leaking anything. Technical: one JSON object
+  per line per model call (model/time/tokens/call ID), review records,
+  git state, settings, skills; failed calls kept whole; masking tested
+  with split/wrapped secrets.
+- **Why deferred:** Phase 2 — diagnostics depth on the Phase 1 doctor
+  (P1-23).
+- **When scheduled:** Phase 2, with the usage/config/doctor theme.
+- **Implementation details.** *Where it fits:* diagnostics + doctor.
+  *Build order:* (1) JSON Lines trace; (2) masking tests with
+  split/wrapped secrets. *Dependencies/crates:* none named in the audit.
+  *Config surface:* none named in the audit. *Tests + acceptance:* the
+  trace carries one object per line per model call; a secret split across
+  lines is still masked; failed calls are kept whole. *Must NOT break:*
+  the credential rules (no secrets in logs, ever); doctor runs in CI and
+  never starts a session.
+- **Handoff notes.** Read first: audit §4.7 and the per-track §5s for
+  F14, N-02, G17. N-02 (structured errors) and G17 (stale keys) are
+  shared with Phase 1 (P1-13, P1-23) — this bundle is the diagnostics
+  trace only.
+- **Status:** deferred — Phase 2.
+
+### DF-2.109 — Skills and plugins (updates audit UP-P2-skills-plugins)
+- **Source:** Updates audit §4.8. Extract `UP-P2-skills-plugins`. Items:
+  N-13, AG-16, AG-28, PI-10, CU-12, M23.
+- **What it does.** Plain: extensions arrive in two layers — a shallow
+  one Peter can use now, and a deep one that is specified but only built
+  if he asks — and only one version of a skill ever loads. Technical:
+  plugin design specified in two layers from the start (shallow:
+  commands/skills/hooks; deep: UI/tool/session extension points with an
+  explicit capability list per plugin) plus a `plugin validate` command;
+  load only one version of a skill (stable, or highest version) with a
+  stated precedence on name clashes; validate a plugin's
+  skills/subagents/rules/hooks before they can cause problems; any skill
+  pinnable as a session-long mode; extension update changelogs +
+  summaries; skill discovery from other agents' skill directories.
+- **Why deferred:** Phase 2 — plugin architecture on the Phase 1 skill
+  loader. The deep layer is specified in Phase 2 and built only if Peter
+  asks.
+- **When scheduled:** Phase 2, after usage/config/doctor in the audit's
+  order.
+- **Implementation details.** *Where it fits:* skill loader + plugin
+  registry. *Build order:* (1) single-version discovery + precedence;
+  (2) `plugin validate`; (3) shallow layer; (4) deep layer specified
+  only. *Dependencies/crates:* none named in the audit — do not pick a
+  scripting host here. *Config surface:* skill precedence; the pinned
+  custom mode. *Tests + acceptance:* only one version of a skill loads
+  with the stated precedence; validation catches a broken plugin before
+  it can cause problems; a deep-layer plugin cannot load without the
+  explicit capability list. *Must NOT break:* the permission policy (a
+  plugin that can modify session behaviour needs approval before it
+  loads — audit §8 G-13); the trust gate (a new skill source is a new
+  trust boundary); the clean-room rule (skills are Peter's own wordings,
+  never copied text).
+- **Handoff notes.** Read first: audit §4.8 and the per-track §5s for
+  N-13, AG-16, AG-28, PI-10, CU-12, M23. Hermes H-04 (pinned starter
+  skills) is NOT in this bundle's source list — see the H-04/H-05
+  verification note at the top of this file; it lands as a Phase 1.5
+  item with the prompt gate. The file-based extension directory
+  (DF-5.05, only if Peter asks) is the permitted shape — a remote
+  marketplace is rejected (UP-R-11 in this file).
+- **Status:** deferred — Phase 2.
+
+### DF-2.110 — Memory (updates audit UP-P2-memory)
+- **Source:** Updates audit §4.8. Extract `UP-P2-memory`. Items: CX-28,
+  K10, G14, ACP-17.
+- **What it does.** Plain: DefterCode remembers Peter's way of working
+  across sessions, in four modes he controls — and what it remembers
+  stays on his box, tied to the workspace, not the folder path.
+  Technical: versioned memory with isolated storage; four modes
+  (use-and-create-automatically / when-asked / use-but-don't-create /
+  off); delete + import/export with usage counts; memory as a concise
+  index with frequency-ordered topics; memory bound to workspace
+  identity, not directory path, with a migrate command for worktrees.
+  Import is untrusted content until reviewed; imported memories are
+  scanned for credential-shaped material and refused, not stored.
+- **Why deferred:** Phase 2 — memory system on the Phase 1 core.
+- **When scheduled:** Phase 2, with the skills/plugins/memory/import
+  theme.
+- **Implementation details.** *Where it fits:* memory store. *Build
+  order:* (1) versioned memory + four modes; (2) import/export with
+  usage counts; (3) workspace-identity binding + migrate command.
+  *Dependencies/crates:* none named in the audit. *Config surface:*
+  the four modes; the migrate command. *Tests + acceptance:* each mode
+  behaves as named; an import carrying credential-shaped material is
+  refused, not stored; memory follows the workspace across a worktree
+  via migrate. *Must NOT break:* the credential rules; the local-only
+  rule (cross-device sync is rejected — UP-R-12 in this file, DF-6.01);
+  the trust gate (imported memory is untrusted until reviewed).
+- **Handoff notes.** Read first: audit §4.8 and the per-track §5s for
+  CX-28, K10, G14, ACP-17. CX-28 (import of external-agent memories) is
+  shared with UP-P2-import-migration.
+- **Status:** deferred — Phase 2.
+
+### DF-2.111 — Import and migration (updates audit UP-P2-import-migration)
+- **Source:** Updates audit §4.8. Extract `UP-P2-import-migration`.
+  Items: G12, AG-13, M21, CX-28, ACP-21.
+- **What it does.** Plain: Peter can bring his settings and his past
+  sessions over from another harness, see exactly what maps and what
+  does not, and adopt them explicitly — nothing applies silently.
+  Technical: import another harness's settings (mapping known keys,
+  reporting unmapped ones) *and* resume its sessions by id/title,
+  read-only at first, then explicitly adopted; behind the migration
+  dry-run pattern (report first, `--apply` to publish). Imported
+  permission rules are untrusted input — reviewed before they take
+  effect, never applied silently.
+- **Why deferred:** Phase 2 — migration tooling on the Phase 1 session
+  store and trust gate.
+- **When scheduled:** Phase 2, with the skills/plugins/memory/import
+  theme.
+- **Implementation details.** *Where it fits:* importer + session
+  store. *Build order:* (1) settings import with unmapped-key report;
+  (2) read-only session resume by id/title; (3) explicit adoption via
+  dry-run + `--apply`. *Dependencies/crates:* none named in the audit.
+  *Config surface:* the `--apply` flag; the dry-run report. *Tests +
+  acceptance:* unmapped keys are reported, never silently dropped;
+  imported permission rules do not take effect until reviewed; adoption
+  requires `--apply`. *Must NOT break:* the trust gate (imported
+  approvals are dropped — P1-33); the permission policy; the clean-room
+  rule (import reads Peter's own session data and settings, never the
+  other harness's code/prompt/skill text); the migration discipline
+  (dry-run + explicit `--apply`).
+- **Handoff notes.** Read first: audit §4.8 and the per-track §5s for
+  G12, AG-13, M21, CX-28, ACP-21. ACP-21 (`server.json` import) is
+  shared with UP-P2-mcp-surface. Session import that preserves approvals
+  is rejected (UP-R-14 in this file).
+- **Status:** deferred — Phase 2.
+
+### DF-2.112 — Daemon and remote exec (updates audit UP-P2-daemon-remote-exec)
+- **Source:** Updates audit §4.9. Extract `UP-P2-daemon-remote-exec`.
+  Items: CX-12, CX-25.
+- **What it does.** Plain: non-interactive sessions can run on an
+  already-running local app server, and Peter can block daemon updates
+  by policy — the daemon is a convenience, never a requirement.
+  Technical: non-interactive sessions on an already-running app server;
+  a managed-policy flag blocks scheduled and manual daemon updates.
+- **Why deferred:** Phase 2 — daemon-adjacent work on the Phase 1 core.
+- **When scheduled:** Phase 2, last in the Phase 2 order.
+- **Implementation details.** *Where it fits:* daemon + driver runner.
+  *Build order:* (1) non-interactive sessions on the running server;
+  (2) managed-policy update block. *Dependencies/crates:* none named in
+  the audit. *Config surface:* the managed-policy flag. *Tests +
+  acceptance:* a non-interactive session runs on the already-running
+  server; the policy flag blocks scheduled and manual updates. *Must NOT
+  break:* the daemon decision — optional, local-only, never on by
+  default (Peter, 3 Dec ~20:56 WAT; UP-R-07 in this file rejects
+  auto-start by default); the local-only rule; the frozen driver
+  protocol v1.0.
+- **Handoff notes.** Read first: audit §4.9 and the per-track §5s for
+  CX-12, CX-25. Remote registration of the exec server is rejected
+  (DF-6.23) — this bundle is the local form only.
+- **Status:** deferred — Phase 2.
+
+### DF-2.113 — Network resilience (updates audit UP-P2-network-resilience)
+- **Source:** Updates audit §4.9. Extract `UP-P2-network-resilience`.
+  Item: F16.
+- **What it does.** Plain: a dead network is detected fast, headless runs
+  start fast without one, and retries never redo work that already
+  happened. Technical: dead-connection detection and resend-time budgets;
+  a fast-start rule for headless runs with no network; an explicit
+  retryable-error list (including 520/524/529). Retry never consumes the
+  step allowance and never re-runs a side effect; Esc (or driver cancel)
+  stops it promptly.
+- **Why deferred:** Phase 2 — resilience on the Phase 1 provider adapter
+  and headless watchdog (P1-12).
+- **When scheduled:** Phase 2, with the daemon/network/TUI theme.
+- **Implementation details.** *Where it fits:* provider adapter +
+  driver runner. *Build order:* (1) detection-time budgets + retryable
+  list; (2) dead-network fast start; (3) retry accounting rules.
+  *Dependencies/crates:* none named in the audit. *Config surface:*
+  the budgets; the retryable-error list. *Tests + acceptance:* a dead
+  connection is detected within budget; a headless run with no network
+  starts fast; a retry consumes no step allowance and re-runs no side
+  effect; Esc stops it promptly. *Must NOT break:* the step allowance;
+  the headless watchdog (P1-12); the exit-code contract (P1-14).
+- **Handoff notes.** Read first: audit §4.9 and the per-track §5 for
+  F16. **Gaps:** single-source bundle (F16 only) — the audit gives the
+  behaviour in one table row; no per-item acceptance detail beyond it.
+- **Status:** deferred — Phase 2.
+
+### DF-2.114 — TUI and composer (updates audit UP-P2-tui-composer)
+- **Source:** Updates audit §4.9. Extract `UP-P2-tui-composer`. Items:
+  CX-15, CX-17, CX-20, CX-27, CX-18, N-23, F25.
+- **What it does.** Plain: the terminal interface gets out of Peter's
+  way — arguments complete, mistakes undo, the transcript is searchable
+  from the keyboard, and tool calls read as one short row each.
+  Technical: Tab completes slash-command arguments; configurable
+  undo/redo in the composer including attachments and large pastes;
+  keyboard transcript selection with word/line/page motions + integrated
+  search; a configurable leader key; authorable status lines fed by
+  token/context/cost/rate-limit state; custom status lines; one short row
+  per tool call, basenames not full paths, grouped related calls,
+  descriptive group headers, one-line failures; a side file view.
+- **Why deferred:** Phase 2 — TUI polish on the Phase 1 TUI.
+- **When scheduled:** Phase 2, with the daemon/network/TUI theme.
+- **Implementation details.** *Where it fits:* TUI + composer. *Build
+  order:* (1) argument completion + transcript search; (2) undo/redo;
+  (3) status lines + tool-call display rules. *Dependencies/crates:*
+  none named in the audit. *Config surface:* the leader key; status-line
+  definitions; undo/redo behaviour. *Tests + acceptance:* Tab completes
+  a slash-command argument; undo restores attachments and large pastes;
+  transcript search works from the keyboard; each tool call is one short
+  row with a basename. *Must NOT break:* terse by default (on-demand
+  views, not chat noise); the frozen driver protocol v1.0.
+- **Handoff notes.** Read first: audit §4.9 and the per-track §5s for
+  CX-15, CX-17, CX-20, CX-27, CX-18, N-23, F25.
+- **Status:** deferred — Phase 2.
+
+### DF-2.115 — Sessions (continued) (updates audit UP-P2-sessions-continued)
+- **Source:** Updates audit §4.9. Extract `UP-P2-sessions-continued`.
+  Items: CX-13, CX-16, CX-29, CX-30.
+- **What it does.** Plain: Peter can queue a message for a session that
+  is not loaded, open a saved conversation from a link, hand an approved
+  plan to a fresh session, and get warned before his allowance runs out.
+  Technical: queue a message for an existing session (resume first if
+  unloaded); thread references in search results/transcripts open the
+  saved conversation; plan-mode handoff hands the approved plan to a
+  fresh session and keeps the current session open if the handoff fails;
+  an early warning when less than half of the allowance remains.
+- **Why deferred:** Phase 2 — session operations on the Phase 1 session
+  store.
+- **When scheduled:** Phase 2, with the daemon/network/TUI theme.
+- **Implementation details.** *Where it fits:* session store + driver.
+  *Build order:* (1) queued messages with resume-if-unloaded; (2)
+  thread links; (3) plan-mode handoff; (4) early allowance warning.
+  *Dependencies/crates:* none named in the audit. *Config surface:*
+  the allowance-warning threshold. *Tests + acceptance:* a queued
+  message resumes the session first if unloaded; a failed handoff keeps
+  the current session open; the warning fires before half the allowance
+  remains. *Must NOT break:* the session store; plan mode's
+  no-write-before-approval guarantee; the spend cap.
+- **Handoff notes.** Read first: audit §4.9 and the per-track §5s for
+  CX-13, CX-16, CX-29, CX-30. **Gaps:** the audit gives this bundle one
+  table row — no per-item acceptance detail beyond it.
+- **Status:** deferred — Phase 2.
+
+### DF-2.116 — Prompt measurement (updates audit UP-P2-prompt-measurement)
+- **Source:** Updates audit §4.9. Extract `UP-P2-prompt-measurement`.
+  Item: N-16.
+- **What it does.** Plain: DefterCode can audit its own harness wording
+  — flagging patterns written for older models and over-broad rules —
+  and propose fixes as a diff Peter applies by hand. Technical: two audit
+  commands for DefterCode's own harness: one scans for patterns written
+  for older models and proposes fixes as a diff (never applies them); one
+  flags over-broad ask-first rules, always-delegate lines, and
+  stale-answer assumptions. Audits propose; humans apply.
+- **Why deferred:** Phase 2 — harness self-audit tooling; read-only, no
+  loop behaviour.
+- **When scheduled:** Phase 2, with the daemon/network/TUI theme.
+- **Implementation details.** *Where it fits:* CLI audit commands
+  (read-only). *Build order:* (1) older-model pattern scan with diff
+  output; (2) over-broad-rule flags. *Dependencies/crates:* none named
+  in the audit. *Config surface:* none named in the audit. *Tests +
+  acceptance:* each command is read-only and outputs a diff; neither
+  applies anything. *Must NOT break:* the frozen prompt (the audit
+  proposes; only Peter applies); the one-global-prompt rule.
+- **Handoff notes.** Read first: audit §4.9 and the per-track §5 for
+  N-16. **Gaps:** single-source bundle (N-16 only) — the audit gives the
+  behaviour in one table row; no per-item acceptance detail beyond it.
+- **Status:** deferred — Phase 2.
+
+### DF-2.117 — Workflow orchestration (updates audit UP-P2-workflow-orchestration)
+- **Source:** Updates audit §4.9. Extract `UP-P2-workflow-orchestration`.
+  Items: G10, AG-24, K11.
+- **What it does.** Plain: a repeatable multi-step job is a workflow —
+  parallel helpers, a check, one summary — driven by persistent documents
+  Peter can read, with plan mode's no-write-before-approval guarantee.
+  Technical: a workflow is parallel subagents + verification + one
+  summary report, implemented in Rust; the fan-out primitive (agent
+  invokes parallel/staged subagents and combines results); the spec
+  workflow as an artefact chain (three persistent documents driving the
+  loop from the task list) reusing plan mode's no-write-before-approval
+  guarantee. Agent-written executable scripts run on the fly are NOT
+  imported (code the agent writes executing itself, which the permission
+  policy cannot approve sight-unseen).
+- **Why deferred:** Phase 2 — workflow shape on the Phase 1 subagent
+  surface.
+- **When scheduled:** Phase 2, with the daemon/network/TUI theme.
+- **Implementation details.** *Where it fits:* subagent runtime +
+  plan mode. *Build order:* (1) fan-out primitive; (2) workflow
+  (parallel + verification + summary); (3) spec-workflow artefact chain.
+  *Dependencies/crates:* none named in the audit — Rust, not a
+  scripting host. *Config surface:* none named in the audit. *Tests +
+  acceptance:* a workflow returns one summary report; the spec workflow
+  writes nothing before approval; an agent-written executable script
+  does not run on the fly. *Must NOT break:* the permission policy (no
+  approval sight-unseen); plan mode's no-write-before-approval
+  guarantee; the frozen driver protocol v1.0.
+- **Handoff notes.** Read first: audit §4.9 and the per-track §5s for
+  G10, AG-24, K11. Shared with UP-P2-teams-coordination (the workflow
+  shape) — build the two together or in that order.
+- **Status:** deferred — Phase 2.
+
+### DF-2.118 — Misc (filed by reference) (updates audit UP-P2-misc-by-reference)
+- **Source:** Updates audit §4.9 Misc bundle. Extract
+  `UP-P2-misc-by-reference`. Items (by reference only): Hermes H-06–H-30;
+  Muse M1, M2, M3, M5, M9, M10, M11, M12, M17/M45, M30, M31, M38, M44,
+  M48; Antigravity AG-6, AG-19, AG-20; OpenCode N-05–N-10, N-15, N-17–
+  N-19, N-21–N-26.
+- **What it does.** Plain: the remaining Phase 2 items, filed as a map
+  rather than a spec — each item's full detail lives in its per-track §5.
+  Technical (audit's own summary): Hermes H-06–H-30 (skill lock,
+  fallback-check command, release pipeline, durable subagents, cron,
+  compaction archiving, prompt-cache lifecycle, secrets split, price tags
+  + spend limits, session prompt refresh, single-flight token refresh,
+  gateway migrate, backup & transfer, per-model effort table,
+  secret-blind vault, TAG stripping, liveness by boot id, OSC 7577
+  resume, /mute + /loop, plugin OAuth pinning, slash-command
+  consolidation, prepared compaction, delegation hop cap); Muse M1
+  (session-less one-shot model call), M2 (attach + multi-client
+  co-driving), M3 (per-session hosts), M5 (background observers with
+  reconciler), M9 (session messaging), M10 (background MCP calls), M11
+  (compaction preserving user messages), M12 (resume list marks sessions
+  needing input), M17/M45 (staged shell review + session-scoped network
+  allow), M30 (resume-load cost reduction), M31 (outage ride-out with
+  visible countdown), M38 (read-only subagent roster query), M44
+  (`defter schema` prints the driver protocol schema), M48 (VCS helpers
+  inside the sandbox); Antigravity AG-6 (side-question tab), AG-19
+  (in-product model/service notices), AG-20 (installer checksum +
+  self-update via release gate); OpenCode N-05–N-10, N-15, N-17–N-19,
+  N-21–N-26 (shell-to-background on timeout, percentage compaction
+  buffer, durable tool calls, head+tail shell output, managed policy
+  actions, tool-call-through-tool, subagent lifecycle honesty, fork tells
+  the agent, ask-Peter flow, deep-link confirmation + path validation,
+  OAuth hygiene, session jump by ID, read/grep/edit reliability,
+  worktree shortcuts, self-update opt-in).
+- **Why deferred:** Phase 2 — filed by reference to keep the audit
+  readable; each item lands after the core proves out, in the Phase 2
+  order.
+- **When scheduled:** Phase 2. The coordinator works from the per-track
+  §5s for these rows; this entry is the map, not the spec.
+- **Implementation details.** *Where it fits:* per item, in its
+  per-track §5. *Build order:* per item, by the coordinator. *Tests +
+  acceptance:* per item, in its per-track §5. *Must NOT break:* the
+  permission policy; the frozen driver protocol v1.0; the local-only
+  rule; the credential rules.
+- **Handoff notes.** Do NOT draft these sub-items individually from this
+  file — the audit files them by reference and so does this entry. Read
+  first: hermes/AUDIT.md §5 (H-06–H-30), muse-code/AUDIT.md §5,
+  antigravity/AUDIT.md §5, opencode/AUDIT.md §5. **Gaps:** this entry is
+  a pointer by design; no per-item acceptance detail is carried here.
+- **Status:** deferred — Phase 2.
+
 
 ---
 
@@ -3385,7 +4232,16 @@ rules apply.
   must not become a second session store.
 - **Handoff notes.** Already done: nothing (depends on DF-3.04).
   Read first: audit §5 N3.
-- **Status:** deferred — Phase 3.
+  **Conflict (updates audit R-23, 3 Dec 2026):** the audit rejects this
+  handoff — a live handoff is a second session surface that must stay in
+  sync, with its own skew; version skew is answered by the session-store
+  migration discipline (dry-run + explicit `--apply`), not a handoff.
+  Same shape as R-01/Q7 (computer-use), which Peter resolved by keeping
+  the proposed item. Do NOT correct this entry on the strength of the
+  audit alone — Peter decides; this entry stands as proposed until he
+  does. Extract `UP-R-23`.
+- **Status:** deferred — Phase 3. **CONFLICT with updates-audit R-23
+  (rejected) — Peter to decide.**
 
 ### DF-3.29 — IDE auto-connect
 - **Source:** Claude bloat + completeness audit 3 Dec 2026
@@ -3785,6 +4641,266 @@ rules apply.
 - **Implementation details.** *Where it fits:* every user-visible string (CLI, TUI, driver errors, doctor output). *Build order:* (1) string lookup by key; (2) default-locale data file; (3) lint or test asserting no new user-visible string lands as a literal. *Dependencies/crates:* none new (a small lookup helper from the existing stack). *Config surface:* locale selection (default at design time). *Tests + acceptance:* a build with a second locale file shows that locale's strings; no user-visible string is a code literal (asserted by a test); the default locale is unchanged. *Must NOT break:* terse by default (externalization changes where strings live, never their wording); the 15 MB size target (locales are data files, shipped only for the locales Peter wants).
 - **Handoff notes.** Read first: follow-up §6.3 E14. **Scheduling tension:** the follow-up lists this as Phase 3, but its own wording is "from day one" — externalizing strings is a coding discipline that only works if it starts before the strings exist, not a feature bolted on in Phase 3. The coordinator should treat the discipline as a rule from now (no new user-visible literal without a key) and the Phase 3 item as the locale files + lookup completion — or bring Peter the question. Related: DF-6.10 (20-language docs — rejected as documentation scope; this entry is interface strings, not docs). Gaps: the follow-up does not specify the locale file format — the builder picks it at design time.
 - **Status:** deferred — Phase 3.
+
+### DF-3.52 — ACP server (the protocol surface) (updates audit UP-P3-acp-server)
+- **Source:** Updates audit §5. Extract `UP-P3-acp-server`. Items:
+  ACP-22, ACP-23, ACP-28, ACP-29, ACP-30, ACP-25, ACP-26, ACP-27.
+- **What it does.** Plain: DefterCode speaks the ACP protocol so
+  third-party clients can drive it — same core, same session, provider,
+  tool, and memory state, no second store. Technical: a separate Phase 3
+  surface on the same core. Ship v1 first; add v2 behind a flag once the
+  Preview freezes, with a single bounded fallback to v1 and a strict mode
+  that reports unsupported peers instead of silently downgrading. Scope
+  floor: create, load, resume, list, prompt, cancel, set model/mode —
+  text, images, file resources, no audio. Wire strictness as conformance
+  rules; usage/cost over the wire; child sessions for subagents; history
+  replay with a `replay_complete` marker; an ACP doctor mode running a
+  live handshake and reporting negotiated version and fallback reason.
+- **Why deferred:** Phase 3 — a new protocol surface, after the core
+  proves out. ACP v2 is a Preview, not frozen — nothing v2-only is built
+  until it freezes.
+- **When scheduled:** Phase 3, first.
+- **Implementation details.** *Where it fits:* a separate ACP server
+  surface over `defter-core`. *Build order:* (1) v1 with the scope floor;
+  (2) wire strictness + doctor; (3) v2 behind a flag once frozen.
+  *Dependencies/crates:* none named in the audit. *Config surface:*
+  the v2 flag; strict mode. *Tests + acceptance:* v1 drives create /
+  load / resume / list / prompt / cancel / set model/mode; the doctor
+  reports negotiated version and fallback reason; strict mode reports an
+  unsupported peer instead of silently downgrading. *Must NOT break:*
+  `defter-driver` v1.0 — the ACP server must NOT change it; any shared
+  behaviour change goes through Peter + a version bump (audit §8 G-16).
+- **Handoff notes.** Read first: audit §5 and acp/AUDIT.md §5 for
+  ACP-22–ACP-30. ACP-server-only behaviour needs no driver change;
+  driver-protocol items (audit §9 Q10: ACP-04–ACP-08) need Peter's
+  approval + a version bump if applied to `defter-driver`.
+- **Status:** deferred — Phase 3.
+
+### DF-3.53 — Desktop (updates audit UP-P3-desktop)
+- **Source:** Updates audit §5. Extract `UP-P3-desktop`. Items: N-27,
+  AG-30, K22, K23, F28, F29.
+- **What it does.** Plain: a desktop shell for Peter's projects — open
+  the current project from the terminal, keep working with the same
+  session, review documents with comments, and switch between sessions
+  in one window. Technical: a `defter --desktop` entry point opening the
+  desktop shell on the current project (plus a `/desktop` command);
+  artifacts persist and are re-openable from the session; a rendered
+  review panel for `.md` files with passage comments batch-sent to the
+  agent; several sessions in one window with a switcher (low value for
+  Jarvis-driver mode — one session per process there); VS Code theme
+  import into the semantic-token scheme; a simplified layout for
+  non-coding work (lowest priority).
+- **Why deferred:** Phase 3 — needs the desktop shell; the TUI is the
+  Phase 1 surface.
+- **When scheduled:** Phase 3, after the ACP server.
+- **Implementation details.** *Where it fits:* desktop shell (Tauri)
+  over `defter-core` + a CLI flag. *Build order:* (1) entry point +
+  shared session store; (2) durable artifacts; (3) review panel; (4)
+  multi-session window; (5) theme import; (6) simplified layout.
+  *Dependencies/crates:* none named in the audit. *Config surface:*
+  theme import; the layout choice. *Tests + acceptance:* the desktop
+  opens on the current project with the same session history; artifacts
+  persist and re-open; passage comments batch-send to the agent.
+  *Must NOT break:* session identity (one session, one id); the shared
+  store as the single source of truth; the ≤15 MB / ≤25 MB binary-size
+  targets; the local-only rule.
+- **Handoff notes.** Read first: audit §5 and the per-track §5s for
+  N-27, AG-30, K22, K23, F28, F29. No Electron — Tauri, per the plan
+  (DF-6.03 rejects Electron). CLI-to-desktop handoff is DF-3.28 — but
+  note UP-R-23 in this file: the audit rejects that handoff, which
+  conflicts with DF-3.28 and needs Peter's decision.
+- **Status:** deferred — Phase 3.
+
+### DF-3.54 — Voice (updates audit UP-P3-voice)
+- **Source:** Updates audit §5. Extract `UP-P3-voice`. Items: CU-23,
+  AG-29, N-30.
+- **What it does.** Plain: Peter can talk to DefterCode and hear it talk
+  back — describe changes aloud, hear short progress notes, get a brief
+  spoken answer when done — with nothing retained unless he decides
+  otherwise. Technical: two-way realtime voice with zero-retention as the
+  only mode shipped until Peter decides otherwise; context from a voice
+  call that ends before handoff carries into the local conversation;
+  voice models come from configuration, never assumed hosted.
+- **Why deferred:** Phase 3 — a separate optional binary, opt-in only.
+- **When scheduled:** Phase 3, after the ACP server.
+- **Implementation details.** *Where it fits:* a separate optional
+  voice binary. *Build order:* (1) realtime voice with zero-retention;
+  (2) spoken-context carryover; (3) configuration-driven voice models.
+  *Dependencies/crates:* none named in the audit. *Config surface:*
+  the voice model (from configuration, never assumed hosted). *Tests +
+  acceptance:* zero-retention holds; a voice call that ends before
+  handoff carries its context into the local conversation. *Must NOT
+  break:* the local-only rule; the credential rules; the no-telemetry
+  default.
+- **Handoff notes.** Read first: audit §5 and the per-track §5s for
+  CU-23, AG-29, N-30. Voice default-on in any surface is rejected
+  (UP-R-06 in this file) — this item is opt-in, separate binary, never
+  on unless Peter asks.
+- **Status:** deferred — Phase 3.
+
+### DF-3.55 — Multi-provider-gated (updates audit UP-P3-multi-provider-gated)
+- **Source:** Updates audit §5. Extract `UP-P3-multi-provider-gated`.
+  Items: AG-21, AG-22, AG-25, N-28, F30, K24, PI-19.
+- **What it does.** Plain: the moment DefterCode ever gains a second
+  provider, these become buildable — an orchestrator that plans and an
+  executor that runs, switching models mid-turn, and cheap models doing
+  cheap checks. Until then, nothing is built. Technical: orchestrator
+  planner/executor split; mid-turn model switch + one-shot consult;
+  per-automation model choice; model picker search when more than 25
+  models; model picker with fuzzy matching + background catalog refresh;
+  model auto-escalation; decision/classifier models as a cheap pre-check.
+- **Why deferred:** Phase 3 — and gated: all items build only if
+  DefterCode ever gains a second provider. Until then, nothing is built.
+  Classifier models only make sense once a second, cheap model exists —
+  until then a spec.
+- **When scheduled:** Phase 3, gated on a second provider. Auto-
+  escalation needs Peter's decision (cost: a stronger model costs more;
+  the escalation rule is a spending decision — audit §9 Q3).
+- **Implementation details.** *Where it fits:* provider adapter +
+  model picker + scheduler. *Build order:* gated — no build order until
+  the gate opens; then (1) picker search + fuzzy matching; (2)
+  planner/executor split; (3) mid-turn switch + one-shot consult; (4)
+  auto-escalation (only with Peter's decision). *Dependencies/crates:*
+  none named in the audit. *Config surface:* per-automation model
+  choice; the escalation rule (Peter-decided). *Tests + acceptance:*
+  (when gated open) the picker searches past 25 models; a mid-turn
+  switch keeps the session; auto-escalation follows Peter's rule and no
+  other. *Must NOT break:* the spend cap (auto-escalation is a spending
+  decision, never silent); the provider table (models are data in the
+  vendored table); the frozen driver protocol v1.0.
+- **Handoff notes.** Read first: audit §5 and the per-track §5s for
+  AG-21, AG-22, AG-25, N-28, F30, K24, PI-19. Chasing provider parity
+  is rejected (DF-6.20) — a second provider is a deliberate, separately
+  approved adapter decision, never a bulk import.
+- **Status:** deferred — Phase 3 (gated: second provider only).
+
+### DF-3.56 — Usage, cost, and model data (updates audit UP-P3-usage-cost-model-data)
+- **Source:** Updates audit §5. Extract `UP-P3-usage-cost-model-data`.
+  Items: ACP-24, PI-20, G22, G23, M14, M39, M22-delta.
+- **What it does.** Plain: the model list stays clean, usage records
+  cover work the transcript does not carry, and Peter can see what a
+  session is waiting on and steer its children. Technical: on each
+  release, drop model ids the upstream catalog marks deprecated (Peter's
+  overrides always win); usage records gain an append path for
+  child-agent usage and a billed-vs-estimated flag; per-block prompt
+  toggles with a protected set that cannot be switched off; a host can
+  declare what a session is waiting on (visible exactly while live, lost
+  on restart); workflow children listed with pause/skip/restart; auto
+  theme; interactive charts (low value).
+- **Why deferred:** Phase 3 — model-data hygiene and workflow control
+  on the Phase 1 usage records.
+- **When scheduled:** Phase 3.
+- **Implementation details.** *Where it fits:* model table + usage
+  records + TUI. *Build order:* (1) deprecated-id pruning per release;
+  (2) usage append path + billed flag; (3) prompt toggles with protected
+  set; (4) declared waits + child controls. *Dependencies/crates:* none
+  named in the audit. *Config surface:* Peter's model overrides (always
+  win over pruning); the protected prompt set. *Tests + acceptance:* a
+  deprecated id is dropped on release unless Peter overrode it; child
+  usage appends with the billed flag; a declared wait is visible only
+  while live. *Must NOT break:* Peter's overrides; the usage reporting
+  (P1-11); the frozen prompt (the protected set cannot be switched off).
+- **Handoff notes.** Read first: audit §5 and the per-track §5s for
+  ACP-24, PI-20, G22, G23, M14, M39, M22-delta. M39 (declared external
+  waits) is protocol-adjacent — do not change the driver protocol
+  silently for it.
+- **Status:** deferred — Phase 3.
+
+### DF-3.57 — Workflows and artifacts (updates audit UP-P3-workflows-artifacts)
+- **Source:** Updates audit §5. Extract `UP-P3-workflows-artifacts`.
+  Items: K21, H-31–H-33, N-27, N-28, N-29, N-31, N-32, G21, G23, PI-22,
+  PI-23, PI-24, PI-25, PI-26, F31, AG-26, AG-27.
+- **What it does.** Plain: long jobs run as durable workflows Peter can
+  watch step by step, sessions export cleanly when he asks, and the
+  terminal stays quiet, themed, and clipboard-friendly. Technical:
+  durable workflows with per-step sessions and step-tree approval,
+  per-step credits, and run search; plugin versioning that keeps the old
+  version running when a new one fails; HTML session export + share-
+  destination choice (opt-in, off by default, sanitised); quiet startup
+  + fullscreen/regular TUI modes; system-palette theme; live PR pills
+  with hover cards; streamable thinking (toggleable, kept in the
+  transcript) and an on-demand deeper multi-agent reasoning pass;
+  HTTP-hook custom responses; ACP steering extension; themes with WCAG
+  contrast; Esc takes back the last message; notebook editing; clipboard
+  over remote sessions (OSC 52 fallback); Nix-flake distribution;
+  long-conversation memory discipline for images; usage-window plans;
+  choice-prompt slash commands; plugin hygiene bundle.
+- **Why deferred:** Phase 3 — durable workflows and artifact surfaces on
+  the Phase 1/2 core.
+- **When scheduled:** Phase 3.
+- **Implementation details.** *Where it fits:* workflow runtime + TUI +
+  plugin registry + exporter. *Build order:* (1) durable workflows with
+  step-tree approval; (2) plugin versioning fallback; (3) HTML export
+  (opt-in); (4) TUI modes + theme + clipboard. *Dependencies/crates:*
+  none named in the audit. *Config surface:* export opt-in (off by
+  default); the streamable-thinking toggle; TUI mode. *Tests +
+  acceptance:* a failed new plugin version leaves the old one running;
+  an export is sanitised and off by default; a workflow step needs
+  approval before it runs. *Must NOT break:* the permission policy
+  (step-tree approval); the credential rules (exports are sanitised);
+  plan mode's no-write-before-approval guarantee; the frozen driver
+  protocol v1.0.
+- **Handoff notes.** Read first: audit §5 and the per-track §5s for
+  K21, H-31–H-33, N-27, N-28, N-29, N-31, N-32, G21, G23, PI-22–PI-26,
+  F31, AG-26, AG-27. **Gaps:** the audit gives this theme as a
+  single table row of 17+ items — per-item acceptance detail lives only
+  in the per-track §5s; the H-31–H-33 items were not read individually
+  for this draft.
+- **Status:** deferred — Phase 3.
+
+### DF-3.58 — Code Mode (research only) (updates audit UP-P3-code-mode-research-only)
+- **Source:** Updates audit §5. Extract `UP-P3-code-mode-research-only`.
+  Item: N-26.
+- **What it does.** Plain: find out, with measurements on DefterCode's
+  own benchmark, whether letting the model emit code that calls tools
+  beats direct tool calls for long multi-tool plans — and only then
+  decide. Technical: investigate whether letting the model emit code
+  that calls tools (sandboxed, capability-limited) beats direct tool
+  calls for long multi-tool plans — measured on DefterCode's own
+  benchmark, not assumed. Research only in Phase 3, needs Peter's
+  decision. Never a replacement for the tool registry.
+- **Why deferred:** Phase 3 — research only. The answer is unknown until
+  measured; nothing is built on an assumption.
+- **When scheduled:** Phase 3, research only. Needs Peter's decision
+  before any build.
+- **Implementation details.** *Where it fits:* benchmark + research
+  note; no crate until Peter decides. *Build order:* (1) benchmark
+  design; (2) measurement; (3) decision note to Peter. *Dependencies/
+  crates:* none — research only. *Config surface:* none. *Tests +
+  acceptance:* the measurement runs on DefterCode's own benchmark; the
+  decision note states the measured result. *Must NOT break:* the tool
+  registry (code mode never replaces it); the permission policy (any
+  code-emitted tool call would be permission-gated exactly as a direct
+  call); the one-global-prompt rule.
+- **Handoff notes.** Read first: audit §5 and the per-track §5 for N-26.
+  **Gaps:** single-source item (N-26 only) — the audit gives no benchmark
+  design; the research design is itself the work.
+- **Status:** deferred — Phase 3 (research only; needs Peter's decision).
+
+### DF-3.59 — Embeddable core (updates audit UP-P3-embeddable-core)
+- **Source:** Updates audit §5. Extract `UP-P3-embeddable-core`. Item:
+  ACP-34.
+- **What it does.** Plain: if Peter ever wants another surface to drive
+  DefterCode — a dashboard, for example — the core could be embedded as
+  an SDK/RPC surface instead of a second product. Technical: consider an
+  embeddable SDK/RPC surface over the same core *if* Peter asks for a
+  use (e.g. a dashboard driving DefterCode). Not a Phase 1/2 item; a new
+  surface would be a separate contract needing Peter's approval.
+- **Why deferred:** Phase 3 only — a new surface, a separate contract,
+  and no use for it exists yet.
+- **When scheduled:** Phase 3, only if Peter asks for a use.
+- **Implementation details.** *Where it fits:* a new surface over
+  `defter-core`; no crate until Peter asks. *Build order:* (1) use case
+  from Peter; (2) contract (frozen before code); (3) surface.
+  *Dependencies/crates:* none named in the audit. *Config surface:*
+  none named in the audit. *Tests + acceptance:* to be written if Peter
+  asks. *Must NOT break:* the frozen driver protocol v1.0 (a new surface
+  is a separate contract, not a driver change); the local-only rule; the
+  permission policy.
+- **Handoff notes.** Read first: audit §5 and the per-track §5 for
+  ACP-34. **Gaps:** single-source item (ACP-34 only) — the audit gives
+  one line; there is no use case yet, by design.
+- **Status:** deferred — Phase 3 (only if Peter asks).
 
 
 ---
@@ -4371,6 +5487,7 @@ rejected.
   no upstream service as a runtime dependency; no phone-home.
 - **Handoff notes.** The local `axum` server (DF-2.05/DF-4.01) is not a
   hosted console — do not conflate them. Read first: plan §1.2.
+  **Updates-audit note (R-10 residue, 3 Dec 2026):** OIDC claims and org-required plugins are not named in any DF-6 entry — the enterprise family is rejected in substance here (with DF-6.26/DF-6.04), and this line names them so they are findable. Extract `UP-R-10`.
   **Bloat-audit note (Codex N13, 3 Dec 2026):** cloud best-of-N + pagination stays rejected with this entry — the cloud itself is already rejected, and this depth is rejected with it. The *pattern* only — best-of-N sampling plus pagination — is noted for the local review flow, never as a cloud feature: if a future local review flow ever wants several attempts and a choice among them, that is a local-review design question to raise with Peter, not a cloud capability to build. Do not build any cloud exec, cloud list, cloud apply, or cloud diff surface on the back of this note. Extract `BA-X-N13`.
 - **Status:** **REJECTED** — non-goal. Reason: hosted console/billing/
   accounts/cloud sync contradict the "one binary, one box, I own it" brief.
@@ -5059,6 +6176,286 @@ rejected.
 - **Implementation details.** None — do not build.
 - **Handoff notes.** Read first: follow-up §6.5. Related: plan §8.3 B4 (no-duplication gate — no second copy of sounds/icons) and B5 (no second application inside the product — a helper that is itself a product must be a separate download). Gaps: none.
 - **Status:** **REJECTED** — re-opening needs new evidence + Peter's explicit decision.
+
+### DF-6.36 — Model-judge auto-approval / Approve-for-me (model grants its own approvals) — REJECTED (updates audit UP-R-04)
+- **Source:** Updates audit §6 R-04. Extract `UP-R-04`. Corroboration in
+  the audit: Muse R-M1, Kiro, Codex CX-10 failure mode.
+- **What it does.** Plain: the model approves its own action — it judges
+  that what it is about to do is fine, and that judgement counts as
+  approval. Technical: an approval granted by the model judging its own
+  action (including an "approve for me" mode), instead of an approval
+  from Peter or from a deterministic policy.
+- **Why rejected:** an approval must come from Peter or from a
+  deterministic policy, never from the model judging its own action. A
+  model that grants its own approvals can approve anything, including
+  the action that removes the safeguard.
+- **When scheduled:** never, unless re-opened by new evidence + Peter's
+  explicit decision.
+- **Implementation details.** *Where it fits:* nowhere — do not build.
+  *Build order:* n/a. *Dependencies/crates:* n/a. *Config surface:*
+  none — do not add an approve-for-me option. *Tests + acceptance:*
+  n/a (rejection test: no model-granted approval path exists in the
+  permission policy). *Must NOT break:* the permission policy; the
+  fail-closed rule.
+- **Handoff notes.** Adjacent but distinct from DF-6.06 (LLM-as-judge as
+  a *scoring* authority — the model scoring whether work is good).
+  This entry is the model as *approver*, not scorer; the two are
+  recorded separately so neither can be re-proposed as the other.
+  Rejection is a decision, recorded so the item is not re-proposed
+  without new evidence + Peter's explicit decision.
+- **Status:** rejected.
+
+### DF-6.37 — Voice default-on (including WebRTC voice in the TUI) — REJECTED (updates audit UP-R-06)
+- **Source:** Updates audit §6 R-06. Extract `UP-R-06`. Corroboration in
+  the audit: Codex, Claude R-08.
+- **What it does.** Plain: voice listening or speaking switched on unless
+  Peter turns it off — including a realtime voice channel inside the
+  terminal interface. Technical: voice on by default in any surface,
+  including WebRTC voice in the TUI.
+- **Why rejected:** voice is Phase 3, opt-in, a separate optional binary.
+  Never on unless Peter asks. A listening default is a recording default,
+  and a voice channel inside the TUI is a second product surface.
+- **When scheduled:** never, unless re-opened by new evidence + Peter's
+  explicit decision.
+- **Implementation details.** *Where it fits:* nowhere as a default —
+  do not build. *Build order:* n/a. *Dependencies/crates:* n/a.
+  *Config surface:* none — no voice-on-by-default option. *Tests +
+  acceptance:* n/a (rejection test: no surface ships with voice on by
+  default). *Must NOT break:* the opt-in voice design (UP-P3-voice in
+  this file); the no-telemetry default.
+- **Handoff notes.** DF-6.09 rejects the voice orb on a website as a core
+  feature — this entry is the *default-on* rule for every surface,
+  including the TUI form DF-6.09 does not name. Rejection is a decision,
+  recorded so the item is not re-proposed without new evidence + Peter's
+  explicit decision.
+- **Status:** rejected.
+
+### DF-6.38 — Daemon auto-start by default — REJECTED (updates audit UP-R-07)
+- **Source:** Updates audit §6 R-07. Extract `UP-R-07`. Corroboration in
+  the audit: Codex. Decided by Peter, 3 Dec 2026 ~20:56 WAT: the daemon
+  is optional, local-only, never on by default.
+- **What it does.** Plain: DefterCode starts its background daemon on
+  its own when Peter runs something, without him asking for it.
+  Technical: daemon auto-start as the default launch behaviour.
+- **Why rejected:** Peter decided the daemon is optional, local-only,
+  never on by default. An auto-starting daemon is an always-on surface
+  Peter did not ask for, with its own update and lifecycle behaviour.
+- **When scheduled:** never, unless re-opened by new evidence + Peter's
+  explicit decision.
+- **Implementation details.** *Where it fits:* nowhere as a default —
+  do not build. *Build order:* n/a. *Dependencies/crates:* n/a.
+  *Config surface:* none — do not add an auto-start-by-default option.
+  *Tests + acceptance:* n/a (rejection test: no default launch path
+  starts the daemon). *Must NOT break:* the daemon decision (optional,
+  local-only, never on by default); the local-only rule.
+- **Handoff notes.** Distinct from DF-6.10, which rejects a *mandatory*
+  daemon architecture (a server the client cannot run without). This
+  entry rejects the *auto-start default* for the optional daemon.
+  Rejection is a decision, recorded so the item is not re-proposed
+  without new evidence + Peter's explicit decision.
+- **Status:** rejected.
+
+### DF-6.39 — Plugin marketplace / remote marketplace / auto-install / managed installation of third-party CLIs — REJECTED (updates audit UP-R-11)
+- **Source:** Updates audit §6 R-11. Extract `UP-R-11`. Corroboration in
+  the audit: Grok G8, ACP R-ACP-03, DF-5.05.
+- **What it does.** Plain: a store where Peter (or the agent) fetches,
+  installs, and updates other people's extensions or command-line tools
+  — remotely, automatically, or managed for him. Technical: a remote
+  plugin marketplace / extension store; auto-install of extensions; a
+  managed installation flow for third-party CLIs.
+- **Why rejected:** no remote marketplace, no auto-install. An extension
+  source is verified (git-ref pinning, P1-34) and untrusted until
+  approved; a store is an account system, a download service, and a
+  trust boundary DefterCode refuses. File-based extensions only if Peter
+  asks (DF-5.05).
+- **When scheduled:** never, unless re-opened by new evidence + Peter's
+  explicit decision.
+- **Implementation details.** *Where it fits:* nowhere — do not build.
+  *Build order:* n/a. *Dependencies/crates:* n/a. *Config surface:*
+  none — do not add a store, auto-install, or managed-install option.
+  *Tests + acceptance:* n/a (rejection test: no remote-store, auto-
+  install, or managed-install path exists in the CLI or config). *Must
+  NOT break:* the local-only rule; git-ref source pinning (P1-34); the
+  trust gate.
+- **Handoff notes.** DF-5.05 is the permitted alternative — a file-based
+  `~/.deftercode/extensions/` directory, not a store, only if Peter asks
+  — and is cited here as the alternative, not as the rejection. The
+  marketplace trojan lesson (a malicious extension served to thousands)
+  is the reason the store form stays rejected. Rejection is a decision,
+  recorded so the item is not re-proposed without new evidence + Peter's
+  explicit decision.
+- **Status:** rejected.
+
+### DF-6.40 — Worktree-inherits-approvals default — REJECTED (updates audit UP-R-13)
+- **Source:** Updates audit §6 R-13 (new). Extract `UP-R-13`.
+  Corroboration in the audit: Grok §6 (the 1.0.67 default explicitly
+  rejected).
+- **What it does.** Plain: when Peter opens a new worktree, the approvals
+  he gave in another checkout come along automatically. Technical: an
+  approval from another checkout copied into a new worktree by default.
+- **Why rejected:** an approval from another checkout must not be copied
+  into a new worktree. Approvals are per-session, per-worktree. A
+  worktree is a different directory with different content; carrying
+  approvals across it lets an approval granted for one tree authorize
+  work in another.
+- **When scheduled:** never, unless re-opened by new evidence + Peter's
+  explicit decision.
+- **Implementation details.** *Where it fits:* nowhere — do not build.
+  *Build order:* n/a. *Dependencies/crates:* n/a. *Config surface:*
+  none — do not add a worktree-inherits-approvals option. *Tests +
+  acceptance:* n/a (rejection test: a new worktree starts with no
+  carried-over approvals). *Must NOT break:* the permission policy
+  (approvals are per-session, per-worktree); the trust gate.
+- **Handoff notes.** The fixed behaviour is the opposite: approvals are
+  re-asked in the live session (P1-33). Rejection is a decision, recorded
+  so the item is not re-proposed without new evidence + Peter's explicit
+  decision.
+- **Status:** rejected.
+
+### DF-6.41 — Session import that preserves approvals / re-renders templates / loads cwd `.env` — REJECTED (updates audit UP-R-14)
+- **Source:** Updates audit §6 R-14 (new). Extract `UP-R-14`.
+  Corroboration in the audit: ACP R-ACP-06.
+- **What it does.** Plain: bringing a session in from a file and keeping
+  everything it carried — its approvals, its re-rendered templates, and
+  the credential file sitting in its folder. Technical: a session import
+  that preserves approvals, re-renders recipe/template values on load
+  or fork, or loads the working directory's `.env` file.
+- **Why rejected:** the pre-fix behaviour behind three High-severity
+  session-import advisories (forged tool approvals, recipe template
+  injection on load, desktop `.env` loading). The fixed behaviour is
+  P1-33 / ACP-02: imports drop approvals and never re-render templates
+  or load cwd `.env`.
+- **When scheduled:** never, unless re-opened by new evidence + Peter's
+  explicit decision.
+- **Implementation details.** *Where it fits:* nowhere — do not build.
+  *Build order:* n/a. *Dependencies/crates:* n/a. *Config surface:*
+  none. *Tests + acceptance:* n/a (rejection test: an import starts
+  with no carried-over approvals, no re-rendered templates, no loaded
+  `.env`). *Must NOT break:* the import trust gate (P1-33); the
+  credential rules (`.env` files are never loaded without an explicit
+  user action — P1-06).
+- **Handoff notes.** Rejection is a decision, recorded so the item is
+  not re-proposed without new evidence + Peter's explicit decision.
+- **Status:** rejected.
+
+### DF-6.42 — MCP Apps calling tools without an approval prompt — REJECTED (updates audit UP-R-15)
+- **Source:** Updates audit §6 R-15 (new). Extract `UP-R-15`.
+  Corroboration in the audit: Cursor CU-R7.
+- **What it does.** Plain: a tool server's app surface runs tools
+  straight away, with no approval prompt in between. Technical: MCP Apps
+  (rendered app surfaces from a tool server) calling tools without going
+  through the allow/ask/deny prompt.
+- **Why rejected:** directly conflicts with the permission policy — no
+  tool call runs without going through allow/ask/deny. An app surface
+  that calls tools unprompted is a second permission policy the policy
+  does not own.
+- **When scheduled:** never, unless re-opened by new evidence + Peter's
+  explicit decision.
+- **Implementation details.** *Where it fits:* nowhere — do not build.
+  *Build order:* n/a. *Dependencies/crates:* n/a. *Config surface:*
+  none. *Tests + acceptance:* n/a (rejection test: every tool call
+  from any app surface goes through allow/ask/deny). *Must NOT break:*
+  the permission policy; the trust gate (a server app surface is a new
+  trust boundary).
+- **Handoff notes.** Distinct from DF-6.17, which rejects the *HTML
+  rendering* of inline MCP Apps (no web surface in DefterCode). This
+  entry rejects the *unprompted tool calls*, whatever surface renders
+  them. Rejection is a decision, recorded so the item is not re-proposed
+  without new evidence + Peter's explicit decision.
+- **Status:** rejected.
+
+### DF-6.43 — PR-per-run default / cloud agents opening a PR for every run — REJECTED (updates audit UP-R-16)
+- **Source:** Updates audit §6 R-16 (new). Extract `UP-R-16`.
+  Corroboration in the audit: Cursor CU-R8.
+- **What it does.** Plain: every agent run ends by opening a pull request
+  — by default, without Peter asking for one. Technical: a cloud agent
+  opening a PR for every run as the default behaviour.
+- **Why rejected:** outward actions default off. A PR is opened only on
+  explicit confirmation. A PR per run turns every experiment into a
+  public artefact and every run into an outward action Peter did not
+  ask for.
+- **When scheduled:** never, unless re-opened by new evidence + Peter's
+  explicit decision.
+- **Implementation details.** *Where it fits:* nowhere as a default —
+  do not build. *Build order:* n/a. *Dependencies/crates:* n/a.
+  *Config surface:* none — do not add a PR-per-run default. *Tests +
+  acceptance:* n/a (rejection test: no run opens a PR without explicit
+  confirmation). *Must NOT break:* the permission policy (outward
+  actions ask first); the local-only rule.
+- **Handoff notes.** Rejection is a decision, recorded so the item is
+  not re-proposed without new evidence + Peter's explicit decision.
+- **Status:** rejected.
+
+### DF-6.44 — libfx / WebAssembly embedding SDK; JS/WASM embedding surfaces — REJECTED (updates audit UP-R-21)
+- **Source:** Updates audit §6 R-21. Extract `UP-R-21`. Corroboration in
+  the audit: fx R3.
+- **What it does.** Plain: embed DefterCode inside another program as a
+  JavaScript/WebAssembly library, or embed JavaScript/WebAssembly
+  surfaces inside DefterCode. Technical: a JS/WASM embedding SDK (a
+  library form of the harness) and JS/WASM embedding surfaces.
+- **Why rejected:** a JS/WASM embedding surface is a second product; the
+  ACP server (Phase 3, UP-P3-acp-server in this file) already covers
+  third-party clients. An embedding SDK is a second API surface, a
+  second runtime, and a second trust boundary.
+- **When scheduled:** never, unless re-opened by new evidence + Peter's
+  explicit decision.
+- **Implementation details.** *Where it fits:* nowhere — do not build.
+  *Build order:* n/a. *Dependencies/crates:* n/a — in particular, no
+  WASM runtime. *Config surface:* none. *Tests + acceptance:* n/a
+  (rejection test: no JS/WASM embedding surface exists). *Must NOT
+  break:* the one-binary shape; the ACP server as the third-party
+  surface; the frozen driver protocol v1.0.
+- **Handoff notes.** Rejection is a decision, recorded so the item is
+  not re-proposed without new evidence + Peter's explicit decision.
+- **Status:** rejected.
+
+### DF-6.45 — "No built-in permission system — sandbox it yourself" — REJECTED (updates audit UP-R-24)
+- **Source:** Updates audit §6 R-24 (new). Extract `UP-R-24`.
+  Corroboration in the audit: Pi PI-R7.
+- **What it does.** Plain: ship DefterCode with no permission system of
+  its own, and tell Peter to sandbox it himself. Technical: the absence
+  of a built-in permission system, with sandboxing left to the user.
+- **Why rejected:** the opposite is DefterCode's differentiator (C3/C4 —
+  the permission policy and the fail-closed rule). Recorded so the
+  absence is a decision, not an oversight: the permission system is in
+  the harness, by design, from day one.
+- **When scheduled:** never, unless re-opened by new evidence + Peter's
+  explicit decision.
+- **Implementation details.** *Where it fits:* nowhere — this entry
+  rejects an absence, not a feature. *Build order:* n/a.
+  *Dependencies/crates:* n/a. *Config surface:* none. *Tests +
+  acceptance:* n/a (rejection test: the permission policy exists and is
+  enforced in every mode). *Must NOT break:* the permission policy;
+  containment ≠ consent (P1-01).
+- **Handoff notes.** Rejection is a decision, recorded so the item is
+  not re-proposed without new evidence + Peter's explicit decision.
+- **Status:** rejected.
+
+### DF-6.46 — Prompt steering / queue-management APIs ahead of the protocol — REJECTED (updates audit UP-R-25)
+- **Source:** Updates audit §6 R-25 (new). Extract `UP-R-25`.
+  Corroboration in the audit: ACP R-ACP-02.
+- **What it does.** Plain: invent DefterCode's own steering and
+  queue-management APIs for the protocol before the protocol itself has
+  them. Technical: prompt-steering / queue-management APIs built ahead
+  of the ACP protocol (v2 Preview explicitly excludes them; they are not
+  finalised).
+- **Why rejected:** not in the ACP v2 Preview (explicitly excluded, not
+  finalised). Do not invent them ahead of the protocol. Building ahead
+  of the protocol means building against a shape that may change, and
+  shipping an API Peter's clients cannot rely on.
+- **When scheduled:** never, unless re-opened by new evidence + Peter's
+  explicit decision (and, in practice, not before the protocol
+  finalises them).
+- **Implementation details.** *Where it fits:* nowhere — do not build.
+  *Build order:* n/a. *Dependencies/crates:* n/a. *Config surface:*
+  none. *Tests + acceptance:* n/a (rejection test: no steering /
+  queue-management API exists ahead of the protocol). *Must NOT break:*
+  the frozen driver protocol v1.0; the ACP server surface
+  (UP-P3-acp-server in this file) — it follows the protocol, never
+  leads it.
+- **Handoff notes.** Rejection is a decision, recorded so the item is
+  not re-proposed without new evidence + Peter's explicit decision.
+- **Status:** rejected.
 
 
 ---
@@ -6012,6 +7409,1205 @@ Five Phase 1 candidates from the bloat + completeness audit (3 Dec 2026, `BLOAT_
 - **Handoff notes.** Read first: follow-up §6.1 C25. Related: C1 (headless streaming JSON I/O — the out-of-process half; this entry is the in-process feed it streams); DF-2.63 (registry change events — emitted on this feed). Correction: the doc's DF-2.63 handoff ("Already done: event feed O6/C25") was wrong — the event feed exists in the loose sense (the loop emits events), but C25's encode-once fan-out does not; corrected at assembly. Gaps: the follow-up does not give the byte-budget default — the builder sets it from the first benchmark's measurement, not from a guess.
 - **Status:** proposed — Phase 1.5 (triage pending, REA follow-up, 3 Dec 2026), not approved scope.
 
+### 7E — Updates-audit Phase 1 triage backlog (P1-01–P1-34)
+
+Phase 1 additions from the updates audit (§3, window 3 Sep – 3 Dec 2026), consolidated from 69 filed items into 34 entries. None is approved scope — the coordinator proposes the before-benchmark vs Phase 1.5 split; Peter decides. Grouped by the audit's clusters (§3.1–§3.6).
+
+#### Permission enforcement — the largest cluster (build first) (audit §3.1)
+
+### DF-7.41 — Containment is not consent (updates audit P1-01)
+- **Source:** Updates audit 3 Dec 2026 (`UPDATES_AUDIT.md` §3.1). Extract `UP-P1-01`. Audit sources: Claude Code N-01. Type: IMPROVE.
+- **What it does.** Plain: the sandbox and the permission policy are two
+  separate gates, and passing one never passes the other — a sandboxed
+  command still asks permission before it runs. Technical: split the
+  containment check (what a command can touch) from the consent check
+  (whether it runs at all) so no sandbox flag, profile, or mode can ever
+  imply approval; the opt-in back to auto-approval is a named,
+  grep-visible setting, never a default and never implied by a sandbox
+  being on.
+- **Why deferred:** Phase 1 triage backlog — needs a slice in the
+  permission-enforcement order (with P1-02–P1-08), not a drive-by change
+  to the Phase 1 permission path already running.
+- **When scheduled:** Phase 1 triage backlog — coordinator proposes
+  before-benchmark vs Phase 1.5; Peter decides. Not scheduled to land
+  before the benchmark.
+- **Implementation details.** *Where it fits:* permission evaluation in
+  the driver loop, ahead of tool execution; the sandbox profile stays a
+  containment mechanism only. *Build order:* before any item that leans
+  on sandboxing as approval; alongside P1-02 (full effective command)
+  and P1-04 (deny enforcement). *Dependencies/crates:* permission
+  policy module only; no new crate expected. *Config surface:* one
+  named, grep-visible opt-in setting for auto-approval; default off.
+  *Tests + acceptance:* a sandboxed command that the policy has not
+  approved is refused; enabling the sandbox alone never approves
+  anything; the auto-approval setting is findable by grep and off by
+  default. *Must NOT break:* the permission policy; the fail-closed
+  rule; Jarvis-driver mode (no LLM call inside the driver path).
+- **Handoff notes.** Gaps: the audit gives no name for the opt-in
+  setting and no list of which sandbox flags exist today — the builder
+  names the setting from DefterCode's own config vocabulary at build
+  time. Read first: audit §3.1 P1-01.
+- **Status:** proposed — triage pending (updates audit, 3 Dec 2026), not approved scope.
+
+### DF-7.42 — Permission evaluation on the full effective command (updates audit P1-02)
+- **Source:** Updates audit 3 Dec 2026 (`UPDATES_AUDIT.md` §3.1). Extract `UP-P1-02`. Audit sources: Claude Code N-03; Codex CX-03. Type: ADOPT.
+- **What it does.** Plain: permission rules are matched against the
+  command as it will actually run — environment prefix, resolved
+  working directory, and all — not against the raw text the model
+  typed. Technical: normalise the command before matching (env prefix
+  included, cwd resolved, case folded where the tool name is
+  case-insensitive); validate external identifiers (URLs/hosts) with
+  the consuming tool's own parsing rules, not a separate regex; deny
+  rules are enforced uniformly across every tool, including after a
+  restart.
+- **Why deferred:** Phase 1 triage backlog — a normalisation layer over
+  the permission matcher, sized as its own slice.
+- **When scheduled:** Phase 1 triage backlog — coordinator proposes
+  before-benchmark vs Phase 1.5; Peter decides. Not scheduled to land
+  before the benchmark.
+- **Implementation details.** *Where it fits:* the permission matcher,
+  between command receipt and the allow/deny/ask decision. *Build
+  order:* with P1-01; before P1-07 (precedence) is decided, since
+  precedence only matters once matching is on the effective command.
+  *Dependencies/crates:* command parsing already in the binary; no new
+  crate expected. *Config surface:* none expected; normalisation is
+  behaviour, not a setting. *Tests + acceptance:* a command that evades
+  a deny rule via an env prefix, a relative cwd, or tool-name casing is
+  still denied; a deny rule survives a restart and applies identically
+  in every tool. *Must NOT break:* the permission policy; the fail-closed
+  rule; P1-01 (containment ≠ consent).
+- **Handoff notes.** Gaps: the audit does not list which tools are
+  case-insensitive by name or which identifier shapes each consumer
+  validates — the builder inventories DefterCode's own tools at build
+  time. Read first: audit §3.1 P1-02.
+- **Status:** proposed — triage pending (updates audit, 3 Dec 2026), not approved scope.
+
+### DF-7.43 — Block writes outside working directories, in every mode (updates audit P1-03)
+- **Source:** Updates audit 3 Dec 2026 (`UPDATES_AUDIT.md` §3.1). Extract `UP-P1-03`. Audit sources: Claude Code N-02. Type: IMPROVE.
+- **What it does.** Plain: one deny rule, on by default — the agent
+  cannot write or edit a file outside the declared working directories,
+  whatever mode it is in. Technical: Write/Edit refuse any path outside
+  the declared working directories regardless of mode or allowlist; the
+  rule is a single default-on deny, not a per-mode setting.
+- **Why deferred:** Phase 1 triage backlog — a default-on deny that
+  touches every write path, needing its own slice and its own tests.
+- **When scheduled:** Phase 1 triage backlog — coordinator proposes
+  before-benchmark vs Phase 1.5; Peter decides. Not scheduled to land
+  before the benchmark.
+- **Implementation details.** *Where it fits:* Write/Edit tool
+  handlers, as a deny check before any filesystem write. *Build order:*
+  with the P1-01–P1-04 permission cluster; after P1-02 so the path is
+  resolved before it is matched. *Dependencies/crates:* none new.
+  *Config surface:* the declared working directories (already a
+  concept); no new toggle — the rule is on by default. *Tests +
+  acceptance:* a write outside the working directories is refused in
+  every mode and under every allowlist; a write inside still succeeds.
+  *Must NOT break:* the permission policy; legitimate writes inside
+  the working directories; the fail-closed rule.
+- **Handoff notes.** Gaps: the audit does not say how a path that is a
+  symlink out of the working directories is treated — the builder
+  decides from DefterCode's own path-resolution rules and records the
+  decision. Read first: audit §3.1 P1-03.
+- **Status:** proposed — triage pending (updates audit, 3 Dec 2026), not approved scope.
+
+### DF-7.44 — Enforced deny rules + refuse-unenforceable profiles (updates audit P1-04)
+- **Source:** Updates audit 3 Dec 2026 (`UPDATES_AUDIT.md` §3.1). Extract `UP-P1-04`. Audit sources: Muse Code M6; Antigravity AG-4. Type: IMPROVE.
+- **What it does.** Plain: a deny rule means no — it is checked before
+  anything else, it cannot be worked around, and a permission profile
+  that cannot actually be enforced is refused at load instead of
+  quietly weakened. Technical: deny matches before existence is
+  checked, so a deny covers not-yet-existing paths too; a profile whose
+  rules cannot be enforced is refused at load, loudly, rather than
+  silently weakened; a denied action is terminal — no workaround, no
+  re-ask by a subagent, no second route to the same effect; denied
+  steps stay visible as Rejected.
+- **Why deferred:** Phase 1 triage backlog — load-time profile
+  validation plus terminal-deny semantics, sized as its own slice.
+- **When scheduled:** Phase 1 triage backlog — coordinator proposes
+  before-benchmark vs Phase 1.5; Peter decides. Not scheduled to land
+  before the benchmark.
+- **Implementation details.** *Where it fits:* profile loading
+  (validation at load) and the permission decision path (deny before
+  existence, terminal on deny). *Build order:* with P1-01–P1-03; after
+  P1-02 so deny matching runs on the normalised command. *Dependencies/
+  crates:* none new. *Config surface:* none new; load failure is a loud
+  error naming the profile and the unenforceable rule. *Tests +
+  acceptance:* a deny on a path that does not exist yet still denies
+  its creation; an unenforceable profile fails loudly at load and the
+  run does not start weakened; a denied action cannot be reached again
+  by a subagent re-ask or an alternate tool; the denial is shown as
+  Rejected. *Must NOT break:* the permission policy; the fail-closed
+  rule; session resume (see P1-05 for the resume-permissions rule).
+- **Handoff notes.** Gaps: the audit does not enumerate which profile
+  shapes count as unenforceable — the builder defines that from
+  DefterCode's own profile format at build time. Read first: audit
+  §3.1 P1-04.
+- **Status:** proposed — triage pending (updates audit, 3 Dec 2026), not approved scope.
+
+### DF-7.45 — Workspace trust gate: trust first, load nothing until trusted (updates audit P1-05)
+- **Source:** Updates audit 3 Dec 2026 (`UPDATES_AUDIT.md` §3.1). Extract `UP-P1-05`. Audit sources: Codex CX-02; Kiro K2; Muse Code M7; ACP-03. Type: ADOPT.
+- **What it does.** Plain: the first session in a folder asks once
+  whether Peter trusts it — before anything from that folder is loaded
+  — and an untrusted folder stays read-only. Technical: first session
+  in a folder asks once whether to trust it before loading anything
+  from the repo (hooks, agents, MCP servers, steering, workflows,
+  config); the answer is stored outside the repo; home-directory trust
+  is never saved; untrusted folders get read-only workspace settings
+  and still prompt per shell command and per MCP call; headless without
+  a trust decision fails, never silently trusts; resume/fork from
+  history that lost a permission change reopens with safe permissions
+  (reset to defaults, keep saved settings only when stricter).
+- **Why deferred:** Phase 1 triage backlog — the largest merge in the
+  audit (five filed items into one), touching first-run, resume, fork,
+  and headless paths; needs its own slice, possibly split.
+- **When scheduled:** Phase 1 triage backlog — coordinator proposes
+  before-benchmark vs Phase 1.5; Peter decides. Not scheduled to land
+  before the benchmark.
+- **Implementation details.** *Where it fits:* session startup (trust
+  prompt before any repo loading), the trust store (outside the repo),
+  resume/fork (safe-permission reopen), headless entry (fail without a
+  trust decision). *Build order:* after P1-01–P1-04 so the trust gate
+  leans on settled deny semantics; before P1-25 (server skills are a
+  new trust boundary) and P1-33 (import trust gate), which extend the
+  same principle. *Dependencies/crates:* trust store outside the repo;
+  no new crate named by the audit. *Config surface:* the trust decision
+  itself (stored, outside the repo); read-only workspace settings for
+  untrusted folders. *Tests + acceptance:* nothing from an untrusted
+  folder loads before the trust answer; home-directory trust is never
+  persisted; headless with no trust decision exits non-zero instead of
+  trusting; resume/fork after a lost permission change reopens safe.
+  *Must NOT break:* the permission policy; the fail-closed rule;
+  Jarvis-driver mode; existing trusted workspaces (no re-prompt storm
+  on folders already trusted under the old behaviour — the builder
+  records the migration decision).
+- **Handoff notes.** Cross-reference: this is the trust gate the audit
+  names; P1-25 and P1-33 build on it. Gaps: the audit does not specify
+  the trust store's location or format, nor the exact read-only
+  settings set — the builder picks from DefterCode's own store layout.
+  Read first: audit §3.1 P1-05.
+- **Status:** proposed — triage pending (updates audit, 3 Dec 2026), not approved scope.
+
+### DF-7.46 — Config files are a protected class: config writes always ask; `.env` never auto-loads (updates audit P1-06)
+- **Source:** Updates audit 3 Dec 2026 (`UPDATES_AUDIT.md` §3.1). Extract `UP-P1-06`. Audit sources: Kiro K3, K4; Muse Code M32. Type: ADOPT.
+- **What it does.** Plain: files that configure the agent, and files
+  that hold credentials, always ask before they are written — and a
+  `.env` file is never silently loaded into a session. Technical:
+  agent/hook/power/workflow/skill/config files always ask, even when
+  broader file permissions allow the write; credential-bearing files (a
+  named list) always ask; `.env` files are never loaded into a session,
+  a tool, or an MCP server without an explicit user action; the
+  provider key is dropped from child shell environments by default.
+- **Why deferred:** Phase 1 triage backlog — a protected-class rule
+  over the write path plus an env-hygiene rule, sized as its own slice.
+- **When scheduled:** Phase 1 triage backlog — coordinator proposes
+  before-benchmark vs Phase 1.5; Peter decides. Not scheduled to land
+  before the benchmark.
+- **Implementation details.** *Where it fits:* Write/Edit permission
+  checks (protected-class ask) and child-process environment
+  construction (key dropped by default). *Build order:* with the
+  P1-01–P1-08 permission cluster; alongside P1-15 (credential storage
+  and masking), which owns the credential side. *Dependencies/crates:*
+  none new. *Config surface:* the named list of credential-bearing
+  files; the explicit user action that permits a `.env` load.
+  *Tests + acceptance:* a write to a protected-class file asks even
+  when the broader write permission is granted; a `.env` file is not
+  loaded without an explicit action; a child shell does not inherit
+  the provider key by default. *Must NOT break:* the permission policy;
+  legitimate config edits (they ask, they are not blocked); doctor /
+  diagnostics that read config.
+- **Handoff notes.** Gaps: the audit does not give the named
+  credential-file list — the builder draws it from DefterCode's own
+  file inventory at build time. Read first: audit §3.1 P1-06.
+- **Status:** proposed — triage pending (updates audit, 3 Dec 2026), not approved scope.
+
+### DF-7.47 — Deny-wins precedence **[DECISION]** (updates audit P1-07)
+- **Source:** Updates audit 3 Dec 2026 (`UPDATES_AUDIT.md` §3.1). Extract `UP-P1-07`. Audit sources: Kiro K5. Type: IMPROVE.
+- **What it does.** Plain: when allow, deny, and ask rules overlap, deny
+  always wins — deny beats ask, ask beats allow, whatever order the
+  rules were written in. Technical: precedence is deny > ask > allow
+  regardless of rule order. **This changes C3's stated
+  last-match-wins precedence — it is NOT buildable as specified until
+  Peter decides (audit §9 Q2).**
+- **Why deferred:** **[DECISION] — needs Peter's decision before
+  building.** It contradicts the C3 contract's stated last-match-wins
+  precedence, so building it without the decision would silently
+  rewrite a frozen-contract behaviour. It is drafted here only so the
+  decision can be taken with the full entry in front of Peter.
+- **When scheduled:** Unscheduled — blocked on Peter's decision (Q2).
+  Not in the before-benchmark vs Phase 1.5 proposal until decided. Not
+  scheduled to land before the benchmark.
+- **Implementation details.** *Where it fits:* the permission
+  precedence rule in the policy evaluator (C3). *Build order:* only
+  after Peter's decision; if approved, with P1-02 (matching runs on
+  the effective command first) and P1-04 (deny enforcement).
+  *Dependencies/crates:* none new. *Config surface:* none — a
+  precedence rule, not a setting. *Tests + acceptance (if approved):*
+  overlapping allow/deny/ask rules resolve deny > ask > allow in every
+  order; the C3 contract text is updated with Peter's approval and a
+  version bump (frozen contracts change only with Peter's approval).
+  *Must NOT break:* the C3 contract as it stands today; the permission
+  policy; the fail-closed rule. **Do NOT present this entry as
+  buildable.**
+- **Handoff notes.** **[DECISION] — deny-wins vs last-match-wins
+  changes C3's stated precedence; needs Peter's decision (Q2) before
+  building.** If Peter keeps last-match-wins, this entry is closed as
+  rejected, not built. Gaps: none on the rule itself; the open question
+  is the decision, not the detail. Read first: audit §3.1 P1-07 and §9 Q2.
+- **Status:** proposed — triage pending (updates audit, 3 Dec 2026), not approved scope.
+
+### DF-7.48 — Approval-path hardening: input ownership, loud failure, one-shot scope (updates audit P1-08)
+- **Source:** Updates audit 3 Dec 2026 (`UPDATES_AUDIT.md` §3.1). Extract `UP-P1-08`. Audit sources: Grok G5; Cursor CU-09; Antigravity AG-4. Type: IMPROVE.
+- **What it does.** Plain: approval cards can only be answered the way
+  they are meant to be answered — by the visible card, with the visible
+  options — and a blocked server says so loudly instead of vanishing.
+  Technical: only the top approval card receives keys/clicks; only
+  visible options are choosable; typed text never answers a card; plan
+  approval preserves the permission mode entered from; "allow once" is
+  scoped to exactly the next shell command; a policy-blocked server
+  fails loudly naming the server and the reason, never silently skipped.
+- **Why deferred:** Phase 1 triage backlog — TUI/driver approval-path
+  work, sized as its own slice.
+- **When scheduled:** Phase 1 triage backlog — coordinator proposes
+  before-benchmark vs Phase 1.5; Peter decides. Not scheduled to land
+  before the benchmark.
+- **Implementation details.** *Where it fits:* the approval-card input
+  routing (top card only, visible options only) and the "allow once"
+  scope in the permission evaluator; plan-approval mode preservation
+  in the plan flow. *Build order:* after P1-01–P1-04 so the card
+  semantics sit on settled permission rules. *Dependencies/crates:*
+  none new. *Config surface:* none expected. *Tests + acceptance:* keys
+  sent to a buried card do nothing; typed text cannot answer a card;
+  "allow once" covers exactly one shell command and then lapses; a
+  policy-blocked server errors naming the server and the reason; plan
+  approval returns to the permission mode it came from. *Must NOT
+  break:* the permission policy; the driver protocol (approval cards
+  are a Jarvis-driver surface); the fail-closed rule.
+- **Handoff notes.** Gaps: the audit does not specify the card-stack
+  behaviour when two cards are legitimately queued — the builder
+  records the queueing rule from DefterCode's own UI at build time.
+  Read first: audit §3.1 P1-08.
+- **Status:** proposed — triage pending (updates audit, 3 Dec 2026), not approved scope.
+
+#### Store durability — the second cluster (audit §3.2)
+
+### DF-7.49 — Store-failure taxonomy + corrupt-store handling (updates audit P1-09)
+- **Source:** Updates audit 3 Dec 2026 (`UPDATES_AUDIT.md` §3.2). Extract `UP-P1-09`. Audit sources: Hermes H-01; Codex CX-01; Grok G7; Muse Code M15. Type: ADOPT.
+- **What it does.** Plain: when the session store breaks, DefterCode
+  says exactly what broke, keeps the damaged store aside as a backup,
+  and never pretends the session is fine — or empty. Technical:
+  classify store errors with typed codes; a corrupt store is preserved
+  as a backup and fails loudly instead of starting empty or masking the
+  failure as a timeout; salvage readable rows with a warning and a
+  "salvaged, not intact" mark; a damaged session on resume reports what
+  is wrong in plain words; failed writes keep previous contents.
+  Acceptance tests: full-disk mid-turn, torn log line, damaged saved
+  view, fork/rewind with a damaged turn — each asserting "set aside the
+  damaged turn, say so once, keep saving".
+- **Why deferred:** Phase 1 triage backlog — the store taxonomy is the
+  second-largest merge in the audit (four filed items) and needs its own
+  slice with its own acceptance tests.
+- **When scheduled:** Phase 1 triage backlog — coordinator proposes
+  before-benchmark vs Phase 1.5; Peter decides. Not scheduled to land
+  before the benchmark.
+- **Implementation details.** *Where it fits:* the session store
+  (error typing, corrupt-store backup, salvage path, resume reporting)
+  and the write path (failed writes keep previous contents).
+  *Build order:* early in the store work; before P1-10 (config
+  clobbering) and P1-18 (crash banner), which both lean on the same
+  "say so once, keep saving" discipline. *Dependencies/crates:* the
+  store's existing storage crate; no new crate named by the audit.
+  *Config surface:* none expected. *Tests + acceptance:* the four
+  acceptance tests named above (full-disk mid-turn; torn log line;
+  damaged saved view; fork/rewind with a damaged turn), each asserting
+  the damaged turn is set aside, the failure is said once, and saving
+  continues; a corrupt store is backed up, never silently emptied.
+  *Must NOT break:* session resume; fork/rewind; the P1-14 exit-code
+  contract (a save failure gets its own distinct exit code — see
+  P1-14); the fail-closed rule.
+- **Handoff notes.** Cross-reference: this is the store taxonomy the
+  audit names. Gaps: the audit gives no typed-code list and no backup
+  naming scheme — the builder defines both from DefterCode's own store
+  at build time. Read first: audit §3.2 P1-09.
+- **Status:** proposed — triage pending (updates audit, 3 Dec 2026), not approved scope.
+
+### DF-7.50 — Never clobber config on read error; strict sandbox config (updates audit P1-10)
+- **Source:** Updates audit 3 Dec 2026 (`UPDATES_AUDIT.md` §3.2). Extract `UP-P1-10`. Audit sources: Claude Code N-04; Grok G3. Type: ADOPT.
+- **What it does.** Plain: a config file that cannot be read is left
+  alone — never replaced with defaults, never overwritten — and the run
+  fails loudly instead. Technical: a config file that cannot be read is
+  never replaced with defaults and never overwritten; the run fails
+  loudly and keeps the old file; every sandbox failure is reported on
+  all three surfaces (stderr, TUI, doctor) with the profile/key named;
+  unknown sandbox-config keys are hard errors, not ignored.
+- **Why deferred:** Phase 1 triage backlog — config-load discipline
+  plus three-surface sandbox failure reporting, sized as its own slice.
+- **When scheduled:** Phase 1 triage backlog — coordinator proposes
+  before-benchmark vs Phase 1.5; Peter decides. Not scheduled to land
+  before the benchmark.
+- **Implementation details.** *Where it fits:* config loading (read
+  error path) and sandbox failure reporting (stderr, TUI, doctor).
+  *Build order:* with P1-09 (store taxonomy) and P1-23 (doctor gains);
+  after P1-01–P1-04 so sandbox failures report against settled
+  permission semantics. *Dependencies/crates:* none new. *Config
+  surface:* sandbox config keys become strict — unknown keys are hard
+  errors. *Tests + acceptance:* an unreadable config file is left
+  byte-identical and the run fails loudly; a sandbox failure appears on
+  stderr, in the TUI, and in doctor output, naming the profile/key; an
+  unknown sandbox-config key is a hard error. *Must NOT break:* the
+  permission policy; doctor (P1-23) as a reporting surface; the
+  fail-closed rule.
+- **Handoff notes.** Gaps: the audit does not list the three surfaces'
+  exact message shapes — the builder matches DefterCode's existing
+  error wording. Read first: audit §3.2 P1-10.
+- **Status:** proposed — triage pending (updates audit, 3 Dec 2026), not approved scope.
+
+#### Errors, spend, and failure surfacing (audit §3.3)
+
+### DF-7.51 — Machine-readable spend-limit / provider errors, surfaced immediately (updates audit P1-11)
+- **Source:** Updates audit 3 Dec 2026 (`UPDATES_AUDIT.md` §3.3). Extract `UP-P1-11`. Audit sources: Claude Code N-05; Codex CX-04; Cursor CU-07. Type: IMPROVE.
+- **What it does.** Plain: when DefterCode stops because the spend or
+  token cap is hit, Jarvis can tell that apart from every other failure
+  — and usage is never lost just because a turn was cancelled. Technical:
+  when DefterCode stops at a spend/token cap, the stop carries a stable
+  machine-readable code so Jarvis can distinguish "out of budget" from
+  any other failure; provider errors arrive as soon as they occur in
+  the stream, naming the limit reached; usage from completed model
+  calls is recorded durably as it completes, so a cancelled/failed turn
+  reports a partial total marked as a lower bound, never empty.
+- **Why deferred:** Phase 1 triage backlog — a stable error code plus
+  durable per-call usage recording, sized as its own slice.
+- **When scheduled:** Phase 1 triage backlog — coordinator proposes
+  before-benchmark vs Phase 1.5; Peter decides. Not scheduled to land
+  before the benchmark.
+- **Implementation details.** *Where it fits:* the driver event stream
+  (provider errors surfaced as they occur), the spend-cap stop path
+  (stable code), and usage recording (durable, per completed call).
+  *Build order:* alongside P1-14 (exit-code contract — the spend code
+  and the exit code must agree) and P1-17 (driver event feed).
+  *Dependencies/crates:* none new. *Config surface:* the spend/token
+  cap itself (already a concept); no new setting named by the audit.
+  *Tests + acceptance:* a cap stop carries the stable code and Jarvis
+  can branch on it without parsing text; a provider error names the
+  limit in the stream the moment it occurs; a cancelled turn reports
+  its completed-call usage as a lower bound, never empty. *Must NOT
+  break:* the P1-14 exit-code contract; the P1-17 driver event feed;
+  the driver protocol (v1.0 frozen — a new code is additive, never a
+  change to an existing event shape without Peter's approval and a
+  version bump).
+- **Handoff notes.** Gaps: the audit gives no code value for the
+  spend-limit stop — the builder picks it from DefterCode's own error
+  vocabulary and records it in the P1-14 exit-code table. Read first:
+  audit §3.3 P1-11.
+- **Status:** proposed — triage pending (updates audit, 3 Dec 2026), not approved scope.
+
+### DF-7.52 — Headless inactivity watchdog + timeout-exits-error (updates audit P1-12)
+- **Source:** Updates audit 3 Dec 2026 (`UPDATES_AUDIT.md` §3.3). Extract `UP-P1-12`. Audit sources: Grok G2; OpenCode N-01. Type: ADOPT.
+- **What it does.** Plain: a headless run that goes quiet for too long
+  is stopped, says what was left undone, and exits with an error — it
+  never hangs forever, and it never pretends it finished. Technical: a
+  watchdog for driver/headless runs (default 5 minutes of inactivity,
+  configurable, zero disables only by explicit flag); any watchdog or
+  timeout stop exits non-zero and reports what was left undone;
+  headless runs exit when their work is done instead of hanging; every
+  provider request type gets a timeout.
+- **Why deferred:** Phase 1 triage backlog — watchdog plus
+  per-request-type timeouts, sized as its own slice.
+- **When scheduled:** Phase 1 triage backlog — coordinator proposes
+  before-benchmark vs Phase 1.5; Peter decides. Not scheduled to land
+  before the benchmark.
+- **Implementation details.** *Where it fits:* the headless/driver
+  runner (watchdog, exit-on-done) and the provider request layer (a
+  timeout on every request type). *Build order:* with P1-14 (exit-code
+  contract — the watchdog exit must be a defined code) and P1-17
+  (driver event feed — the "what was left undone" report rides the
+  feed). *Dependencies/crates:* none new. *Config surface:* watchdog
+  inactivity period (default 5 minutes); an explicit flag is the only
+  way to disable it (zero does not disable). *Tests + acceptance:* a
+  quiet headless run is stopped at the watchdog period, exits non-zero,
+  and names what was left undone; a finished headless run exits
+  promptly instead of hanging; every provider request type has a
+  timeout. *Must NOT break:* the P1-14 exit-code contract; Jarvis-driver
+  mode (the watchdog is in the runner, not the model path); long
+  legitimate runs (the period is configurable).
+- **Handoff notes.** Gaps: the audit names the 5-minute default but no
+  flag name and no per-request-type timeout values — the builder sets
+  both from DefterCode's own provider layer. Read first: audit §3.3 P1-12.
+- **Status:** proposed — triage pending (updates audit, 3 Dec 2026), not approved scope.
+
+### DF-7.53 — Structured errors with a log reference + CLI fail-fast (updates audit P1-13)
+- **Source:** Updates audit 3 Dec 2026 (`UPDATES_AUDIT.md` §3.3). Extract `UP-P1-13`. Audit sources: OpenCode N-02, N-03. Type: IMPROVE.
+- **What it does.** Plain: every error says what went wrong in a stable
+  form and points at the log line that proves it — and bad input is
+  caught at the door, not halfway through. Technical: errors carry a
+  stable code plus a log reference; the CLI validates inputs early and
+  fails with a clear message, never a stack trace.
+- **Why deferred:** Phase 1 triage backlog — error-shape discipline
+  plus early input validation, sized as its own slice.
+- **When scheduled:** Phase 1 triage backlog — coordinator proposes
+  before-benchmark vs Phase 1.5; Peter decides. Not scheduled to land
+  before the benchmark.
+- **Implementation details.** *Where it fits:* the error type (stable
+  code + log reference) and CLI argument validation (early, before any
+  work starts). *Build order:* with P1-11 (stable spend code) and
+  P1-14 (exit-code contract) so the three error surfaces agree.
+  *Dependencies/crates:* none new. *Config surface:* none.
+  *Tests + acceptance:* an error carries a stable code and a log
+  reference that resolves to a real log line; invalid CLI input fails
+  early with a clear message and no stack trace. *Must NOT break:* the
+  P1-14 exit-code contract; the driver protocol; existing error
+  wording Jarvis already branches on.
+- **Handoff notes.** Gaps: the audit gives no code list and no log
+  reference format — the builder defines both from DefterCode's own
+  error vocabulary. Read first: audit §3.3 P1-13.
+- **Status:** proposed — triage pending (updates audit, 3 Dec 2026), not approved scope.
+
+### DF-7.54 — Exit-code contract for the binary (updates audit P1-14)
+- **Source:** Updates audit 3 Dec 2026 (`UPDATES_AUDIT.md` §3.3). Extract `UP-P1-14`. Audit sources: Antigravity AG-3; fx F2. Type: ADOPT.
+- **What it does.** Plain: a written table of exit codes so Jarvis can
+  branch on the result of a run without parsing text. Technical: a
+  documented exit-code table (0 ok, 1 failed check/turn, 2 usage error,
+  distinct code for save failure), honoured by the driver runner; a
+  denied tool, failed step, or incomplete run exits non-zero with a
+  machine-readable reason; a timeout returns partial output with a
+  warning, never a bare failure or a false success.
+- **Why deferred:** Phase 1 triage backlog — a contract that P1-09
+  (save-failure code), P1-11 (spend code), P1-12 (watchdog exit), and
+  P1-13 (structured errors) all have to agree with; sized as its own
+  slice, written once and honoured everywhere.
+- **When scheduled:** Phase 1 triage backlog — coordinator proposes
+  before-benchmark vs Phase 1.5; Peter decides. Not scheduled to land
+  before the benchmark.
+- **Implementation details.** *Where it fits:* the binary's exit path
+  and the driver runner, which honours the table. *Build order:* with
+  P1-11, P1-12, P1-13; the save-failure code is the one P1-09's store
+  taxonomy needs. *Dependencies/crates:* none new. *Config surface:*
+  none — a contract, not a setting. *Tests + acceptance:* each table
+  row is exercised (ok, failed check/turn, usage error, save failure);
+  a denied tool or incomplete run exits non-zero with a
+  machine-readable reason; a timeout yields partial output plus a
+  warning, never a bare failure or a false success. *Must NOT break:*
+  any existing exit-code behaviour Jarvis already depends on (the table
+  documents it, it does not silently change it); the driver protocol.
+- **Handoff notes.** Cross-reference: this is the exit-code contract
+  the audit names; P1-09, P1-11, and P1-12 all feed codes into it.
+  Gaps: the audit fixes 0/1/2 but not the save-failure code value or
+  the timeout code — the builder assigns them in the table and records
+  them here. Read first: audit §3.3 P1-14.
+- **Status:** proposed — triage pending (updates audit, 3 Dec 2026), not approved scope.
+
+#### Credential hygiene (audit §3.4)
+
+### DF-7.55 — Credential storage + masking + boundary hygiene (updates audit P1-15)
+- **Source:** Updates audit 3 Dec 2026 (`UPDATES_AUDIT.md` §3.4). Extract `UP-P1-15`. Audit sources: Cursor CU-01; ACP-01; Codex CX-24; Claude Code N-12. Type: IMPROVE.
+- **What it does.** Plain: credentials live in the operating system's
+  secret store, are never shown in logs or prompts, and are never
+  passed as command arguments. Technical: credentials live in the OS
+  secret store with automatic migration, falling back to an owner-only
+  file; every write is a single atomic step and a legacy world-readable
+  file is locked down before it is read; credentials are masked in
+  logs, transcripts, and approval prompts (default-on, not a flag); any
+  command that accepts a secret accepts it via stdin (or the Secure
+  Vault flow), never as an argument; credential-shaped values arriving
+  over a protocol boundary are held in memory only, placeholders in
+  SQLite/logs, with a one-off scrub note for pre-existing stored values.
+- **Why deferred:** Phase 1 triage backlog — the largest credential
+  merge in the audit (four filed items), spanning storage, masking, and
+  protocol boundaries; needs its own slice, possibly split.
+- **When scheduled:** Phase 1 triage backlog — coordinator proposes
+  before-benchmark vs Phase 1.5; Peter decides. Not scheduled to land
+  before the benchmark.
+- **Implementation details.** *Where it fits:* credential storage
+  (OS secret store + owner-only fallback), log/transcript/prompt
+  rendering (masking), command invocation (stdin, never argv), and the
+  protocol boundary (memory-only holding, placeholders in storage).
+  *Build order:* alongside P1-06 (protected config files, `.env`
+  never auto-loads) and P1-16 (debugger block, which protects the same
+  credentials in memory). *Dependencies/crates:* the OS secret-store
+  crate for the target platform; no crate named by the audit.
+  *Config surface:* none for masking (default-on, not a flag); the
+  fallback file path is the existing credential-file location.
+  *Tests + acceptance:* a credential never appears in logs,
+  transcripts, or approval prompts; a legacy world-readable file is
+  locked down before it is read; a secret passed to a command travels
+  via stdin, never argv; a credential-shaped value over the protocol
+  boundary leaves only a placeholder in SQLite/logs; migration to the
+  OS store runs automatically. *Must NOT break:* the permission policy;
+  doctor/diagnostics; the Secure Vault flow; the fail-closed rule.
+- **Handoff notes.** Gaps: the audit names no OS-store crate and no
+  scrub-note wording — the builder picks the crate and writes the note
+  from DefterCode's own vocabulary. Read first: audit §3.4 P1-15.
+- **Status:** proposed — triage pending (updates audit, 3 Dec 2026), not approved scope.
+
+### DF-7.56 — Debugger / process-inspection block by default (updates audit P1-16)
+- **Source:** Updates audit 3 Dec 2026 (`UPDATES_AUDIT.md` §3.4). Extract `UP-P1-16`. Audit sources: Cursor CU-03. Type: ADOPT.
+- **What it does.** Plain: another program running as the same user
+  cannot attach a debugger to DefterCode and read the credentials it
+  holds — unless Peter explicitly opts in before launch. Technical:
+  other processes running as the same user cannot attach a debugger to
+  the agent process (and so cannot read the credentials it holds);
+  attaching a debugger requires an explicitly-named opt-in flag set
+  before launch. Must not break doctor/diagnostics.
+- **Why deferred:** Phase 1 triage backlog — a platform-level hardening
+  step, sized as its own slice.
+- **When scheduled:** Phase 1 triage backlog — coordinator proposes
+  before-benchmark vs Phase 1.5; Peter decides. Not scheduled to land
+  before the benchmark.
+- **Implementation details.** *Where it fits:* process startup
+  (debugger-attach prevention, on by default). *Build order:* with
+  P1-15 (credential hygiene — the same credentials are being protected);
+  before any release that ships credentials in memory longer.
+  *Dependencies/crates:* the platform's process-hardening facility;
+  no crate named by the audit. *Config surface:* one explicitly-named
+  opt-in flag, set before launch only. *Tests + acceptance:* a
+  same-user debugger attach is refused by default; the opt-in flag
+  permits it; doctor/diagnostics still work with the block on.
+  *Must NOT break:* doctor/diagnostics (explicitly); crash reporting
+  (see P1-18); legitimate debugging under the opt-in flag.
+- **Handoff notes.** Gaps: the audit gives no flag name and no
+  platform mechanism — both are DefterCode's own choices at build
+  time, and the mechanism differs per platform. Read first: audit
+  §3.4 P1-16.
+- **Status:** proposed — triage pending (updates audit, 3 Dec 2026), not approved scope.
+
+#### Driver event feed, streaming, and session UX (audit §3.5)
+
+### DF-7.57 — Headless event feed: all producers, image payloads, failure preservation, first-delta latency (updates audit P1-17)
+- **Source:** Updates audit 3 Dec 2026 (`UPDATES_AUDIT.md` §3.5). Extract `UP-P1-17`. Audit sources: Grok G1; Cursor CU-06; fx F4. Type: IMPROVE.
+- **What it does.** Plain: the headless event stream tells Jarvis
+  everything, as it happens — every producer, every shell-output
+  chunk, every model-call step, images included — and nothing printed
+  before a failure is lost. Technical: extend the C1 event vocabulary
+  with an explicit per-producer checklist (workflow agents included,
+  with a regression test per producer); carry image payloads in the
+  stream; on headless error, emit/preserve everything printed before
+  the failure; one event per chunk of shell output as it runs; exactly
+  one step-started/step-completed event per model call with duration;
+  the first text delta is emitted as soon as the provider streams it,
+  measured in CI against a fixed threshold.
+- **Why deferred:** Phase 1 triage backlog — an extension of the frozen
+  C1 event vocabulary, needing its own slice and per-producer
+  regression tests.
+- **When scheduled:** Phase 1 triage backlog — coordinator proposes
+  before-benchmark vs Phase 1.5; Peter decides. Not scheduled to land
+  before the benchmark.
+- **Implementation details.** *Where it fits:* the driver event feed
+  (C1 vocabulary, per-producer emission) and the headless error path
+  (preserve pre-failure output). *Build order:* with P1-11 (provider
+  errors surfaced immediately) and P1-19 (live step checklist, which
+  consumes the same step events); after any C1 change is approved as
+  additive. *Dependencies/crates:* none new. *Config surface:* the CI
+  first-delta latency threshold (a fixed number, recorded in CI, not a
+  user setting). *Tests + acceptance:* one regression test per producer
+  on the checklist; image payloads round-trip through the stream;
+  pre-failure output survives a headless error; shell output arrives
+  one event per chunk; exactly one step-started/step-completed pair per
+  model call, with duration; first-delta latency is measured in CI
+  against the fixed threshold. *Must NOT break:* the C1 contract (v1.0
+  frozen — new events are additive, never a change to an existing event
+  shape without Peter's approval and a version bump); the driver
+  protocol; Jarvis-driver mode.
+- **Handoff notes.** Cross-reference: this is the driver event feed the
+  audit names. Gaps: the audit gives no first-delta threshold value and
+  no producer list — the builder takes the producer list from
+  DefterCode's own event emitters and sets the threshold at build time.
+  Read first: audit §3.5 P1-17.
+- **Status:** proposed — triage pending (updates audit, 3 Dec 2026), not approved scope.
+
+### DF-7.58 — Session picker + resume-most-recent + crash banner (updates audit P1-18)
+- **Source:** Updates audit 3 Dec 2026 (`UPDATES_AUDIT.md` §3.5). Extract `UP-P1-18`. Audit sources: Grok G4; fx F5; Pi PI-13. Type: IMPROVE.
+- **What it does.** Plain: picking up where Peter left off is one
+  step — the picker shows what is open, the most recent session is one
+  shortcut away, and a crashed session says so on startup with the
+  exact command to resume it. Technical: the session picker marks open
+  sessions; a "resume most recent" shortcut; a cross-window fork
+  attempt becomes a notice naming the open window, never an error that
+  looks like a failure; a local crash-report file with a fixed
+  documented path (JSON Lines, no prompt/secret content); on startup, a
+  banner naming the interrupted turn and its resume command; the resume
+  hint is built from the recorded launch flags so resuming cannot
+  silently widen permissions.
+- **Why deferred:** Phase 1 triage backlog — session-picker and
+  crash-reporting UX, sized as its own slice.
+- **When scheduled:** Phase 1 triage backlog — coordinator proposes
+  before-benchmark vs Phase 1.5; Peter decides. Not scheduled to land
+  before the benchmark.
+- **Implementation details.** *Where it fits:* the session picker, the
+  resume path (launch-flag recording), startup (crash banner), and the
+  crash-report file. *Build order:* after P1-09 (store taxonomy — the
+  crash banner reports what the store knows) and P1-05 (resume
+  reopens with safe permissions — the resume hint must not widen
+  them). *Dependencies/crates:* none new. *Config surface:* the fixed
+  documented crash-report path. *Tests + acceptance:* open sessions
+  are marked in the picker; resume-most-recent lands on the latest
+  session; a cross-window fork attempt yields a notice naming the open
+  window; the crash-report file holds JSON Lines with no prompt or
+  secret content; startup shows the interrupted turn and its resume
+  command; the resume hint reproduces the recorded launch flags.
+  *Must NOT break:* the permission policy (resume must never widen
+  permissions — see P1-05); session resume; the fail-closed rule.
+- **Handoff notes.** Gaps: the audit gives no crash-report path — the
+  builder picks the fixed path from DefterCode's own layout and
+  documents it. Read first: audit §3.5 P1-18.
+- **Status:** proposed — triage pending (updates audit, 3 Dec 2026), not approved scope.
+
+### DF-7.59 — Live step checklist + per-phase timers (updates audit P1-19)
+- **Source:** Updates audit 3 Dec 2026 (`UPDATES_AUDIT.md` §3.5). Extract `UP-P1-19`. Audit sources: Antigravity AG-2; Cursor CU-06 (step events, shared with P1-17). Type: ADOPT.
+- **What it does.** Plain: during a multi-step turn Peter can see
+  where the work is — how many steps are done, how many were skipped
+  or failed — and how long thinking took versus each tool. Technical:
+  during a multi-step turn the status line shows N/M steps with
+  skipped/failed counts and times thinking separately from each running
+  tool.
+- **Why deferred:** Phase 1 triage backlog — a status-line display
+  driven by the step events, sized as its own slice.
+- **When scheduled:** Phase 1 triage backlog — coordinator proposes
+  before-benchmark vs Phase 1.5; Peter decides. Not scheduled to land
+  before the benchmark.
+- **Implementation details.** *Where it fits:* the TUI/driver status
+  line, consuming the step-started/step-completed events. *Build
+  order:* after P1-17 (the step events it consumes); the step-event
+  shape is shared with P1-17, so the two are built together or P1-17
+  first. *Dependencies/crates:* none new. *Config surface:* none
+  expected. *Tests + acceptance:* the status line shows the step count,
+  skipped count, and failed count for a multi-step turn; thinking time
+  and per-tool time are shown separately. *Must NOT break:* terse by
+  default (on-demand detail, not chat noise); the driver protocol;
+  the C1 event vocabulary.
+- **Handoff notes.** Gaps: the audit gives no status-line format — the
+  builder follows DefterCode's existing status-line style. Read first:
+  audit §3.5 P1-19.
+- **Status:** proposed — triage pending (updates audit, 3 Dec 2026), not approved scope.
+
+### DF-7.60 — Atomic multi-edit + stale-read guard (updates audit P1-20)
+- **Source:** Updates audit 3 Dec 2026 (`UPDATES_AUDIT.md` §3.5). Extract `UP-P1-20`. Audit sources: Antigravity AG-1; Cursor CU-05. Type: IMPROVE.
+- **What it does.** Plain: several edits to one file go in together or
+  not at all — and a whole-file rewrite is refused if someone else
+  changed the file since the agent last read it. Technical: several
+  non-overlapping edits to one file apply in a single call,
+  all-or-nothing; before a whole-file rewrite, check the file's current
+  state against what the agent last read — if it changed, refuse the
+  rewrite instead of silently overwriting newer edits.
+- **Why deferred:** Phase 1 triage backlog — an edit-tool semantics
+  change, sized as its own slice.
+- **When scheduled:** Phase 1 triage backlog — coordinator proposes
+  before-benchmark vs Phase 1.5; Peter decides. Not scheduled to land
+  before the benchmark.
+- **Implementation details.** *Where it fits:* the Edit tool (atomic
+  multi-edit) and the whole-file rewrite path (stale-read check).
+  *Build order:* after P1-03 (writes stay inside working directories)
+  so the atomicity rule sits inside the write boundary. *Dependencies/
+  crates:* none new. *Config surface:* none expected. *Tests +
+  acceptance:* non-overlapping edits to one file apply together or
+  none apply; overlapping edits are rejected, not half-applied; a
+  whole-file rewrite after an external change is refused, with the
+  newer content intact. *Must NOT break:* the permission policy
+  (P1-03 write boundary, P1-06 protected-class ask); the fail-closed
+  rule.
+- **Handoff notes.** Gaps: the audit does not say how the "last read"
+  state is recorded (hash, mtime, or version) — the builder picks from
+  DefterCode's own file handling. Read first: audit §3.5 P1-20.
+- **Status:** proposed — triage pending (updates audit, 3 Dec 2026), not approved scope.
+
+### DF-7.61 — Agent-environment marker for spawned commands (updates audit P1-21)
+- **Source:** Updates audit 3 Dec 2026 (`UPDATES_AUDIT.md` §3.5). Extract `UP-P1-21`. Audit sources: fx F3. Type: ADOPT.
+- **What it does.** Plain: every command DefterCode spawns carries one
+  documented marker saying it came from the agent, so Peter's own
+  tools and scripts can tell agent-driven runs apart. Technical: child
+  commands receive one documented env var identifying the agent
+  environment, so Peter's tools and scripts can detect agent-driven
+  execution. Information only — never usable as a credential or a
+  bypass signal.
+- **Why deferred:** Phase 1 triage backlog — a one-variable addition
+  to child-process environments, small but needing its own slice and
+  its own documentation so the marker is never misused.
+- **When scheduled:** Phase 1 triage backlog — coordinator proposes
+  before-benchmark vs Phase 1.5; Peter decides. Not scheduled to land
+  before the benchmark.
+- **Implementation details.** *Where it fits:* child-process
+  environment construction (every spawned command). *Build order:* any
+  time after P1-06 (which owns child-shell environment hygiene — the
+  provider key is dropped; this marker is added). *Dependencies/crates:*
+  none new. *Config surface:* the one documented env var name and
+  value. *Tests + acceptance:* a spawned command sees the marker; the
+  marker's value cannot be used as a credential or as a bypass signal
+  anywhere in DefterCode. *Must NOT break:* the permission policy; the
+  P1-06 rule (provider key dropped from child shells); the P1-15 rule
+  (secrets never in argv — the marker is not a secret and must never
+  become one).
+- **Handoff notes.** Gaps: the audit gives no variable name or value —
+  the builder names it from DefterCode's own vocabulary and documents
+  it as information-only. Read first: audit §3.5 P1-21.
+- **Status:** proposed — triage pending (updates audit, 3 Dec 2026), not approved scope.
+
+### DF-7.62 — Sandbox hardening: private per-workspace temp + three network modes (updates audit P1-22)
+- **Source:** Updates audit 3 Dec 2026 (`UPDATES_AUDIT.md` §3.5). Extract `UP-P1-22`. Audit sources: Cursor CU-04; Kiro K7. Type: IMPROVE.
+- **What it does.** Plain: sandboxed commands get their own private
+  temporary directory instead of the shared system one, and the network
+  is a clear three-way choice. Technical: sandboxed commands get a
+  private, workspace-scoped temp directory instead of the shared system
+  `/tmp`; the sandbox offers three network modes (blocked / limited to
+  common dev hosts / open) as the user-facing choice; local stdio MCP
+  servers can run inside the same sandbox.
+- **Why deferred:** Phase 1 triage backlog — sandbox construction work,
+  sized as its own slice.
+- **When scheduled:** Phase 1 triage backlog — coordinator proposes
+  before-benchmark vs Phase 1.5; Peter decides. Not scheduled to land
+  before the benchmark.
+- **Implementation details.** *Where it fits:* sandbox setup (temp
+  directory, network mode) and stdio MCP server launch inside the
+  sandbox. *Build order:* after P1-01 (containment ≠ consent — the
+  sandbox stays a containment mechanism, and the network mode is a
+  containment choice, not approval). *Dependencies/crates:* the
+  sandbox's existing mechanism; no new crate named by the audit.
+  *Config surface:* the three network modes as the user-facing choice;
+  the workspace-scoped temp location. *Tests + acceptance:* a sandboxed
+  command's temp directory is private to its workspace and not the
+  shared system temp; each network mode behaves as named; a local stdio
+  MCP server runs inside the same sandbox. *Must NOT break:* the
+  permission policy; P1-01 (no sandbox flag implies approval); the
+  fail-closed rule; MCP servers that must stay outside the sandbox
+  (opt-out recorded by the builder).
+- **Handoff notes.** Gaps: the audit does not list which hosts count as
+  "common dev hosts" for the limited mode — the builder defines the
+  list from DefterCode's own needs at build time. Read first: audit
+  §3.5 P1-22.
+- **Status:** proposed — triage pending (updates audit, 3 Dec 2026), not approved scope.
+
+#### Doctor, compaction, skills, and process (audit §3.6)
+
+### DF-7.63 — Doctor gains broken-things + scoped modes + stale-key detection (updates audit P1-23)
+- **Source:** Updates audit 3 Dec 2026 (`UPDATES_AUDIT.md` §3.6). Extract `UP-P1-23`. Audit sources: Claude Code N-06; Codex CX-14; Grok G17; ACP-29. Type: IMPROVE.
+- **What it does.** Plain: `defter doctor` becomes the place that finds
+  what is broken — every loaded skill, command, agent, keybinding, and
+  hook matcher is listed, anything broken or never-matching is reported
+  with a fix hint — and it can check just one area at a time. Technical:
+  `defter doctor` lists every loaded skill/command/agent/keybinding/
+  hook-matcher and reports anything broken or never-matching with a fix
+  hint; a scoped mode checks only config/connectivity/WebSocket health;
+  stale config keys are reported; an ACP-doctor mode (Phase 3, with the
+  ACP server) runs a live handshake and reports negotiated version and
+  fallback reason. Doctor runs in CI and never starts a session.
+- **Why deferred:** Phase 1 triage backlog — doctor is a diagnostics
+  surface, and this widens it considerably; sized as its own slice
+  (the ACP-doctor half is Phase 3, not Phase 1).
+- **When scheduled:** Phase 1 triage backlog for the broken-things,
+  scoped-mode, and stale-key parts — coordinator proposes
+  before-benchmark vs Phase 1.5; Peter decides. The ACP-doctor mode is
+  Phase 3. Not scheduled to land before the benchmark.
+- **Implementation details.** *Where it fits:* the doctor command
+  (inventory listing, broken/never-matching reporting, scoped mode,
+  stale-key detection); the ACP-doctor mode lives with the Phase 3 ACP
+  server work. *Build order:* after P1-10 (sandbox failures already
+  report to doctor) and P1-32 (published config schemas — stale-key
+  detection leans on knowing which keys are current). *Dependencies/
+  crates:* none new. *Config surface:* the scoped-mode flag (config /
+  connectivity / WebSocket health). *Tests + acceptance:* doctor lists
+  every loaded item; a broken skill and a never-matching hook matcher
+  are each reported with a fix hint; a stale config key is reported;
+  the scoped mode checks only its area; doctor runs in CI and never
+  starts a session. *Must NOT break:* doctor as a read-only diagnostic
+  (it never starts a session, never writes); the P1-16 rule (doctor
+  still works with the debugger block on).
+- **Handoff notes.** Gaps: the audit gives no scoped-mode flag name and
+  no fix-hint format — the builder follows DefterCode's existing doctor
+  output style. Read first: audit §3.6 P1-23.
+- **Status:** proposed — triage pending (updates audit, 3 Dec 2026), not approved scope.
+
+### DF-7.64 — Compaction ladder + per-model threshold (updates audit P1-24)
+- **Source:** Updates audit 3 Dec 2026 (`UPDATES_AUDIT.md` §3.6). Extract `UP-P1-24`. Audit sources: Claude Code N-07. Type: IMPROVE.
+- **What it does.** Plain: when the conversation gets too long,
+  compaction degrades in steps instead of stranding the session — a
+  shorter summary first, then a compact at the limit, then a plain
+  failure message. Technical: compaction degrades in steps instead of
+  stranding the session: retry with a shorter summary, then compact at
+  the limit, then fail gracefully with a plain message. The
+  auto-compact threshold is per-model (from the model table), not one
+  global number. Bounded — at most the stated retries, then stop.
+- **Why deferred:** Phase 1 triage backlog — compaction behaviour
+  change, sized as its own slice.
+- **When scheduled:** Phase 1 triage backlog — coordinator proposes
+  before-benchmark vs Phase 1.5; Peter decides. Not scheduled to land
+  before the benchmark.
+- **Implementation details.** *Where it fits:* the compaction path
+  (retry ladder) and the model table (per-model auto-compact
+  threshold). *Build order:* after the model table exists as the
+  threshold source; before P1-26 (cache-prefix discipline), which also
+  touches what is sent back each turn. *Dependencies/crates:* none new.
+  *Config surface:* the per-model threshold lives in the model table;
+  the retry bound is a fixed number. *Tests + acceptance:* a compaction
+  that fails retries with a shorter summary, then compacts at the
+  limit, then fails with a plain message — and stops after the stated
+  retries; two models with different table thresholds compact at
+  different points. *Must NOT break:* session continuity (a failed
+  compaction must not strand the session); the fail-closed rule; the
+  one global model-agnostic prompt.
+- **Handoff notes.** Cross-reference: this is the compaction ladder the
+  audit names. Gaps: the audit gives no retry count and no threshold
+  values — the builder sets both from DefterCode's own model table at
+  build time. Read first: audit §3.6 P1-24.
+- **Status:** proposed — triage pending (updates audit, 3 Dec 2026), not approved scope.
+
+### DF-7.65 — Skills served by MCP servers (updates audit P1-25)
+- **Source:** Updates audit 3 Dec 2026 (`UPDATES_AUDIT.md` §3.6). Extract `UP-P1-25`. Audit sources: Claude Code N-08. Type: ADOPT.
+- **What it does.** Plain: a skill can come from an attached MCP server
+  as well as from a file — it is listed with the server named, and it
+  is used the same way. Technical: the skill loader can list skills
+  offered by an attached MCP server alongside file skills, with the
+  server named in the skill's identity; invoked the same way as a file
+  skill. Server skills are referenced, never copied into the repo; a
+  new skill source is a new trust boundary — server skills need
+  approval before first use in a session.
+- **Why deferred:** Phase 1 triage backlog — a new skill source and a
+  new trust boundary, sized as its own slice.
+- **When scheduled:** Phase 1 triage backlog — coordinator proposes
+  before-benchmark vs Phase 1.5; Peter decides. Not scheduled to land
+  before the benchmark.
+- **Implementation details.** *Where it fits:* the skill loader
+  (server skills listed alongside file skills) and the trust boundary
+  (approval before first use in a session). *Build order:* after P1-05
+  (trust gate — a new skill source is a new trust boundary, judged
+  under the same rule) and P1-06 (skill files are a protected class).
+  *Dependencies/crates:* the MCP client already in the binary; no new
+  crate named by the audit. *Config surface:* none new — the server is
+  named in the skill's identity. *Tests + acceptance:* a server skill
+  is listed with its server named and invokes like a file skill; a
+  server skill is not copied into the repo; a server skill needs
+  approval before its first use in a session. *Must NOT break:* the
+  P1-05 trust gate; the permission policy; the fail-closed rule; the
+  no-verbatim rule (a server skill is referenced, never copied).
+- **Handoff notes.** Gaps: the audit gives no approval-prompt shape for
+  first use — the builder follows DefterCode's existing approval-card
+  style (see P1-08). Read first: audit §3.6 P1-25.
+- **Status:** proposed — triage pending (updates audit, 3 Dec 2026), not approved scope.
+
+### DF-7.66 — Cache-prefix preservation discipline (updates audit P1-26)
+- **Source:** Updates audit 3 Dec 2026 (`UPDATES_AUDIT.md` §3.6). Extract `UP-P1-26`. Audit sources: fx F1; Pi PI-5. Type: OPTIMIZE.
+- **What it does.** Plain: keep the start of every prompt identical
+  from turn to turn so the provider's prompt cache keeps working — and
+  count every time something breaks it. Technical: earlier turns are
+  sent back unchanged; folder rules arrive as a note, not inline;
+  named-skill instructions sent only on the invoking turn; changing the
+  effort level or tool list mid-session keeps the prompt cache where
+  the provider allows it; idle cache warming only when the refresh is
+  expected to pay for itself, counted against the spend cap. A
+  cache-break counter in diagnostics: any mechanism that adds context
+  must preserve the prefix or justify the break.
+- **Why deferred:** Phase 1 triage backlog — a prompt-construction
+  discipline plus a diagnostics counter, sized as its own slice; the
+  audit cites a measured gain (61.3% → 82.0% cache reads, 41% fewer
+  uncached tokens) as the evidence for the discipline, not a promise
+  for DefterCode's numbers.
+- **When scheduled:** Phase 1 triage backlog — coordinator proposes
+  before-benchmark vs Phase 1.5; Peter decides. Not scheduled to land
+  before the benchmark.
+- **Implementation details.** *Where it fits:* prompt construction
+  (prefix preservation, folder rules as a note, skill instructions
+  only on the invoking turn), the effort/tool-list change path, idle
+  warming (spend-cap-counted), and diagnostics (cache-break counter).
+  *Build order:* after P1-24 (compaction ladder — compaction also
+  rewrites context, so the two must agree on what "preserve the prefix"
+  means) and P1-30 (mid-conversation effort change — the effort change
+  must keep the cache where the provider allows). *Dependencies/crates:*
+  none new. *Config surface:* idle warming is counted against the
+  spend cap; no new user setting named by the audit. *Tests +
+  acceptance:* earlier turns are sent back byte-identical; folder rules
+  arrive as a note; skill instructions appear only on the invoking
+  turn; a mid-session effort or tool-list change keeps the cache where
+  the provider allows; the diagnostics counter rises on a break and
+  every break has a justification. *Must NOT break:* the one global
+  model-agnostic prompt; the spend cap (warming is counted against
+  it); the P1-24 compaction ladder.
+- **Handoff notes.** Cross-reference: this is the cache-prefix
+  discipline the audit names. Gaps: the audit gives no diagnostics
+  counter location and no warming cost threshold — the builder sets
+  both from DefterCode's own diagnostics and spend-cap code. Read
+  first: audit §3.6 P1-26.
+- **Status:** proposed — triage pending (updates audit, 3 Dec 2026), not approved scope.
+
+### DF-7.67 — Scripted tool orchestration in a sandbox (updates audit P1-27)
+- **Source:** Updates audit 3 Dec 2026 (`UPDATES_AUDIT.md` §3.6). Extract `UP-P1-27`. Audit sources: Pi PI-1. Type: ADOPT.
+- **What it does.** Plain: instead of one tool call per model turn, the
+  model writes a short script that calls the harness's tools in
+  parallel and returns one structured result. Technical: the model
+  writes a short script that calls the harness's tools in parallel and
+  returns a structured result, instead of one tool call per model turn;
+  the script runs in a sandbox with a bounded worker pool and a queue
+  when all workers are busy. Every tool call the script makes is still
+  permission-gated exactly as a direct call.
+- **Why deferred:** Phase 1 triage backlog — a new execution path
+  (scripted orchestration) with its own sandbox and worker pool, sized
+  as its own slice.
+- **When scheduled:** Phase 1 triage backlog — coordinator proposes
+  before-benchmark vs Phase 1.5; Peter decides. Not scheduled to land
+  before the benchmark.
+- **Implementation details.** *Where it fits:* the tool-call path (a
+  script entry point alongside direct calls), the sandbox (script
+  execution), and the worker pool (bounded, with a queue). *Build
+  order:* after P1-01–P1-04 (every scripted call is permission-gated
+  exactly as a direct call, so the permission semantics must be
+  settled first) and P1-22 (sandbox hardening). *Dependencies/crates:*
+  a scripting host for the harness's own tool calls; no crate named by
+  the audit — the builder picks from DefterCode's own stack, and the
+  script language is DefterCode's own (not a comparator's).
+  *Config surface:* the worker-pool bound and the queue behaviour.
+  *Tests + acceptance:* a script calling tools in parallel returns one
+  structured result; a scripted tool call that the policy denies is
+  denied exactly as a direct call would be; a busy pool queues instead
+  of spawning unbounded workers. *Must NOT break:* the permission
+  policy (no scripted call escapes it); the fail-closed rule; the
+  P1-01 rule (sandboxing a script never implies approval).
+- **Handoff notes.** Gaps: the audit names no script language and no
+  pool size — both are DefterCode's own choices at build time. Read
+  first: audit §3.6 P1-27.
+- **Status:** proposed — triage pending (updates audit, 3 Dec 2026), not approved scope.
+
+### DF-7.68 — Deferred/hidden tool exposure with tool search **[GATED]** (updates audit P1-28)
+- **Source:** Updates audit 3 Dec 2026 (`UPDATES_AUDIT.md` §3.6). Extract `UP-P1-28`. Audit sources: Pi PI-2. Type: ADOPT.
+- **What it does.** Plain: tools are sorted into visible, model-only,
+  script-only, deferred, and hidden — the model searches for a tool
+  when it needs one instead of being shown all of them up front, and
+  the first prompt never waits for slow tool servers. Technical: tools
+  are declared directly visible, model-only, script-only, deferred
+  (loaded on demand by a search tool), or hidden; the model searches
+  for a tool by name/purpose when it needs one, and the first prompt
+  never waits for slow tool servers to connect. **Exposure changes
+  which tools the model *sees*, so this lands only via the C15 gate.**
+- **Why deferred:** **[GATED] — lands only via the C15 gate
+  (benchmark evidence, brought back to Peter).** Changing tool
+  exposure changes model behaviour, so it cannot land on a feature
+  argument alone; it needs benchmark evidence and Peter's call.
+- **When scheduled:** Unscheduled — gated on C15 benchmark evidence and
+  Peter's decision. Not in the before-benchmark vs Phase 1.5 proposal
+  until the gate clears. Not scheduled to land before the benchmark.
+- **Implementation details.** *Where it fits:* the tool registry
+  (exposure declarations per tool) and the first-prompt path (never
+  waits for slow tool servers). *Build order:* only after the C15 gate
+  clears; the exposure taxonomy is defined first, then the search tool,
+  then the deferred loading. *Dependencies/crates:* none new.
+  *Config surface:* the per-tool exposure declaration. *Tests +
+  acceptance (once gated):* each exposure class behaves as declared; a
+  deferred tool loads on demand via search; the first prompt does not
+  wait for slow tool servers; benchmark evidence shows the exposure
+  change's effect before Peter is asked. *Must NOT break:* the C15
+  gate itself (no landing without it); the permission policy (a hidden
+  tool is not an ungated tool — hiding is not permission); the
+  fail-closed rule. **Do NOT present this entry as buildable without
+  the gate.**
+- **Handoff notes.** **[GATED] — lands only via the C15 gate
+  (benchmark evidence, back to Peter).** Gaps: the audit gives no
+  exposure taxonomy defaults (which tools start in which class) — the
+  builder proposes the taxonomy with the gate evidence, for Peter.
+  Read first: audit §3.6 P1-28.
+- **Status:** proposed — triage pending (updates audit, 3 Dec 2026), not approved scope.
+
+### DF-7.69 — Model-list resilience: timed fallback, cached list, retry hint (updates audit P1-29)
+- **Source:** Updates audit 3 Dec 2026 (`UPDATES_AUDIT.md` §3.6). Extract `UP-P1-29`. Audit sources: Cursor CU-08. Type: IMPROVE.
+- **What it does.** Plain: creating or resuming an agent never fails or
+  hangs just because the model list is slow or rate-limited — it
+  proceeds with the model Peter asked for and checks it on first use.
+  Technical: creating/resuming an agent never fails or hangs on a
+  slow/rate-limited model-list request: after a short timeout the agent
+  is created with the requested model (checked on first send); the
+  cached list expires after minutes; errors carry a retry-after hint.
+  The static model table is the fallback; a missing model triggers a
+  refresh.
+- **Why deferred:** Phase 1 triage backlog — a resilience rule over
+  agent creation/resume, sized as its own slice.
+- **When scheduled:** Phase 1 triage backlog — coordinator proposes
+  before-benchmark vs Phase 1.5; Peter decides. Not scheduled to land
+  before the benchmark.
+- **Implementation details.** *Where it fits:* agent creation/resume
+  (model-list fetch with timeout and fallback) and the model table
+  (static fallback, refresh on a missing model). *Build order:* after
+  the model table exists; alongside P1-24 (the model table also holds
+  the per-model compaction threshold). *Dependencies/crates:* none new.
+  *Config surface:* the list-fetch timeout and the cache expiry
+  (minutes). *Tests + acceptance:* agent creation succeeds with the
+  requested model when the list fetch times out, and the model is
+  checked on first send; a stale cached list expires after minutes; a
+  list error carries a retry-after hint; a missing model triggers a
+  refresh. *Must NOT break:* session resume; the model table as the
+  source of truth; the fail-closed rule (a failed list fetch is a
+  fallback, never a silent wrong model).
+- **Handoff notes.** Gaps: the audit gives no timeout value and no
+  cache-expiry minutes — the builder sets both from DefterCode's own
+  provider layer. Read first: audit §3.6 P1-29.
+- **Status:** proposed — triage pending (updates audit, 3 Dec 2026), not approved scope.
+
+### DF-7.70 — Mid-conversation reasoning-effort change (updates audit P1-30)
+- **Source:** Updates audit 3 Dec 2026 (`UPDATES_AUDIT.md` §3.6). Extract `UP-P1-30`. Audit sources: Codex CX-05; Pi PI-16. Type: IMPROVE.
+- **What it does.** Plain: the reasoning-effort level can be changed
+  part-way through a conversation, not only when the session starts —
+  and the record shows which effort answered each turn. Technical: the
+  reasoning-effort level can be changed during a conversation, not only
+  at session start; the session record notes which effort answered each
+  turn. Effort is a runtime knob, not a prompt variant.
+- **Why deferred:** Phase 1 triage backlog — an effort knob plus
+  per-turn session-record annotation, sized as its own slice.
+- **When scheduled:** Phase 1 triage backlog — coordinator proposes
+  before-benchmark vs Phase 1.5; Peter decides. Not scheduled to land
+  before the benchmark.
+- **Implementation details.** *Where it fits:* the session record
+  (effort per turn) and the effort control (runtime change). *Build
+  order:* with P1-26 (an effort change must keep the prompt cache
+  where the provider allows) and after P1-24 (compaction thresholds
+  are per-model — effort changes must not confuse the threshold source).
+  *Dependencies/crates:* none new. *Config surface:* the effort levels
+  themselves (already a concept); no new setting named by the audit.
+  *Tests + acceptance:* effort changes mid-conversation and takes
+  effect on the next turn; the session record names the effort that
+  answered each turn; an effort change does not rewrite the prompt as
+  a variant. *Must NOT break:* the one global model-agnostic prompt
+  (effort is a runtime knob, not a prompt variant); the P1-26
+  cache-prefix discipline; session resume.
+- **Handoff notes.** Gaps: the audit gives no effort-change command or
+  control shape — the builder follows DefterCode's existing session
+  controls. Read first: audit §3.6 P1-30.
+- **Status:** proposed — triage pending (updates audit, 3 Dec 2026), not approved scope.
+
+### DF-7.71 — Release discipline: strip symbols, signed/verified updates, exact pins, dated changelog (updates audit P1-31)
+- **Source:** Updates audit 3 Dec 2026 (`UPDATES_AUDIT.md` §3.6). Extract `UP-P1-31`. Audit sources: Codex CX-06; Cursor CU-02; Pi PI-3; Muse Code M42. Type: OPTIMIZE + process.
+- **What it does.** Plain: releases are verifiable and reproducible —
+  the shipped binary is stripped, updates are checked against their
+  published checksum before anything is installed, dependencies are
+  pinned exactly, and every changelog entry is dated with a short
+  advisory for every security fix. Technical: release packaging strips
+  symbols from the shipped binary while preserving them in build
+  outputs; an update downloads only from the vendor's release hosts and
+  is checked against its published SHA-256 before anything is installed
+  (mismatch stops the update, installs nothing); internal dependencies
+  pinned to exact versions; the release pipeline asserts the published
+  surface contains no experimental paths; every changelog entry carries
+  a date and every security fix gets a short advisory.
+- **Why deferred:** Phase 1 triage backlog — release-pipeline and
+  process work, not runtime behaviour; sized as its own slice.
+- **When scheduled:** Phase 1 triage backlog — coordinator proposes
+  before-benchmark vs Phase 1.5; Peter decides. Not scheduled to land
+  before the benchmark.
+- **Implementation details.** *Where it fits:* the release pipeline
+  (strip, pin check, published-surface assertion, dated changelog,
+  advisory) and the update path (vendor-host-only download, SHA-256
+  check before install). *Build order:* after the release pipeline
+  exists in its current form; the SHA-256 check lands before any
+  self-update is offered to Peter. *Dependencies/crates:* the release
+  tooling already in the repo; no new crate named by the audit.
+  *Config surface:* the vendor release hosts (allow-listed); the
+  published SHA-256 source. *Tests + acceptance:* the shipped binary is
+  stripped and build outputs keep symbols; an update with a mismatched
+  SHA-256 stops and installs nothing; a dependency without an exact pin
+  fails the pipeline; an experimental path in the published surface
+  fails the pipeline; every changelog entry has a date; every security
+  fix has a short advisory. *Must NOT break:* the existing release
+  flow; CI (`./scripts/ci.sh` must pass on every commit); the
+  binary-strings gate.
+- **Handoff notes.** Gaps: the audit gives no advisory format and no
+  definition of "experimental path" for the surface assertion — the
+  builder defines both from DefterCode's own release layout. Read
+  first: audit §3.6 P1-31.
+- **Status:** proposed — triage pending (updates audit, 3 Dec 2026), not approved scope.
+
+### DF-7.72 — Published JSON schemas for configuration files (updates audit P1-32)
+- **Source:** Updates audit 3 Dec 2026 (`UPDATES_AUDIT.md` §3.6). Extract `UP-P1-32`. Audit sources: Pi PI-4. Type: ADOPT.
+- **What it does.** Plain: every config file gets a published schema so
+  Peter's editor can validate and complete it — and DefterCode checks
+  the file against the same schema every time it loads it. Technical:
+  every config file (settings, models, keybindings, themes) has a
+  published JSON Schema so editors validate and complete it; startup
+  validates with the same schema as later reloads. Strict config still
+  rejects unknown fields.
+- **Why deferred:** Phase 1 triage backlog — a schema per config file
+  plus same-schema validation on startup and reload, sized as its own
+  slice.
+- **When scheduled:** Phase 1 triage backlog — coordinator proposes
+  before-benchmark vs Phase 1.5; Peter decides. Not scheduled to land
+  before the benchmark.
+- **Implementation details.** *Where it fits:* the config files
+  (one published schema each) and config loading (startup and reload
+  validate with the same schema). *Build order:* before P1-23 (doctor's
+  stale-key detection leans on knowing which keys are current) and
+  P1-10 (unknown sandbox-config keys are already hard errors — the
+  schema makes that check uniform). *Dependencies/crates:* a JSON
+  Schema validator; no crate named by the audit. *Config surface:*
+  the schemas themselves, published alongside the config files.
+  *Tests + acceptance:* each config file has a published schema; an
+  editor can validate and complete against it; startup and reload
+  reject the same invalid file; unknown fields are still rejected.
+  *Must NOT break:* strict config (unknown fields rejected); the
+  P1-10 rule (unreadable config is never clobbered); existing valid
+  config files (no reformat forced on Peter).
+- **Handoff notes.** Gaps: the audit gives no schema publication
+  location — the builder picks it from DefterCode's own docs layout.
+  Read first: audit §3.6 P1-32.
+- **Status:** proposed — triage pending (updates audit, 3 Dec 2026), not approved scope.
+
+### DF-7.73 — Import trust gate: drop approval state on import (updates audit P1-33)
+- **Source:** Updates audit 3 Dec 2026 (`UPDATES_AUDIT.md` §3.6). Extract `UP-P1-33`. Audit sources: ACP-02. Type: ADOPT.
+- **What it does.** Plain: a session brought in from a file starts with
+  no approvals carried over — everything is asked again in the live
+  session. Technical: a session imported from a file (or resumed from
+  untrusted storage) starts with no carried-over approvals: approvals
+  are re-asked in the live session; recipe/template values, container
+  IDs, and provider session IDs are dropped with it; templates are
+  never re-rendered on load/fork. The session store never persists an
+  approval in importable form.
+- **Why deferred:** Phase 1 triage backlog — an import-path trust rule,
+  sized as its own slice.
+- **When scheduled:** Phase 1 triage backlog — coordinator proposes
+  before-benchmark vs Phase 1.5; Peter decides. Not scheduled to land
+  before the benchmark.
+- **Implementation details.** *Where it fits:* session import (strip
+  approvals and the named identifiers) and the session store (never
+  persists an approval in importable form). *Build order:* after P1-05
+  (trust gate — import is the same principle applied to a file) and
+  P1-09 (store taxonomy — the store is where importable approvals
+  must never be written). *Dependencies/crates:* none new.
+  *Config surface:* none. *Tests + acceptance:* an imported session
+  starts with zero approvals and re-asks them live; recipe/template
+  values, container IDs, and provider session IDs are gone after
+  import; a template is never re-rendered on load or fork; the store
+  holds no approval in importable form. *Must NOT break:* the P1-05
+  trust gate; session resume for non-imported sessions; the
+  fail-closed rule.
+- **Handoff notes.** Gaps: the audit gives no import format detail —
+  the builder works from DefterCode's own session format at build
+  time. Read first: audit §3.6 P1-33.
+- **Status:** proposed — triage pending (updates audit, 3 Dec 2026), not approved scope.
+
+### DF-7.74 — Git-ref source pinning (pattern only, no marketplace) (updates audit P1-34)
+- **Source:** Updates audit 3 Dec 2026 (`UPDATES_AUDIT.md` §3.6). Extract `UP-P1-34`. Audit sources: Grok G8. Type: ADOPT.
+- **What it does.** Plain: anything DefterCode ever loads from outside
+  — a skill, a plugin, an MCP definition — records exactly which git
+  source and ref it came from, and a pinned ref is checked on load.
+  Technical: any external source DefterCode ever loads (skills,
+  plugins, MCP definitions) records its git URL + ref, and a pinned ref
+  is verified on load; an update failure exits non-zero with a one-line
+  result. No marketplace, no remote store, no auto-install.
+- **Why deferred:** Phase 1 triage backlog — a pinning pattern over
+  external sources, sized as its own slice.
+- **When scheduled:** Phase 1 triage backlog — coordinator proposes
+  before-benchmark vs Phase 1.5; Peter decides. Not scheduled to land
+  before the benchmark.
+- **Implementation details.** *Where it fits:* external-source loading
+  (record URL + ref, verify a pinned ref on load) and the update path
+  (failure exits non-zero with a one-line result). *Build order:* after
+  P1-05 (trust gate) and P1-25 (server skills — a pinned server skill
+  is still a pinned source); alongside P1-31 (release discipline —
+  exact pins are the same idea applied to dependencies). *Dependencies/
+  crates:* git ref verification; no crate named by the audit.
+  *Config surface:* the recorded URL + ref per external source.
+  *Tests + acceptance:* a loaded external source records its URL and
+  ref; a pinned ref that does not match fails verification on load; an
+  update failure exits non-zero with a one-line result. *Must NOT
+  break:* the P1-05 trust gate; the P1-14 exit-code contract (the
+  update-failure exit is a defined code); the fail-closed rule. **No
+  marketplace, no remote store, no auto-install — this entry is the
+  pinning pattern only.**
+- **Handoff notes.** Cross-reference: this is the git-ref pinning the
+  audit names — pattern only, no marketplace. Gaps: the audit gives no
+  record format for the URL + ref — the builder picks it from
+  DefterCode's own source records. Read first: audit §3.6 P1-34.
+- **Status:** proposed — triage pending (updates audit, 3 Dec 2026), not approved scope.
+
 
 ---
 
@@ -6207,14 +8803,14 @@ it blocks and what must happen before the item can be scheduled.
 | Section | Entries | Status mix |
 |---|---|---|
 | §1 Moved to Phase 1 | 4 (DF-1.01–1.04) | moved |
-| §2 Phase 2 | 90 (DF-2.01–2.90) | deferred 87, proposed 3 (DF-2.15, DF-2.16, DF-2.18) |
-| §3 Phase 3 | 51 (DF-3.01–3.51) | deferred 50, rejected-for-v1/Phase 2 + gated experiment 1 (DF-3.07) |
+| §2 Phase 2 | 118 (DF-2.01–2.118) | deferred 115, proposed 3 (DF-2.15, DF-2.16, DF-2.18) |
+| §3 Phase 3 | 59 (DF-3.01–3.59) | deferred 58, rejected-for-v1/Phase 2 + gated experiment 1 (DF-3.07) |
 | §4 Phase 2/3 boundary | 1 (DF-4.01) | deferred |
 | §5 Unscheduled / proposed | 11 (DF-5.01–5.11) | proposed 11 |
-| §6 Rejected | 35 (DF-6.01–6.35) | rejected 35 |
-| §7 Phase 1 follow-ups, limits & benchmarks | 40 (DF-7.01–7.40) | deferred 17, resolved 1 (DF-7.18 — follow-up complete 3 Dec 2026), proposed 22 (incl. DF-7.21–7.25 — bloat-audit candidates, triage-pending, not approved scope — and DF-7.26–7.40 — REA-follow-up candidates, triage-pending, not approved scope) |
+| §6 Rejected | 46 (DF-6.01–6.46) | rejected 46 |
+| §7 Phase 1 follow-ups, limits & benchmarks | 74 (DF-7.01–7.74) | deferred 17, resolved 1 (DF-7.18 — follow-up complete 3 Dec 2026), proposed 56 (incl. DF-7.21–7.25 — bloat-audit candidates, triage-pending, not approved scope; DF-7.26–7.40 — REA-follow-up candidates, triage-pending, not approved scope; DF-7.41–7.74 — updates-audit candidates, triage-pending, not approved scope) |
 | §8 G.O.A.T. (not DefterCode) | 3 (DF-8.01–8.03) | deferred 2, rejected 1 |
-| **Total** | **235** | |
+| **Total** | **316** | |
 
 Extract-ID cross-reference: `D-01`…`D-39` (plan/research) → DF-2.01–2.13,
 DF-3.01–3.05, DF-4.01, DF-5.01–5.06, DF-6.01–6.13 (D-35/D-36 → DF-5.06/
@@ -6227,7 +8823,7 @@ DF-2.18; `G-1`…`G-3` (graph) → DF-2.20, DF-2.21, DF-3.07, plus DF-2.22
 `C1`…`C11` (benchmarks/REA) → DF-7.15–7.18, §9 (C11 resolved); G.O.A.T.
 `D1`…`D3` → DF-8.01–8.03; `T3-01`…`T3-28` (T3 ranks) → DF-1.03, DF-1.04,
 DF-2.23–2.35, DF-2.36–2.37 (split halves of T3-28/T3-02), DF-3.08–3.19,
-DF-5.11; `T3-R1`…`T3-R7` (T3 rejections) → DF-6.14–6.20; `BA-X-N1`… (Codex) → DF-7.21–7.23, DF-2.38–2.50, DF-3.20–3.21, DF-6.21–6.23 (plus `BA-X-N13` → DF-6.01 note, `BA-X-N25` → §10 item 10); `BA-O-N1`… (OpenCode) → DF-2.51–2.63, DF-3.22–3.27, DF-6.24–6.26 (plus `BA-O-23` → DF-2.13 note); `BA-C-N1`… (Claude) → DF-7.24–7.25, DF-2.64–2.70, DF-3.28–3.37, DF-6.27–6.30; `RF-C1`…`RF-C25` (REA follow-up §6.1) → DF-7.26–7.40 (15 entries; C2/C3/C7/C8/C12/C16 already built, C11/C15/C19/C22 covered by existing entries); `RF-D1`…`RF-D22` (§6.2) → DF-2.71–2.90 (20 entries; D9/D16 covered); `RF-E1`…`RF-E14` (§6.3) → DF-3.38–3.51 (14 entries); `RF-R-04/R-10/R-11/R-12/R-17` (§6.5) → DF-6.31–6.35 (5 entries; the other 14 rejections covered, R-03 overridden by Peter's Q7, R-20 a non-item).
+DF-5.11; `T3-R1`…`T3-R7` (T3 rejections) → DF-6.14–6.20; `BA-X-N1`… (Codex) → DF-7.21–7.23, DF-2.38–2.50, DF-3.20–3.21, DF-6.21–6.23 (plus `BA-X-N13` → DF-6.01 note, `BA-X-N25` → §10 item 10); `BA-O-N1`… (OpenCode) → DF-2.51–2.63, DF-3.22–3.27, DF-6.24–6.26 (plus `BA-O-23` → DF-2.13 note); `BA-C-N1`… (Claude) → DF-7.24–7.25, DF-2.64–2.70, DF-3.28–3.37, DF-6.27–6.30; `RF-C1`…`RF-C25` (REA follow-up §6.1) → DF-7.26–7.40 (15 entries; C2/C3/C7/C8/C12/C16 already built, C11/C15/C19/C22 covered by existing entries); `RF-D1`…`RF-D22` (§6.2) → DF-2.71–2.90 (20 entries; D9/D16 covered); `RF-E1`…`RF-E14` (§6.3) → DF-3.38–3.51 (14 entries); `RF-R-04/R-10/R-11/R-12/R-17` (§6.5) → DF-6.31–6.35 (5 entries; the other 14 rejections covered, R-03 overridden by Peter's Q7, R-20 a non-item); `UP-P1-01`…`UP-P1-34` (updates audit §3) → DF-7.41–7.74 (34 entries, §7E); `UP-P2-*` (audit §4, 28 bundles) → DF-2.91–2.118; `UP-P3-*` (audit §5, 8 themes) → DF-3.52–3.59; `UP-R-04/R-06/R-07/R-11/R-13/R-14/R-15/R-16/R-21/R-24/R-25` (audit §6) → DF-6.36–6.46 (11 entries; R-18 covered by DF-7.23, R-19 covered by DF-6.35, R-23 filed as a conflict note on DF-3.28, R-01 overridden by Peter's Q7, the other 10 covered).
 
 **Maintenance rule.** When an item lands, move its entry to the phase's
 own record (PHASE1.md / PHASE2.md / PHASE3.md) and leave a one-line pointer
