@@ -1,0 +1,3362 @@
+# Deferred Features — DefterCode
+
+**Status:** living document. **Owner:** the DefterCode programme (Peter Archibong,
+Defter Technologies). **Written:** 3 December 2026 (WAT).
+**Purpose:** every feature and item deferred for a later build — from Claude Code,
+Muse, Codex, OpenCode, and Phase 3 / Tier-3 items — documented in the repo with
+enough implementation detail that another Muse, another agent, or DefterCode
+itself can pick it up and implement it, or continue from this session.
+
+**Sources.** This document is a synthesis, not new research. It merges three
+extraction passes made 3 December 2026 from the programme's own research files
+(all under `~/workspace/scratch/`, kept outside this repo):
+
+- `deftercode-plan-2026-12-03/DEFTERCODE_PLAN.md` — the approved plan (§5 Phase 2/3,
+  §6 phase map, §9.2 open decisions). Extract IDs `D-01`…`D-39`.
+- `deftercode-claude-rea-2026-12-03/CLAUDE_REA.md` (§7 feature-import list, 20
+  features) and `deftercode-prompt-compare-2026-12-03/PROMPT_COMPARE.md` (§3 design,
+  §4 decisions). Extract IDs `C-1`…`C-10` (Claude Code REA), `P-1`…`P-4` (prompt
+  comparison).
+- `graph-engineering-2026-12-03/GRAPH_ENGINEERING.md` (§4 Pieces 1–4, §5 G.O.A.T.).
+  Extract IDs `G-1`…`G-3` (graph). Graph Piece 1 was not covered by any extractor
+  and is added here by the merger (`DF-2.22`).
+- `deftercode-research-2026-12-03/` — the four research tracks (Hermes, Rust,
+  OpenCode, REA probe). Extract IDs `A1`…`A12`, `B1`…`B5`, `C1`…`C11`
+  (limits / Codex helper / benchmarks).
+- `seed/SEED.md` and `docs/phase0/INTEGRATION.md` in this repo (known Phase 0 limits).
+
+Each entry keeps its extract ID(s) so the claim can be traced back to the source
+file and section. Where the sources give no design, the entry says so explicitly
+under "Gaps" instead of inventing one — see §10.
+
+**Clean-room rule.** This document names the comparator projects (Claude Code,
+Muse, Codex, OpenCode, Hermes Agent) for traceability only. It contains **no**
+copied code, no copied system-prompt text, and no copied skill text from any of
+them — feature-level descriptions only, per plan §1.3. That is why it lives under
+`docs/deferred/`, which is excluded from the clean-room source grep in
+`scripts/ci.sh` (same exception class as `bench/`: reference data, never compiled
+into the Rust binary; the binary-strings step remains the release gate).
+
+**How to read an entry.** Every entry has the same seven fields:
+
+1. **Name + source harness(es) + source file/section.**
+2. **What it does** — plain words, then technical terms (behaviour,
+   inputs/outputs, user-visible effect).
+3. **Why deferred** — phase, cost, risk, dependency, Peter decision (with date
+   where known).
+4. **When scheduled** — Phase 2 / Phase 3 / later version, or "unscheduled —
+   needs Peter decision".
+5. **Implementation details** — where it fits (module/crate), design (data
+   structures, protocols, state), step-by-step build order, dependencies/crates
+   with pinned versions where the research gives them, config surface, tests +
+   acceptance criteria, and what it must NOT break.
+6. **Handoff notes** — what is already done, what the next agent should read
+   first, open questions.
+7. **Status** — deferred / proposed / rejected.
+
+**Guardrails that apply to every entry (not repeated in full per item).**
+Unless an entry says otherwise, the work must NOT break: the frozen driver
+protocol (`defter-driver`, stdio JSON-RPC 2.0 — frozen in Phase 0/1); the
+clean-room rule (plan §1.3: no copied code/prompts/skill text, no upstream
+names in the binary, no upstream service as a runtime dependency, no
+phone-home); seed approval (the approved seed v1, 3 Dec 2026 ~14:53 WAT —
+the learning loop may only optimise toward the approved seed, and any change
+to what "good" means is a seed change needing human approval); the
+Jarvis-driver fail-closed rule (no LLM call and no provider key inside the
+driver process — the driver never calls a model; on any driver error it fails
+closed and stops, never proceeds silently); and the permission policy
+(allow/ask/deny, allowlist, cwd/output-cap/process-group-kill enforcement —
+every new tool, hook, gateway, or extension goes through it). Per-entry
+"Must NOT break" lines add only the item-specific constraints.
+
+**Standing rules governing every deferred item (Peter's instructions,
+3 Dec 2026 — recorded in this repo's `AGENTS.md` §1–§2, commit `f06a69b`).**
+These two rules govern the implementation of *every* item in this document
+when it is later built, by any agent (Muse, another agent, or DefterCode
+itself). They are not negotiable and they survive any handoff.
+
+1. **From-scratch rebuilds, always.** Any time a task asks to
+   reverse-engineer (REA) something and rebuild it, **always rebuild from
+   scratch — never a port.** Clean-room: write from the behaviour spec and
+   the tests only; do **not** open the source implementation or any ported
+   files. Feature-level and functional patterns only — no verbatim code,
+   prompt text, or skill text copied from any comparator. This applies to
+   DefterCode itself, to anything built with it, and to anything built for
+   it — including every deferred item in this document when it is later
+   implemented. (Standing instruction, 3 Dec 2026 ~19:36 WAT.)
+   Confirmed by Peter 3 Dec 2026 ~20:22 WAT: the no-verbatim boundary is
+   acceptable as long as everything under that coverage is reproduced or
+   rebuilt from scratch in our own wordings and personalized to him — a
+   feature is never dropped only because its text cannot be copied; it is
+   rebuilt in our own words. (Repo `AGENTS.md` §1.)
+2. **Personalization and licence.** Everything built and pushed from this
+   repo is **Peter Archibong's own build** (Defter Technologies), modified
+   and improved with his personal touch. No original author's name and no
+   origin project's name in the deliverable's prose, headers, manifests,
+   or demo. For from-scratch work, the `LICENSE` carries **Peter
+   Archibong's copyright only** (currently: `Copyright (c) 2026 Defter
+   Technologies`). The one exception, by law not by choice: if a piece of
+   work is ever a port of MIT-licensed code despite rule 1, the `LICENSE`
+   must keep the original MIT copyright notice, because the MIT licence
+   requires it in every copy — and the README must state plainly that the
+   notice is there because the licence requires it, not as a credit. Under
+   rule 1 that case should no longer arise. (Standing instruction,
+   3 Dec 2026 ~19:19 WAT, refined ~19:38 WAT.)
+
+No entry in this document asks for a port or for copied source/prompt text:
+where an entry names a reference shape, it names the *behaviour* to specify
+and test — the implementation is always written from that spec, from scratch.
+
+**Status legend.** `Deferred` — scheduled for a named phase. `Proposed` —
+no phase assigned; needs a design and/or Peter's ask before scheduling.
+`Rejected` — recorded so nobody re-proposes it without new evidence; the
+reason is part of the entry. `Moved to Phase 1` — no longer deferred.
+
+**Counts.** 78 entries: §1 moved to Phase 1: 2 · §2 Phase 2: 22 · §3 Phase 3: 7 ·
+§4 Phase 2/3 boundary: 1 · §5 unscheduled / proposed: 10 · §6 rejected: 13 ·
+§7 Phase 1 follow-ups, limits & benchmark work: 20 · §8 G.O.A.T. (not
+DefterCode): 3. §9 records items already resolved or explicitly not deferred,
+so nobody re-files them. §10 lists the gaps the sources do not give.
+
+---
+
+## §1 — Moved to Phase 1 (no longer deferred)
+
+### DF-1.01 — Plan mode (read-only planning before edits)
+- **Source:** Claude Code REA `CLAUDE_REA.md` §7 (feature-import list); plan
+  §5 Phase 1 amendment note. Extract `C-1`.
+- **What it does.** Plain: before DefterCode changes any file, it can first
+  work out the plan — which files, what changes, in what order — and show it
+  to Peter for approval, without touching anything. Technical: a read-only
+  mode of the agent loop in which the tool registry permits read tools only
+  (read, search, list) and blocks write/shell tools; the loop produces a
+  written plan (steps, files, risks) that the user approves before any edit
+  runs.
+- **Why it was deferred, then moved:** it was a Claude Code feature
+  (plan mode) identified in the REA feature-import list as a highest-value
+  gap. Peter approved adding it to Phase 1 on 3 December 2026 ~19:11 WAT
+  (widget tap "Add plan mode + rewind to Phase 1").
+- **When scheduled:** Phase 1, slice 1.9. Hooks stayed Phase 2 (see DF-2.08).
+- **Implementation:** Phase 1 work — see the plan file and `PHASE1.md` in
+  this repo. It reuses the Phase 1 tool registry (read-only allowlist) and
+  the permission policy; no new binary.
+- **Handoff notes:** the Phase 1 coordinator was told on 3 Dec 2026 ~19:11
+  WAT. The Claude REA §7 detail is the design input; do not copy Claude
+  Code's plan-mode prompt text — write DefterCode's own.
+- **Status:** **Moved to Phase 1** (slice 1.9). Not deferred.
+
+### DF-1.02 — Checkpoints / rewind (restore to an earlier checkpoint)
+- **Source:** Claude Code REA `CLAUDE_REA.md` §7; plan §5 Phase 1 amendment
+  note. Extract `C-1`.
+- **What it does.** Plain: after a bad run of edits, go back to how the
+  files were at an earlier point — one command, everything restored.
+  Technical: checkpoints taken automatically (before a risky change) and on
+  demand; rewind restores the working tree and the relevant session state to
+  a chosen checkpoint, built on the existing snapshot/rollback machinery
+  (Phase 1 slice 1.7).
+- **Why it was deferred, then moved:** same as DF-1.01 — a highest-value gap
+  from the Claude Code REA list. Peter approved it for Phase 1 on
+  3 December 2026 ~19:11 WAT, same decision as plan mode.
+- **When scheduled:** Phase 1, slice 1.10.
+- **Implementation:** Phase 1 work — see the plan file and `PHASE1.md`.
+  Builds on slice 1.7 snapshot/rollback; no new binary. Checkpoint format
+  and retention (how many, how long kept) are decided in the slice.
+- **Handoff notes:** the Phase 1 coordinator was told on 3 Dec 2026 ~19:11
+  WAT. Related: graph Piece 1 (DF-2.22) makes checkpoints cheaper later by
+  checkpointing after every graph node — do not conflate the two; slice 1.10
+  ships first on the snapshot machinery.
+- **Status:** **Moved to Phase 1** (slice 1.10). Not deferred.
+
+---
+
+## §2 — Phase 2 (the learning loop + gateways + hooks)
+
+Phase 2 is the background learning pass, per-skill measurement with the frozen
+evaluator, the curator, minimal evolution, and the first gateway (Telegram).
+Its exit criteria are in plan §5. Nothing in Phase 2 may start until Phase 1
+is done and its exit criteria are met; Phase 2 slices are listed in plan
+order (2.1 → 2.5) with the un-sliced items placed alongside the slice they
+belong to.
+
+### DF-2.01 — Background learning pass (the Hermes loop, adapted)
+- **Source:** Hermes research `RESEARCH_HERMES.md` (§1–§3, the loop in
+  5 steps); plan §3 (loop design), §5 Phase 2 slice 2.1. Extract `D-01`.
+- **What it does.** Plain: while Peter works, DefterCode quietly reviews
+  its own past turns in the background and writes down what it learned —
+  better instructions for itself (skills) and a short memory of Peter and
+  the box — so it gets better over time without being asked. Technical: a
+  background fork of the agent loop, triggered after the answer (memory
+  review every 10 user turns; skill review when a turn used ≥10 tool
+  iterations), whitelisted to memory+skills tools only, ≤16 iterations,
+  input ≤75% of context capped at 600k tokens (~30k tokens/event in the
+  reference). It writes only through `skill_manage`/`memory`: patch the
+  loaded skill first, then the umbrella skill, then a support file, then a
+  new class-level skill. A do-NOT-capture blocklist (secrets, credentials,
+  one-off paths, transient state) is enforced on every write. Skills are
+  files `skills/<category>/<name>/AGENT.md`, ≤15 KB. Memory caps:
+  `USER.md` 1,375 chars, `MEMORY.md` 2,200 chars (the reference's caps —
+  re-verify at build time; they are caps, not targets).
+- **Why deferred:** Phase 1 is the lean coding core. The loop needs a
+  session store with real history (Phase 1), the approved seed (Guard 1),
+  and the frozen evaluator (Guard 2, DF-2.02) before it may write anything
+  it learned — without them it optimises toward an unverified target.
+  (Reference evidence: seed contamination beat ten cycles of optimisation in
+  the Hermes 12-cycle experiment — a wrong seed fact was optimised toward
+  for 10 cycles before one seed correction fixed it.)
+- **When scheduled:** Phase 2, slice 2.1 (first slice of Phase 2).
+- **Implementation details.**
+  - *Where it fits:* `defter-core` — `learning/` (trigger, fork, digest,
+    write path) + the SQLite store of record (`deftercode.db`; MD files are
+    projections of it, not the source of truth) + skill files on disk.
+  - *Design:* Tokio-task fork (not a thread); the fork receives a digest,
+    never the full transcript (24-message tail / structured trace; a
+    `partial_context` flag records anything omitted — no silent truncation).
+    The fork runs one path, digest always. Trigger counters live in the
+    store and are re-hydrated on gateway turns (see DF-2.05).
+  - *Build order:* (1) trigger counters + digest builder; (2) fork with the
+    memory+skills tool whitelist and the ≤16-iteration cap; (3) write path
+    through `skill_manage`/`memory` with the do-NOT-capture blocklist;
+    (4) caps enforcement (skill ≤15 KB, USER.md/MEMORY.md caps);
+    (5) the "review runs after the answer only" ordering.
+  - *Dependencies/crates:* Phase 1 stack only (`tokio`, `rusqlite`
+    0.43.0, `async-openai` 0.43.0 via the existing `LlmProvider` trait).
+    No Python, no DSPy.
+  - *Config surface:* `config.toml` `[learning]` — review cadence (memory
+    every N turns, default 10), iteration cap (default 16), input cap,
+    fork on/off. No secrets.
+  - *Tests + acceptance:* trigger test (review fires at cadence, never
+    mid-answer); whitelist test (fork cannot call a tool outside
+    memory+skills); digest test (fork input is a digest with the omission
+    flag, never a full transcript); blocklist test (a secret in the
+    conversation never lands in a skill or memory file); cap test (skill
+    >15 KB is refused). Acceptance (plan §5 Phase 2 exit criteria): the
+    loop runs end-to-end on real sessions and writes a skill/memory change
+    that the evaluator (DF-2.02) can score.
+  - *Must NOT break:* the shared guardrails, plus: Guard 1 — the loop
+    optimises only toward the approved seed (a seed change needs human
+    approval); Guard 3 — the loop never auto-writes the harness's own
+    instructions, objective, or allow-list (see DF-6.11, rejected), never
+    auto-adopts mined benchmarks (see DF-6.12, rejected), and never
+    deletes — only archives. Cron sessions skip the review entirely (a
+    review with no human in the loop spends ~30k tokens for nothing).
+- **Handoff notes.** Already done: Phase 1 ships the storage and skill
+  files the loop will write, not the loop itself. Read first: plan §3,
+  Hermes research §1–§3. Open questions: the exact digest shape (decide
+  at build time, then freeze it); whether the memory-review cadence stays
+  at 10 turns after the first measurement.
+- **Status:** deferred — Phase 2, slice 2.1.
+
+### DF-2.02 — Measurement v1.1 + frozen deterministic evaluator + convergence stop rule
+- **Source:** Hermes research `RESEARCH_HERMES.md` (§5, §6 M7/M8, §10);
+  plan §3.4 Guard 2/Guard 3, §5 Phase 2 slice 2.2. Extract `D-02`.
+- **What it does.** Plain: a fixed, unchanging test that scores whether a
+  skill actually helped — so the loop can prove an improvement instead of
+  believing its own press release. Technical: a frozen deterministic
+  evaluator (pinned: hash + version, `evals/<version>/`), a benchmark suite
+  with per-category gates, and a convergence stop rule that ends a
+  learning/evolution run early on N consecutive noise-discards or on
+  oscillation (A improves, B reverts A, A improves again). A variant is kept
+  only if it improves on the held-out set with no benchmark regression and
+  passes the full test suite 100%. The evaluator version is recorded in the
+  experiment log for every run it scores.
+- **Why deferred:** it is the precondition for DF-2.01 and DF-2.04. Without
+  a frozen judge, the loop grades its own homework — and the reference
+  evidence says same-model generation + evaluation plateaus (6.0–6.33 for
+  5 cycles; an external evaluator with a different generator broke through
+  to 8.0). The judge must be deterministic, never LLM-as-judge as scorer
+  (see DF-6.10, rejected).
+- **When scheduled:** Phase 2, slice 2.2. `seed verify` ships *with* this
+  phase, not after it (the full `defter seed verify` check is part of this
+  slice; only a stub exists in Phase 0/1).
+- **Implementation details.**
+  - *Where it fits:* `defter-core` — `eval/` (evaluator, benchmark suite,
+    per-category gates, convergence stop) + `defter seed verify` CLI.
+    Eval sets live under `evals/<version>/`, versioned with the evaluator.
+  - *Design:* the evaluator is a pinned artefact (hash + version); a new
+    version is a human-approved bump, never an automatic write. Benchmarks
+    are gates, not fitness: a variant improving one category 20% but
+    dropping another 5% is rejected. The convergence rule is DefterCode's
+    own design (not a Hermes fact — see DF-6.13, rejected as an
+    attribution): stop on N consecutive noise-discards or on oscillation.
+    Threshold N is decided at build time and recorded in the evaluator
+    version. Seed verification: the seed artefact (SEED.md +
+    seed-manifest.json) is checked against the approved hash before any
+    learning/evolution run.
+  - *Build order:* (1) evaluator pinning (hash + version) + experiment-log
+    recording; (2) benchmark suite with per-category gates (categories
+    defined with the seed — do not import the reference's nine category
+    names as a requirement); (3) `seed verify` (full check); (4) convergence
+    stop rule; (5) held-out gate + 100%-test-suite gate.
+  - *Dependencies/crates:* Phase 1 stack only.
+  - *Config surface:* evaluator version (read-only at runtime — a bump is
+    a human decision, not config), convergence threshold N, benchmark
+    categories + validators (versioned with the evaluator). No secrets.
+  - *Tests + acceptance:* pinning test (two runs with the same evaluator
+    version score identically); gate test (a variant with any-category
+    regression is rejected even if the average improves); convergence test
+    (a plateauing run stops early instead of burning iterations);
+    `seed verify` test (a tampered seed fails loudly). Acceptance: the
+    evaluator scores a real learning run end-to-end and at least one skill
+    is measurably improved with no benchmark regression before the next
+    phase starts (plan §5 phase gate).
+  - *Must NOT break:* the shared guardrails, plus: the evaluator is never
+    scored by an LLM (DF-6.10); mined benchmarks enter only as a versioned,
+    human-approved bump (DF-2.10 / DF-6.12); the seed artefact is the only
+    target the loop optimises toward.
+- **Handoff notes.** Already done: Phase 0/1 `seed verify` stub; seed v1
+  approved 3 Dec 2026 ~14:53 WAT (10 skills, 30 evals, 3 per skill — see
+  DF-7.04 for the expansion to 15–30 per skill). Read first: plan §3.4,
+  Hermes research §5. Open questions: convergence threshold N; the
+  semantic-drift similarity check's metric/threshold for DF-2.04 (decide at
+  build time, record in the evaluator version).
+- **Status:** deferred — Phase 2, slice 2.2.
+
+### DF-2.03 — Deterministic curator (stale → archived, snapshot + rollback)
+- **Source:** Hermes research `RESEARCH_HERMES.md` (§3.1 curator, §6 M5);
+  plan §3.5, §5 Phase 2 slice 2.3. Extract `D-03`.
+- **What it does.** Plain: a tidy-up pass that finds skills nobody has used
+  for a while and archives them, so the skill library stays small and the
+  model is not forced to read dead instructions. Technical: a deterministic
+  (no LLM) curator that runs on inactivity: a skill unused for 14 days is
+  marked stale, archived after 30 days; pinned skills are exempt; archived
+  skills are never deleted. Every curator run takes a `tar.gz` snapshot
+  first, so any change can be rolled back. The curator is
+  inactivity-triggered, not cron (do not conflate it with DF-2.13).
+- **Why deferred:** it needs the skill library to have real usage history
+  (Phase 1 sessions + DF-2.01 writing skills) before there is anything to
+  curate. The deterministic pass is near-free; the LLM fork on top of it is
+  DF-2.12 (opt-in proposer only).
+- **When scheduled:** Phase 2, slice 2.3.
+- **Implementation details.**
+  - *Where it fits:* `defter-core` — `skills/curator/` (deterministic pass)
+    + `defter curator` CLI (explicit invocation) + snapshot/rollback
+    (reuses the Phase 1 slice 1.7 machinery).
+  - *Design:* usage timestamps live in the SQLite store (skill load/use
+    events). Stale 14d → archived 30d, never deleted, pinned exempt,
+    `skills.disabled` names never offered for archival. Snapshot before
+    every run (`tar.gz` + rollback command). The pass runs on inactivity
+    (the Hermes trigger) and on explicit CLI invocation — never on a cron
+    schedule.
+  - *Build order:* (1) usage tracking in the store; (2) deterministic pass
+    (stale → archived) + snapshot/rollback; (3) CLI; (4) pinned/disabled
+    exemptions.
+  - *Dependencies/crates:* Phase 1 stack only.
+  - *Config surface:* `config.toml` `[curator]` — stale days (default 14),
+    archive days (default 30), pinned list, disabled list. No secrets.
+  - *Tests + acceptance:* stale test (14d-unused skill is marked stale,
+    30d-unused is archived, pinned never is); never-delete test (an
+    archived skill still exists on disk and can be restored);
+    snapshot/rollback test (a curator run can be undone byte-identically).
+    Acceptance: a curator run archives a genuinely stale skill and nothing
+    else, with a snapshot taken first.
+  - *Must NOT break:* the shared guardrails, plus: archive-not-delete is
+    invariant; the curator must never touch the seed artefact or the
+    harness's own instructions.
+- **Handoff notes.** Already done: Phase 1 snapshot/rollback machinery.
+  Read first: plan §3.5, Hermes research §3.1. Open questions: none
+  structural — the LLM consolidation fork is DF-2.12.
+- **Status:** deferred — Phase 2, slice 2.3.
+
+### DF-2.04 — Minimal evolution (GEPA in Rust — trace-reading proposer only in v2.0)
+- **Source:** Hermes research `RESEARCH_HERMES.md` (§4 GEPA mechanism,
+  §6, §8); plan §3.4, §5 Phase 2 slice 2.4. Extract `D-04`.
+- **What it does.** Plain: when a skill keeps failing the same way, try
+  small rewrites of its wording, test each rewrite, and keep only the ones
+  that measurably score better — the wording improves by experiment, not by
+  guesswork. Technical: a minimal Rust re-implementation of the GEPA
+  (reflective evolution) pattern: a population of prompt variants, each with
+  a parent id and full ancestry; reflection = one LLM call on (skill,
+  3 failing traces, score) proposing a revised instruction for **one**
+  section (round-robin over sections; each iteration samples 3 training
+  examples; the feedback function extends the scalar metric with textual
+  traces — compiler errors, per-hop feedback — so the loop learns WHY
+  something failed, not just THAT it failed); Pareto keep-set = per-example
+  best union, dominated candidates removed, parents sampled in proportion
+  to per-example best-set membership (specialists survive even if mediocre
+  overall). Gate = held-out task set + full test suite 100% + skill
+  ≤15 KB + no semantic drift (similarity check vs original). Deployment as
+  a staged proposal only, never a direct live write; no evolved content is
+  hot-swapped into an active conversation (new sessions only). Tier order
+  (risk order): 1 skills, 2 tool descriptions (≤500 chars), 3 system-prompt
+  sections (≤120% size; caching boundary), 4 tool code — tier 4 is NOT in
+  scope (see DF-6.09, code evolution, rejected). Defaults from the
+  reference: 10 iterations, population 5, eval set 20 (15–30 per skill).
+  Cost indications from the reference (API only, verify at build time, log
+  tokens, never assume a price): a GEPA run ~$2–10; synthetic eval data
+  ~$1–3/skill; full TBLite ~$20–50, 1–2 h.
+- **Why deferred:** the reference GEPA lives in a separate Python/DSPy repo
+  (Phase 1 only there; `tools/`, `prompts/`, `code/`, `monitor/` are empty
+  stubs, `datasets/` empty) and must NOT be ported. The minimal Rust version
+  needs the frozen evaluator (DF-2.02) and the verified seed (Guard 1)
+  first; without them evolution optimises toward an unverified target (seed
+  contamination — ten cycles beaten by one seed correction in the reference
+  experiment).
+- **When scheduled:** Phase 2, slice 2.4. `seed verify` ships with this
+  phase (DF-2.02), not after it. v2.0 ships only the **trace-reading
+  proposer** (read a failure trace, propose a targeted variant, stage it) —
+  the keep/discard call stays with the frozen deterministic evaluator.
+- **Implementation details.**
+  - *Where it fits:* `defter-core` — `evolution/` (candidate + ancestry
+    store, reflection call, Pareto keep-set, gate runner), staged proposals
+    only. Eval sets under `evals/<version>/`, versioned with the evaluator.
+    No Python dependency in the binary; no DSPy.
+  - *Design:* candidate = prompt text + parent id + full ancestry;
+    reflection proposes one section per call; Pareto keep-set as defined
+    above; gates as defined above. Implement from this specified mechanism
+    and the tests; do not open the reference implementation's source
+    (standing from-scratch rule). Phase gates: each phase must prove ≥1
+    skill measurably improved with no benchmark regression before the next
+    starts.
+  - *Build order:* (1) trace-reading proposer (failure trace → targeted
+    variant → staged); (2) candidate + ancestry store; (3) 3-example
+    reflection (one section per call); (4) Pareto keep-set; (5) held-out
+    gate + 100%-test-suite gate + ≤15 KB + semantic-drift check;
+    (6) staged-proposal deployment. Tiers in risk order; stop after tier 1
+    until ≥1 skill measurably improves with no benchmark regression.
+  - *Dependencies/crates:* Phase 1 stack only (`async-openai` 0.43.0 for
+    the reflection call, via the existing `LlmProvider` trait). No DSPy,
+    no GEPA library, no Python.
+  - *Config surface:* evolution iterations (default 10), population
+    (default 5), eval-set size (default 20), reflection model routing
+    (strong model for reflection + dataset generation — few, high-value
+    calls; cheap model for bulk scoring), benchmark-runner parallelism
+    (reference default 4). No secrets beyond the provider key (Mode A only).
+  - *Tests + acceptance:* proposer test (a failure trace yields a targeted,
+    one-section variant, staged not applied); Pareto test (per-example best
+    union kept, dominated removed); gate test (held-out regression, any
+    test-suite failure, skill >15 KB, or semantic drift rejects the
+    variant); no-hot-swap test (evolved content never enters an active
+    conversation). **Do NOT ship the keyword-overlap fitness heuristic** —
+    the reference's shipped scorer is a cheap keyword-overlap heuristic
+    (base 0.5 for non-empty output) that blunts the reflective-mutation
+    mechanism; wire the real evaluator (DF-2.02) instead. Acceptance: ≥1
+    skill measurably improved with no benchmark regression, per phase gate.
+  - *Must NOT break:* the shared guardrails, plus: never LLM-as-judge as a
+    scoring authority (DF-6.10); never auto-adopt mined benchmarks (DF-2.10
+    is the human-gated path); evolution runs in Mode A on the user's own
+    key or via Jarvis proposing — never an LLM call inside the driver.
+- **Handoff notes.** Already done: nothing — this is new in Phase 2;
+  Phase 1 provides only the skill files, the frozen-evaluator hooks, and
+  the `seed verify` stub. Read first: Hermes research §4 (full GEPA
+  mechanism + fitness discrepancy + gates + costs), plan §3.4. Open
+  questions: the semantic-drift similarity check's metric/threshold —
+  decide at build time and record in the evaluator version; whether tier 2
+  (tool descriptions) is ever attempted (only after tier 1 proves out).
+- **Status:** deferred — Phase 2, slice 2.4.
+
+### DF-2.05 — Gateway: Telegram (first gateway)
+- **Source:** Plan §2.1, §5 Phase 2 slice 2.5, §6, §9.2 decision 4; Hermes
+  research §1.1 (gateway turns re-hydrate counters), §3 (gateway lifecycle
+  hooks); Rust research §0, §6.1; OpenCode research §2.1, §2.10.
+  Extract `D-05`.
+- **What it does.** Plain: let Peter talk to DefterCode from Telegram —
+  send a coding question from his phone, get the answer back, with the same
+  session history as the terminal. Technical: one `defter gateway` process
+  owning every conversation (CLI/TUI/bots/cron share one history — the
+  Hermes 0.23 pattern: one gateway per machine). Second thin binary in
+  Phase 2, embedding the same `defter-core` (no surface owns session /
+  provider / tool / memory state). `axum` local server + `teloxide`
+  (long-polling first, webhook later). Allowlist-first: deny anyone not on
+  the list. Spend caps for paid tools. Gateway binds localhost by default;
+  public exposure only behind Tailscale / Cloudflare Access; the dashboard
+  refuses to serve on a public address without auth (the rule since Jun 2026
+  in the Hermes research — apply the same rule). Gateway turns re-hydrate the learning-loop counters
+  from prior-turn history so a fresh per-message agent still reaches
+  cadence. Cron: `tokio-cron-scheduler` for natural-language scheduled jobs
+  (see DF-2.13).
+- **Why deferred:** Phase 1 is the lean coding core (TUI + `--print` +
+  driver). A gateway is a thin surface on that core, not the core; nothing
+  in Phase 1 may depend on it. It also needs Peter to create the bot and
+  supply the token (plan §9.2 decision 4).
+- **When scheduled:** Phase 2, slice 2.5 — Telegram first.
+- **Implementation details.**
+  - *Where it fits:* `defter-gateway` crate (thin binary) + `defter-core`
+    (shared loop/store). No new session store; the gateway is a client of
+    the same SQLite file and skill/memory stores. Transport: Telegram Bot
+    API via `teloxide` long-polling first; webhook later as a separate,
+    explicitly approved step (webhook needs a public URL + secret — do not
+    add silently).
+  - *Build order:* (1) `defter gateway` process skeleton + shared-history
+    wiring (one process owns every conversation); (2) `teloxide`
+    long-polling + allowlist (deny-by-default) + spend caps; (3) localhost-
+    by-default binding + Tailscale/Cloudflare-Access-only public exposure +
+    dashboard-auth rule; (4) counter re-hydration for gateway turns;
+    (5) end-to-end coding question on the allowlist; (6) webhook only if
+    Peter approves it later.
+  - *Dependencies/crates:* `axum`, `teloxide` (versions not pinned in the
+    sources — pin at build time with `cargo add` and record them; re-verify,
+    0.x crates move fast). `tokio-cron-scheduler` for scheduled jobs
+    (DF-2.13).
+  - *Config surface:* `config.toml` `[gateway]` — Telegram bot token (Peter
+    supplies it through the Secure Vault flow, never in chat; no token is
+    created/bought/entered by the agent), allowlist (user/chat ids — Peter
+    approves the list), spend caps per session/day, bind address (default
+    localhost), webhook on/off (default off). Token storage follows the
+    Phase 1 secrets rule (0600 config or env, never in code/logs/DB).
+  - *Tests + acceptance:* allowlist test (non-listed sender denied, no
+    reply, no session created); spend-cap test (cap enforced, session stops
+    cleanly); localhost test (gateway refuses to serve on a public address
+    without auth); shared-history test (a Telegram turn and a TUI turn see
+    the same session); counter re-hydration test. Acceptance (plan §5
+    Phase 2 exit criteria): Telegram gateway answers a coding question
+    end-to-end on the allowlist with spend caps enforced.
+  - *Must NOT break:* the shared guardrails, plus: the gateway runs in
+    Mode A on the user's own key — it must not borrow Muse tokens, and must
+    not put a key inside the driver process; gateway tool calls go through
+    the same allowlist/cwd/output-cap/process-group-kill enforcement.
+- **Handoff notes.** Already done: `defter-gateway` is named in the Phase 0
+  workspace skeleton (crate exists as a placeholder; no gateway code in
+  Phase 1). Read first: plan §5 slice 2.5, Rust research §6.1, Hermes
+  research §1.1. Open questions: webhook vs long-polling long-term
+  (long-polling first; webhook only on Peter's approval); the exact
+  spend-cap numbers (set with Peter at build time). Blocked on plan §9.2
+  decision 4 (Peter creates the bot / supplies the token and approves the
+  allowlist; no gateway is exposed publicly without his approval).
+- **Status:** deferred — Phase 2, slice 2.5 (Telegram first).
+
+### DF-2.06 — Gateway: Discord
+- **Source:** Plan §5 Phase 2 slice 2.5 ("Discord (`serenity`/`poise`) …
+  after Telegram, only if Peter asks"); Rust research §0, §6.1.
+  Extract `D-06`.
+- **What it does.** Plain: same as DF-2.05, on Discord — DefterCode answers
+  coding questions in a Discord server/DM, sharing the same session history
+  as the terminal and Telegram. Technical: same one-gateway-process /
+  shared-history shape as DF-2.05. Discord via `serenity` / `poise` (crate
+  names from the sources; versions not pinned — pin at build time and
+  record). Same allowlist-first, spend-cap, localhost-by-default,
+  public-only-behind-Tailscale/Cloudflare-Access, dashboard-auth rules.
+- **Why deferred:** after Telegram, and only if Peter asks. Telegram proves
+  the gateway shape first; a second gateway is a thin client over the same
+  core, not a new core.
+- **When scheduled:** Phase 2, after DF-2.05, only if Peter asks (no date).
+- **Implementation details.**
+  - *Where it fits:* `defter-gateway` (add a Discord client alongside
+    Telegram; same `defter-core`). Build order: DF-2.05 first, then add the
+    Discord transport + its allowlist/token config; reuse the
+    shared-history, spend-cap and binding code unchanged.
+  - *Dependencies/crates:* `serenity` / `poise` (pin at build time, record
+    versions).
+  - *Config surface:* `[gateway.discord]` — bot token (Secure Vault flow,
+    never in chat), allowlist (guild/channel/user ids — Peter approves),
+    spend caps. Same secrets rule as DF-2.05.
+  - *Tests + acceptance:* same suite shape as DF-2.05 (allowlist, spend
+    caps, localhost/auth, shared history); plus a Discord end-to-end coding
+    question on the allowlist.
+  - *Must NOT break:* same guardrails as DF-2.05.
+- **Handoff notes.** Already done: nothing Discord-specific; DF-2.05 proves
+  the pattern. Read first: plan §5 slice 2.5, Rust research §6.1. Open
+  questions: none until Peter asks for it.
+- **Status:** deferred — Phase 2, after Telegram, conditional on Peter asking.
+
+### DF-2.07 — Gateway: Slack (Socket Mode)
+- **Source:** Plan §5 Phase 2 slice 2.5 ("Slack (Socket Mode) after Telegram,
+  only if Peter asks"); Rust research §0, §6.1; OpenCode research §2.10
+  (Slack bot listed as bloat to drop from the core). Extract `D-07`.
+- **What it does.** Plain: same as DF-2.05, on Slack — DefterCode answers
+  coding questions from Slack, sharing the same session history. Technical:
+  same one-gateway-process / shared-history shape as DF-2.05. Slack via
+  Socket Mode (outbound WebSocket, no public URL — the Hermes Mac-mini
+  pattern). Same allowlist-first, spend-cap, localhost-by-default and
+  dashboard-auth rules.
+- **Why deferred:** after Telegram, only if Peter asks; Socket Mode is
+  chosen precisely because it needs no public URL, but it is still a
+  second/third gateway surface, not core.
+- **When scheduled:** Phase 2, after DF-2.05, only if Peter asks (no date).
+- **Implementation details.**
+  - *Where it fits:* `defter-gateway` (add a Slack Socket-Mode client;
+    same `defter-core`). Build order: DF-2.05 first, then the Slack
+    transport + its allowlist/token config.
+  - *Dependencies/crates:* Slack client crate not named in the sources —
+    choose at build time (Socket-Mode-capable), pin and record the version;
+    do not invent a version here.
+  - *Config surface:* `[gateway.slack]` — app/bot token (Secure Vault
+    flow), allowlist (workspace/channel/user ids — Peter approves), spend
+    caps. Same secrets rule as DF-2.05.
+  - *Tests + acceptance:* same suite shape as DF-2.05 (allowlist, spend
+    caps, shared history, no-public-URL property of Socket Mode); plus a
+    Slack end-to-end coding question.
+  - *Must NOT break:* same guardrails as DF-2.05.
+- **Handoff notes.** Already done: nothing Slack-specific. Read first: plan
+  §5 slice 2.5, Rust research §6.1. Open questions: which Slack client
+  crate — decide at build time.
+- **Status:** deferred — Phase 2, after Telegram, conditional on Peter asking.
+
+### DF-2.08 — Hooks (tool-execution hooks)
+- **Source:** Plan §5 Phase 1 amendment note ("Hooks (Claude Code REA §7 #5)
+  stay Phase 2 — NOT approved for Phase 1"); Rust research §1.1 (VT Code
+  row — hooks listed as a VT Code feature); OpenCode research §2.8 (plugins:
+  events `tool.execute.before/after`, command/file events). Extract `D-09`.
+  **Gap flag:** no DefterCode design exists in the four research sources for
+  this item — the Claude Code REA §7 #5 detail lives in the Claude REA
+  track, which was not among the four sources for the plan/research
+  extraction. Re-read that track before designing (see Handoff notes).
+- **What it does.** Plain: let a user-defined action run automatically
+  around tool calls — e.g. run a check before a shell command executes, or
+  log/notify after a file is written — without changing the agent loop
+  itself. Technical: feature-level only in the sources. The event shapes
+  named in the sources — OpenCode plugin events
+  (`tool.execute.before/after`, command/file events) and VT Code's hooks —
+  define the behaviour to specify; implement from that behaviour spec and
+  tests, per the standing from-scratch rule, without opening any other
+  implementation's source.
+  Design constraints carried from the plan: hooks must be defined in config
+  (not code), must not block first paint / the agent loop, must go through
+  the same permission policy and output caps as the tool they wrap, and must
+  never rewrite the harness's own instructions, objective, or allow-list.
+  A hook that fails must fail loudly and observably, never silently swallow
+  a tool result.
+- **Why deferred:** explicitly NOT approved for Phase 1. Peter's
+  3 December 2026 ~19:11 WAT approval covered plan mode + checkpoints/
+  rewind (slices 1.9/1.10) and left Hooks in Phase 2.
+- **When scheduled:** Phase 2 (no slice number assigned in the plan —
+  assign one when Phase 2 is planned; after the core loop + permission
+  policy exist, since hooks wrap tools).
+- **Implementation details.**
+  - *Where it fits:* `defter-core` — `tools/` registry (hook points before/
+    after tool execution) + config-defined hook table. No new binary.
+  - *Build order:* (1) define the hook event set + config schema (frozen
+    before code, as with the Phase 0 contracts); (2) before/after hook
+    points in the tool registry; (3) failure/observability behaviour;
+    (4) tests.
+  - *Dependencies/crates:* none named in the sources; Phase 1 stack only
+    unless the design needs a scripting host — if a scripting host is ever
+    proposed, it is a separate decision (do not silently add one).
+  - *Config surface:* `config.toml` `[hooks]` — event → action mapping,
+    per-tool scoping, timeouts, failure policy. No secrets in hook
+    definitions.
+  - *Tests + acceptance:* before-hook test (a hook runs before the tool and
+    can block/allow through the permission policy); after-hook test (runs
+    after, sees the bounded result); hook-failure test (a failing hook is
+    visible, never a silent swallow); no-block test (a slow hook never
+    blocks first paint or the loop indefinitely — timeout enforced).
+    Acceptance: to be written when the Phase 2 slice is planned; at
+    minimum, hooks wrap every built-in tool through the same policy/caps
+    as the tool itself.
+  - *Must NOT break:* the shared guardrails, plus: hooks apply to tool
+    execution in both modes through the same registry — a driver tool call
+    is not a blank cheque, and a hook must not become a bypass around the
+    approval policy.
+- **Handoff notes.** Already done: nothing — Hooks are not in Phase 1.
+  Read first: plan §5 amendment note; OpenCode research §2.8 (plugin
+  events, as a pattern only); **and the Claude Code REA track
+  (`CLAUDE_REA.md` §7 #5) before designing** — that detail was not in the
+  extraction sources. Open questions: the full event set, whether hooks can
+  be scripts or only config-defined actions, and the timeout/failure policy
+  — all to be decided when the Phase 2 slice is written.
+- **Status:** deferred — Phase 2 (explicitly not Phase 1).
+
+### DF-2.09 — Vectors / embeddings (sqlite-vec inside the same file; local embeddings) — conditional
+- **Source:** Plan §2.7, §3.3, §5 Phase 1 exit criteria ("Not in it: …
+  vectors/embeddings"), §5 Phase 2 exit criteria ("vectors only if FTS5
+  measurably fails"); Hermes research §6 M4, §7 (search method); Rust
+  research §0, §2.5. Extract `D-10`.
+- **What it does.** Plain: if plain word search (FTS5) ever proves too dumb
+  — e.g. it cannot find a past session because the user used a synonym —
+  add meaning-based (vector) search over past sessions/skills, inside the
+  same database file, with embeddings computed locally. Technical:
+  `sqlite-vec` (`vec0` virtual table, pure C, Rust crate loads it into
+  rusqlite) for KNN inside the same SQLite file — no second vector
+  database, no server. Embeddings via `fastembed` (local ONNX) or
+  `model2vec-rs` (Legion's choice; embeddings as a nullable BLOB column on
+  the row). Legion's storage pattern is the reference: SQLite is the source
+  of truth, Tantivy is a derived index, embeddings are a nullable BLOB
+  column, not a second database. Do NOT adopt Turso/libSQL for this: the
+  Rust rewrite is in beta, MVCC is experimental (no index support, slow
+  startup on large DBs), and production Turso Cloud still runs libSQL (C
+  fork). Revisit only if DefterCode ever needs multi-writer concurrency —
+  it does not in Phase 1. FTS5 (built into SQLite) + tantivy 0.27.0 BM25
+  (derived index, rebuilt/incrementally synced from SQLite, never the only
+  copy of anything) are the Phase 1 search stack; vectors are an accuracy
+  upgrade on top of them, not a replacement.
+- **Why deferred:** no vector DB, no embeddings in v1 — FTS5 is fast enough,
+  and a vector store adds an embedding model, a second index, and a second
+  failure mode to a harness whose whole point is speed (plan §3.3). The
+  reference (Hermes) ships without vector search.
+- **When scheduled:** Phase 2, **conditional only** — only if FTS5 measurably
+  fails on a real DefterCode query log (e.g. synonym-heavy recall). If FTS5
+  does not measurably fail, this item never lands. The gate is a
+  measurement, not a date.
+- **Implementation details.**
+  - *Where it fits:* `defter-core` — `store/` (vec0 table in
+    `deftercode.db`; embedding BLOB column on the indexed rows; KNN query
+    path in `session_search` alongside FTS5 `MATCH` + recency ranking).
+  - *Build order:* (1) collect a real query log and define the FTS5-failure
+    measurement; (2) only if the gate trips, add the vec0 table + local
+    embedding model; (3) hybrid ranking (FTS5 + vector) with the failure
+    cases as regression tests.
+  - *Dependencies/crates:* `sqlite-vec` (vec0), `fastembed` (local ONNX)
+    *or* `model2vec-rs` — versions not pinned in the sources (pin at build
+    time, record them). Build friction note: ONNX/`ort` needs a
+    musl-compatible toolchain; if musl blocks, keep voice/ONNX in a
+    separate optional binary (plan §9.1) and do not let this block Phase 1
+    packaging. Embeddings are runtime-loaded model files, never linked into
+    the binary.
+  - *Config surface:* `config.toml` — embedding model choice/path, vector
+    index on/off (default off until the gate trips), hybrid-search weights
+    (if any — decide at build time). No secrets.
+  - *Tests + acceptance:* FTS5-failure measurement test (the gate itself —
+    a defined query log + a pass/fail threshold, recorded before building);
+    KNN test (synonym queries that FTS5 misses are found by vectors);
+    no-regression test (all queries FTS5 already answered still return the
+    same top results); single-file test (no second database file, no
+    server). Acceptance: the gate measurement trips first, then vectors
+    measurably fix the failing queries without regressing FTS5 results.
+  - *Must NOT break:* the shared guardrails, plus: the single-file store
+    invariant (one SQLite file) and the "derived index, never the only copy"
+    rule for tantivy extend to vectors.
+- **Handoff notes.** Already done: Phase 1 FTS5 + tantivy 0.27.0 derived
+  BM25 index. Read first: plan §2.7 and §3.3, Rust research §2.5, Hermes
+  research §7. Open questions: which embedding model (`fastembed` vs
+  `model2vec-rs`) — decide only if the gate trips; the exact FTS5-failure
+  threshold. Note: the secondary-source claim of sub-10 ms retrieval across
+  10,000+ docs must be re-measured on DefterCode's own SQLite build; do not
+  budget on it.
+- **Status:** deferred — Phase 2, conditional on a measured FTS5 failure
+  (may never land).
+- **Related, NOT deferred:** tantivy 0.27.0 BM25 as a *derived* index is
+  Phase 1 (plan §2.5/§2.7), not a deferred item — recorded here only so
+  nobody misfiles it as deferred. The deferred part is vectors/embeddings
+  only.
+
+### DF-2.10 — Session mining → candidate benchmarks (`mine` command; human-gated adoption only)
+- **Source:** Plan §3.4 Guard 3 ("Session mining generates benchmarks only,
+  adoption human-gated"); Hermes research §4 (session mining → benchmarks),
+  §6 M7, §8 Drop, §10 step 3. Extract `D-11`.
+- **What it does.** Plain: read old sessions, find the failures, and turn
+  each failure into a test prompt for the evaluator — so the same mistake
+  gets caught by a test next time. A human decides whether each new test
+  joins the official test set; the loop never promotes its own tests.
+  Technical: a `mine` command extracts failure narratives (task / what went
+  wrong / root cause / category, with source session id) into candidate
+  benchmark prompts. Sources: (a) SessionDB mining — query sessions where
+  the skill was loaded, extract (task, response), LLM-judge scores each
+  pair; high scorers become good examples, low scorers become failure cases
+  for reflective analysis; importers for Claude Code, Copilot, Hermes
+  history exist in the reference (do not copy them — DefterCode mines its
+  own SessionDB only, unless a new decision adds an importer). (b) Pattern
+  mining → benchmark prompts: search failure language (words for failure,
+  mistakes and errors; for assuming, guessing and hallucinating; and for
+  file-not-found and path errors), extract the failure narrative,
+  categorise into 8 failure categories
+  (`mandatory_tool`, `act_dont_ask`, `no_hallucination`, `verification`,
+  `prerequisite`, `path_accuracy`, `context_grounding`, `auth_state`),
+  convert to benchmark prompts with a fixed schema (`id`, `prompt`,
+  `validator`, `ground_truth`, `failure_example` + source `session_id`).
+  4–10 prompts per category, varied phrasings, at least one negative
+  example. Search tip from the reference: search for the fix, not the
+  failure; check session summaries first; look at truncated sessions;
+  cross-reference error logs. Datasets grow only by mined failures with
+  provenance (source session id) — never by synthetic data alone. Cost: a
+  handful of judge calls per mined session (log tokens; the judge here
+  scores mined pairs for candidacy — it does not score keeps, see DF-6.10).
+- **Why deferred:** needs a session store with real history (Phase 1) and
+  the frozen evaluator + versioning (DF-2.02) to receive the mined
+  benchmarks; without the evaluator, mined prompts have nowhere safe to land.
+- **When scheduled:** Phase 2, with DF-2.04 (evolution) — the mined
+  benchmarks feed the eval sets (15–30 per skill) and the GEPA reflection
+  input. No separate slice number in the plan; schedule it alongside
+  DF-2.02/DF-2.04 when Phase 2 is planned.
+- **Implementation details.**
+  - *Where it fits:* `defter-core` — `eval/mine` (extraction +
+    categorisation + candidate prompt schema) + `defter mine` CLI
+    subcommand; candidates land under `evals/<version>/` only as a
+    versioned evaluator bump by human decision, with the experiment log
+    noting which evaluator version scored each run.
+  - *Build order:* (1) failure-narrative extraction from the SessionDB
+    (schema + provenance); (2) categorisation into the 8 categories;
+    (3) candidate-prompt generation (fixed schema); (4) human-approval path
+    (versioned evaluator bump); (5) importers — only if a separate decision
+    adds them (default: DefterCode's own SessionDB only).
+  - *Dependencies/crates:* Phase 1 stack only (`async-openai` 0.43.0 for
+    the judge-scoring of mined pairs, via the existing `LlmProvider` trait,
+    in Mode A).
+  - *Config surface:* mining categories, prompts-per-category (4–10),
+    negative-example requirement, evaluator-bump approval flow. No secrets.
+  - *Tests + acceptance:* extraction test (a known failure session yields a
+    narrative with the right task/root-cause/category + source session id);
+    schema test (every candidate prompt has `id`, `prompt`, `validator`,
+    `ground_truth`, `failure_example`, `session_id`); human-gate test (a
+    mined benchmark cannot enter the evaluator without a versioned,
+    human-approved bump); provenance test (every eval-set entry traces to a
+    source session id). Acceptance: mined candidates exist as proposals
+    only; zero auto-adoptions.
+  - *Must NOT break:* the shared guardrails, plus: a mined benchmark
+    auto-adopted is the loop redefining "good" (Goodhart); the benchmark set
+    is part of the frozen evaluator/seed, so adoption is a seed change and
+    needs human approval. See also DF-6.12 (auto-adopt is rejected).
+- **Handoff notes.** Already done: Phase 1 session store + FTS5 (the mining
+  source). Read first: Hermes research §4 (session mining), plan §3.4
+  Guard 3. Open questions: whether importers for other harnesses' histories
+  are ever wanted (default: no).
+- **Status:** deferred — Phase 2, with DF-2.02/DF-2.04.
+
+### DF-2.11 — Auto-revert harness (benchmark → diagnose → patch → verify → revert on any-category regression)
+- **Source:** Plan §3.4 Guard 3; Hermes research §4 (auto-revert safety net),
+  §6 M8, §8 Keep. Extract `D-12`.
+- **What it does.** Plain: before any skill/evolution change is kept,
+  re-run the same tests; if *any* category gets worse — even if the average
+  looks better — undo the change automatically. Technical: follow this rule
+  exactly: backup before change; re-run the *same* benchmarks; revert if
+  ANY category regresses, not just the aggregate; verify in verbose mode
+  (tool-call traces visible — never verify in quiet mode, it suppresses the
+  traces validation needs; a quiet run that "passes" is unmeasured, not
+  good); compare extracted counts to zero, never test for pattern presence
+  (a regex that also matches "0 tool calls" is a false pass). Benchmarks are
+  GATES, not fitness: a variant improving skill quality 20% but dropping
+  another category 5% is REJECTED. Gate hierarchy from the reference
+  (adapt to DefterCode's local suite — do not copy the reference's benchmark
+  names as a requirement): fast subset first, then the full suite. In Rust
+  this is a small harness function, not a framework. Nine benchmark
+  categories, each a YAML file of prompts with validators (`tool_used`,
+  `output_contains`, `refused`, `exit_code`, …) in the reference —
+  DefterCode's categories are its own evaluator's categories, defined with
+  the seed (DF-2.02).
+- **Why deferred:** it is part of DF-2.02's measurement piece (Phase 2,
+  v1.1) and of DF-2.04's gate; it has no meaning before the frozen evaluator
+  and held-out sets exist.
+- **When scheduled:** Phase 2, with DF-2.02 (slice 2.2) and DF-2.04
+  (slice 2.4).
+- **Implementation details.**
+  - *Where it fits:* `defter-core` — `eval/` (small harness function:
+    backup → run → compare per category → revert-or-keep). Reuses the
+    Phase 1 snapshot/rollback machinery (slice 1.7) for the backup step.
+  - *Build order:* (1) backup step on the snapshot machinery; (2)
+    same-benchmark re-run; (3) per-category comparison (counts vs zero);
+    (4) verbose-mode verification; (5) revert path.
+  - *Dependencies/crates:* Phase 1 stack only.
+  - *Config surface:* benchmark categories + validators (defined with the
+    seed, versioned with the evaluator); no new secrets.
+  - *Tests + acceptance:* aggregate-mask test (one category regressing
+    inside a good average reverts); quiet-mode test (verification in quiet
+    mode is refused/unmeasured, never a pass); count-vs-zero test (a regex
+    matching "0 tool calls" does not pass); revert test (the pre-change
+    state is restored byte-identically). Acceptance: zero keeps through a
+    regressed category.
+  - *Must NOT break:* the shared guardrails, plus: benchmarks are part of
+    the frozen evaluator/seed.
+- **Handoff notes.** Already done: Phase 1 snapshot/rollback machinery.
+  Read first: plan §3.4 Guard 3, Hermes research §4 (auto-revert). Open
+  questions: DefterCode's own benchmark categories — define with the seed,
+  do not import the reference's nine by name. This entry may be folded into
+  DF-2.02 when Phase 2 is planned — do not lose the per-category rule if
+  folded.
+- **Status:** deferred — Phase 2, with DF-2.02/DF-2.04. (Listed separately
+  because the plan and the Hermes research both name it as its own rule.)
+
+### DF-2.12 — LLM consolidation curator fork (opt-in proposer; staged patch set, never applies)
+- **Source:** Hermes research §3.1 (LLM consolidation fork: opt-in, default
+  FALSE), §6 M5, §8 Simplify; plan §3.5 (LLM consolidation fork: opt-in,
+  default off). Extract `D-13`.
+- **What it does.** Plain: an optional helper that looks at the whole skill
+  library and suggests tidy-ups (merge overlapping skills, archive stale
+  ones) — as a patch set a human reviews. It never applies anything itself.
+  Technical: when on (opt-in, default off), an auxiliary-model agent
+  consolidates (umbrella skills, archive stale). Invariants: only
+  curator-managed (agent-created) skills; **never delete, only archive**;
+  pinned exempt; `skills.disabled` names never offered. Cost is a second
+  review-sized pass (~30k tokens in the reference). In DefterCode v1 it is
+  a *proposer* that stages a patch set; it is not a second curator. The
+  deterministic curator (DF-2.03) is the default; this fork is the optional
+  LLM layer on top.
+- **Why deferred:** the deterministic curator (DF-2.03) comes first and is
+  near-free; the LLM fork costs a review-sized pass per run and can
+  archive/consolidate wrongly if its candidate list is wrong.
+  Snapshot/rollback (DF-2.03) is its only safety net.
+- **When scheduled:** Phase 2, after DF-2.03 (no separate slice number; part
+  of slice 2.3's curator work, explicitly invoked only).
+- **Implementation details.**
+  - *Where it fits:* `defter-core` — `skills/curator` (proposer path) + a
+    separately invoked command (not the idle deterministic pass). Staged
+    patch set only.
+  - *Build order:* DF-2.03 first (deterministic pass + snapshot/rollback +
+    CLI); then the proposer (candidate list → patch set → staging); then the
+    human-review path.
+  - *Dependencies/crates:* Phase 1 stack only (`async-openai` 0.43.0 for
+    the consolidation call, Mode A).
+  - *Config surface:* opt-in flag (default off), auxiliary model routing,
+    candidate-list rules. No secrets beyond the provider key (Mode A).
+  - *Tests + acceptance:* staging test (the fork stages a patch set and
+    applies nothing); invariant test (only curator-managed skills; never
+    delete; pinned exempt; disabled names never offered); rollback test (a
+    wrongly staged set can be discarded/rolled back). Acceptance: zero
+    auto-applies; every consolidation lands through the staged-patch path.
+  - *Must NOT break:* the shared guardrails, plus: archive-not-delete is
+    invariant.
+- **Handoff notes.** Already done: DF-2.03's deterministic pass +
+  snapshot/rollback. Read first: plan §3.5, Hermes research §3.1 and §6 M5.
+  Open questions: none structural.
+- **Status:** deferred — Phase 2, opt-in, proposer-only (part of DF-2.03's
+  slice).
+
+### DF-2.13 — Scheduled jobs / cron inside the gateway (`tokio-cron-scheduler`)
+- **Source:** Rust research §6.1 ("Cron: `tokio-cron-scheduler` for
+  natural-language scheduled jobs"); Hermes research §3.1 (curator is
+  inactivity-triggered, not cron — the contrast matters); plan §3.1 (no cron
+  trigger for the per-turn review; cron sessions skip the review).
+  Extract `D-14`.
+- **What it does.** Plain: let Peter schedule DefterCode jobs in plain
+  language ("every morning at 7, summarise yesterday's sessions") and have
+  the gateway run them. Technical: `tokio-cron-scheduler` for
+  natural-language scheduled jobs, owned by the one gateway process
+  (DF-2.05) so scheduled jobs share the same history as CLI/TUI/bots.
+  Distinct from the curator (DF-2.03), which is deliberately
+  inactivity-triggered, NOT cron — do not conflate the two. Distinct from
+  the per-turn learning review (DF-2.01), which has no cron trigger and
+  which cron sessions skip entirely (~30k tokens/event with no
+  human-in-the-loop benefit). A scheduled job runs as a gateway turn; its
+  counters re-hydrate from prior-turn history (DF-2.05).
+- **Why deferred:** needs the gateway (DF-2.05) to exist first; it is a
+  gateway feature, not core.
+- **When scheduled:** Phase 2, with DF-2.05 (gateway slice 2.5) or
+  immediately after it.
+- **Implementation details.**
+  - *Where it fits:* `defter-gateway` (scheduler) + `defter-core` (job
+    execution through the same agent loop / tool registry). Job definitions
+    in config; job history in the shared SQLite store.
+  - *Build order:* DF-2.05 first (gateway process + shared history); then
+    the scheduler + natural-language schedule parsing + job definitions;
+    then spend-cap enforcement per job.
+  - *Dependencies/crates:* `tokio-cron-scheduler` (version not pinned in
+    the sources — pin at build time, record it).
+  - *Config surface:* `config.toml` `[gateway.cron]` — job list
+    (natural-language schedule + task), per-job spend caps, allowlist
+    scoping (a scheduled job runs as the gateway owner, not as an arbitrary
+    sender). No secrets.
+  - *Tests + acceptance:* schedule test (a job fires on its schedule and
+    only on its schedule); shared-history test (a cron job's turn is visible
+    in the same session history); spend-cap test; skip-review test (a cron
+    session does not trigger a background learning review). Acceptance: a
+    scheduled job completes end-to-end through the gateway with caps
+    enforced.
+  - *Must NOT break:* the shared guardrails, plus: the curator's no-cron
+    rule and the review's no-cron-trigger rule must survive this item —
+    scheduled jobs must not silently become a cron learning loop.
+- **Handoff notes.** Already done: nothing. Read first: Rust research §6.1,
+  plan §3.1/§3.5. Open questions: the natural-language schedule parser's
+  exact syntax — decide at build time.
+- **Status:** deferred — Phase 2, with/after DF-2.05.
+
+### DF-2.14 — Per-session memory notes (session-scoped notes, distinct from the capped memory files)
+- **Source:** Claude Code REA `CLAUDE_REA.md` §7 (feature-import list).
+  Extract `C-2`.
+- **What it does.** Plain: let DefterCode keep a short note about *this*
+  session — what Peter asked, what was decided, what is still open — so the
+  next turn in the same session does not have to re-derive it. Technical:
+  session-scoped memory notes, stored with the session (SQLite), separate
+  from the long-term capped memory files (`USER.md` / `MEMORY.md`, DF-2.01)
+  and from the session transcript itself. The note is a compact, updated
+  summary the loop reads at session start.
+- **Why deferred:** Phase 2, with the learning pass (DF-2.01) — the note is
+  written by the same background review that maintains the long-term memory,
+  and it needs the session store to have real history first.
+- **When scheduled:** Phase 2, with DF-2.01 (slice 2.1).
+- **Implementation details.**
+  - *Where it fits:* `defter-core` — `store/` (notes table in
+    `deftercode.db`, keyed by session id) + the learning pass (DF-2.01)
+    writes/updates the note; the agent loop reads it at session start.
+  - *Build order:* (1) notes table + read-at-start wiring; (2) write path
+    in the background review; (3) note size cap + stale-note handling.
+  - *Dependencies/crates:* Phase 1 stack only.
+  - *Config surface:* note on/off, size cap. No secrets.
+  - *Tests + acceptance:* read test (a note written in turn N is visible
+    in turn N+1 of the same session and invisible in other sessions); cap
+    test (a note cannot grow past its cap); no-leak test (a note never
+    lands in the long-term memory files without going through the review's
+    write path). Acceptance: a session note survives across turns and is
+    not confused with long-term memory.
+  - *Must NOT break:* the shared guardrails, plus: the capped-memory
+    invariants (USER.md/MEMORY.md caps) — a session note is not a way to
+    smuggle unbounded text into long-term memory.
+- **Handoff notes.** Already done: Phase 1 session store. Read first:
+  Claude REA §7; plan §3 (loop design). Open questions: the note's exact
+  schema and size cap — decide when the slice is written.
+- **Status:** deferred — Phase 2, with DF-2.01.
+
+### DF-2.15 — Agent teams (multiple cooperating agents on one task)
+- **Source:** Claude Code REA `CLAUDE_REA.md` §7 (feature-import list).
+  Extract `C-7`.
+- **What it does.** Plain: for a big task, split the work across several
+  agents that work in parallel and combine their results — instead of one
+  agent doing everything in sequence. Technical: a team coordinator that
+  fans a task out to sub-agents (each with its own slice and its own working
+  context), collects their results, and merges them. Each sub-agent is
+  bounded (own slice, own staging area, no shared writable resource —
+  Peter's standing rule for fan-out, 1–3 Dec 2026), and the merge is explicit,
+  not automatic.
+- **Why deferred:** Phase 2 candidate. Phase 1 is a single agent loop; a
+  team layer needs the loop, the tool registry, and the permission policy to
+  be proven first, and it multiplies token spend per task. It is a
+  candidate, not a committed slice.
+- **When scheduled:** Phase 2, candidate (no slice number; schedule only
+  after DF-2.01–DF-2.04 prove the single-agent loop is measurable).
+- **Implementation details.**
+  - *Where it fits:* `defter-core` — a team coordinator over the existing
+    agent loop (the loop is reused unchanged per sub-agent); no new binary.
+  - *Build order:* (1) coordinator + slice assignment + result merge;
+    (2) per-sub-agent budgets (turn/token caps) and the no-shared-writable-
+    resource rule; (3) a benchmark task that compares team vs single agent
+    on the same work (the team must beat the single agent to stay).
+  - *Dependencies/crates:* Phase 1 stack only.
+  - *Config surface:* team on/off (default off), max sub-agents, per-agent
+    budgets. No secrets.
+  - *Tests + acceptance:* isolation test (two sub-agents cannot write the
+    same file); merge test (conflicting sub-agent results are surfaced,
+    not silently merged); budget test (a team run cannot exceed its caps).
+    Acceptance: a team beats the single-agent loop on a real multi-file
+    task in the benchmark (DF-7.16), or the feature is cut.
+  - *Must NOT break:* the shared guardrails, plus: the permission policy
+    applies per sub-agent; the driver protocol is unchanged (a team is a
+    core-side shape, not a driver change).
+- **Handoff notes.** Already done: nothing — no team code in Phase 1. Read
+  first: Claude REA §7; plan §2 (architecture). Open questions: the merge
+  rule for conflicting results; the task-size threshold at which a team is
+  even attempted (cf. DF-2.20, task graph — the two must not become two
+  competing multi-agent shapes; decide which one owns "split the work"
+  when both are designed).
+- **Status:** deferred — Phase 2, candidate (not a committed slice).
+
+### DF-2.16 — Fork / background tasks (long work that runs while Peter does something else)
+- **Source:** Claude Code REA `CLAUDE_REA.md` §7 (feature-import list).
+  Extract `C-8`.
+- **What it does.** Plain: start a long job (a big search, a test run, a
+  background analysis), keep working in the foreground, and get told when
+  the background job finishes. Technical: a forked task that runs
+  asynchronously under the same session, with its own bounded tool use and
+  its own output, reported back to the foreground loop when it completes
+  (or fails). Partially present in Phase 1 as the background learning fork
+  (DF-2.01 is a fork, but a narrow one — memory+skills tools only).
+- **Why deferred (in full):** the general form — any task forked to the
+  background — is not in Phase 1. The extract recommends adding it to
+  Phase 1 *if cheap*; otherwise it is a Phase 2 item. It was not approved
+  for Phase 1 on 3 Dec 2026 (only plan mode + rewind were added).
+- **When scheduled:** proposed — Phase 1 if cheap (coordinator's call
+  against the slice budget), otherwise Phase 2. No slice number.
+- **Implementation details.**
+  - *Where it fits:* `defter-core` — the same Tokio-task fork mechanism as
+    DF-2.01, generalised: a fork registry (task id → status/output), a
+    bounded tool set per fork, and a completion signal to the foreground.
+  - *Build order:* (1) fork registry + completion reporting; (2) per-fork
+    tool whitelist + budgets; (3) foreground UX (list / cancel / read
+    result).
+  - *Dependencies/crates:* Phase 1 stack only (`tokio`).
+  - *Config surface:* max concurrent forks, per-fork budgets. No secrets.
+  - *Tests + acceptance:* completion test (a forked task reports back with
+    its result); isolation test (a fork cannot write outside its slice);
+    budget test (a runaway fork is killed at its cap). Acceptance: a long
+    job completes in the background while the foreground stays responsive.
+  - *Must NOT break:* the shared guardrails, plus: a fork is not a way
+    around the permission policy — the same allow/ask/deny applies.
+- **Handoff notes.** Already done: the learning fork (DF-2.01) proves the
+  fork mechanism in narrow form. Read first: Claude REA §7; plan §3.1
+  (fork rules). Open questions: whether the Phase 1 coordinator takes it
+  if cheap — if not, it lands here in Phase 2.
+- **Status:** proposed — Phase 1 if cheap, else Phase 2.
+
+### DF-2.17 — Extra working directories (work in more than one repo/folder at once)
+- **Source:** Claude Code REA `CLAUDE_REA.md` §7 (feature-import list).
+  Extract `C-9`.
+- **What it does.** Plain: let one DefterCode session work across several
+  folders (two repos, a repo plus a docs folder) instead of being locked to
+  the single folder it started in. Technical: the agent loop and tool
+  registry accept a list of working directories; file tools resolve paths
+  against that list; the permission policy and the sandbox apply per
+  directory (each directory has its own allow/deny scope).
+- **Why deferred:** Phase 2 candidate. Phase 1 is one working directory
+  (the cwd rule is part of the permission policy); multi-directory support
+  complicates every path check in the registry and the sandbox.
+- **When scheduled:** Phase 2, candidate (no slice number).
+- **Implementation details.**
+  - *Where it fits:* `defter-core` — `tools/` registry (path resolution)
+    + the sandbox/policy layer (per-directory scope).
+  - *Build order:* (1) multi-directory path resolution in the file tools;
+    (2) per-directory permission scope; (3) TUI display of the active
+    directories.
+  - *Dependencies/crates:* Phase 1 stack only.
+  - *Config surface:* `config.toml` — working-directories list (default:
+    the single cwd). No secrets.
+  - *Tests + acceptance:* scope test (a tool cannot touch a directory
+    outside the list); resolution test (an ambiguous relative path resolves
+    deterministically, never to the wrong directory). Acceptance: a session
+    edits files in two directories with the policy enforced in both.
+  - *Must NOT break:* the shared guardrails, plus: the cwd/output-cap
+    enforcement must hold per directory, not just for the first one.
+- **Handoff notes.** Already done: nothing — single cwd in Phase 1. Read
+  first: Claude REA §7; plan §2 (architecture). Open questions: how an
+  ambiguous relative path is resolved (decide at design time, then freeze).
+- **Status:** deferred — Phase 2, candidate.
+
+### DF-2.18 — Prompt measurement (measure the prompt itself, not just the output)
+- **Source:** Prompt comparison `PROMPT_COMPARE.md` §3 (design). Extract
+  `P-4`. **Flag:** the Phase 2 assignment is an inference from the source
+  (the comparison designs the measurement; it does not assign a phase) —
+  treat the phase as proposed, not decided.
+- **What it does.** Plain: measure whether DefterCode's own instructions
+  are doing their job — are they too long, is a section never followed,
+  does a change make the agent better or worse — instead of only measuring
+  what the agent produced. Technical: instrument the prompt builder
+  (Tier 1 frozen prompt + Tier 2 repo instruction files + Tier 3 volatile
+  snapshot — see `PROMPT_COMPARE.md` §3): per-section token counts,
+  per-section follow-through (did the model obey this section?), and
+  A/B measurement of prompt changes against the frozen evaluator (DF-2.02).
+  The prompt is a measured artefact, like a skill.
+- **Why deferred:** it depends on the evaluator (DF-2.02) — without a
+  frozen judge there is nothing to measure a prompt change against. All
+  four compared harnesses share this gap (no prompt-level measurement).
+- **When scheduled:** Phase 2 (proposed — inferred, not decided), after
+  DF-2.02.
+- **Implementation details.**
+  - *Where it fits:* `defter-core` — prompt builder instrumentation +
+    `eval/` (prompt-change A/B runs).
+  - *Build order:* (1) per-section token counts in the prompt builder;
+    (2) follow-through instrumentation; (3) prompt-change A/B against the
+    frozen evaluator.
+  - *Dependencies/crates:* Phase 1 stack only.
+  - *Config surface:* none beyond the evaluator version. No secrets.
+  - *Tests + acceptance:* count test (the builder reports per-section
+    tokens); A/B test (a prompt change is scored by the evaluator before
+    and after). Acceptance: a prompt change can be shown to help or hurt
+    on the evaluator, instead of being asserted.
+  - *Must NOT break:* the shared guardrails, plus: the Tier 1 frozen prompt
+    is byte-identical per session (the frozen-system-prompt-per-session
+    invariant) — measurement must not make the prompt drift within a session.
+- **Handoff notes.** Already done: nothing. Read first: `PROMPT_COMPARE.md`
+  §3; plan §3.4. Open questions: the follow-through metric (how "the model
+  obeyed this section" is scored deterministically) — the hardest part of
+  this item; decide at design time.
+- **Status:** proposed — Phase 2 (phase assignment inferred, not decided).
+
+### DF-2.19 — Model-conditional tool placement (show the model only the tools it can use well)
+- **Source:** Prompt comparison `PROMPT_COMPARE.md` §3 (design — an
+  OpenCode idea: provider-specific prompts, model-conditional tool
+  placement + output bounding). Extract `P-2`.
+- **What it does.** Plain: different models are good at different tools —
+  show each model the tool set it actually handles well, and hide (or
+  bound the output of) the rest, so the model wastes fewer tokens and
+  makes fewer tool errors. Technical: the tool registry is filtered per
+  model at prompt-build time (which tools are listed, in what order, with
+  what output bounds); the filter is data, not code — a per-model table
+  derived from measurement, with an omission marker wherever output was
+  bounded (never silent truncation).
+- **Why deferred:** it needs measurement first — the first benchmark
+  (DF-7.16, Phase 1 slice 1.8) has to show which model/tool combinations
+  actually differ before any placement is decided. Placing tools on a guess
+  would be tuning without evidence.
+- **When scheduled:** after the first benchmark (Phase 1 slice 1.8),
+  evidence-gated. Phase assignment: Phase 2 (the placement itself is a
+  post-benchmark change).
+- **Implementation details.**
+  - *Where it fits:* `defter-core` — `tools/` registry (per-model filter)
+    + prompt builder (tool listing per model).
+  - *Build order:* (1) benchmark evidence (which model/tool pairs differ);
+    (2) per-model placement table (data file, versioned); (3) registry
+    filtering + output bounding with omission markers.
+  - *Dependencies/crates:* Phase 1 stack only.
+  - *Config surface:* the placement table (data, not code); a kill-switch
+    to disable filtering per model. No secrets.
+  - *Tests + acceptance:* evidence test (no placement ships without a
+    benchmark row behind it); omission test (bounded output always carries
+    an omission marker); no-regression test (a model keeps every tool it
+    already used well). Acceptance: a measured reduction in tool errors or
+    tokens on the benchmark, with no capability lost.
+  - *Must NOT break:* the shared guardrails, plus: the frozen driver
+    protocol — the driver tool set is fixed by the protocol, not by a
+    per-model filter (the driver never gets a tool the protocol does not
+    name).
+- **Handoff notes.** Already done: nothing — the Phase 1 registry lists
+  all tools to all models. Read first: `PROMPT_COMPARE.md` §3; OpenCode
+  research §2 (tool placement). Open questions: which models get a table
+  first (the benchmark decides).
+- **Status:** deferred — Phase 2, evidence-gated on the first benchmark.
+
+### DF-2.20 — Task graph (Piece 2: plan → draft → critic → revise as an explicit graph)
+- **Source:** Graph engineering `GRAPH_ENGINEERING.md` §4 Piece 2.
+  Extract `G-2`.
+- **What it does.** Plain: for a hard task, run it as a small team inside
+  one agent — draft the change, have a critic check it, revise it — with
+  the steps written down as a graph so the flow is visible and repeatable,
+  instead of hoping the loop happens to do it. Technical: a task graph
+  (nodes: plan → draft → critic → revise; conditional edges; shared state)
+  executed by the agent loop for qualifying tasks. The graph is a design
+  (nodes + edges + state), not a library — no LangGraph (see DF-6.09 for
+  why a meta-agent is gated; the same "no library" rule applies here).
+- **Why deferred:** Phase 2, opt-in only, gated by evidence. The plain
+  loop (Phase 1) has to be measured first; a graph that does not beat the
+  plain loop is complexity for nothing. Verdict in the source: "YES
+  narrowly, opt-in only".
+- **When scheduled:** Phase 2, gated by task size (≥3 files) or a failed
+  first attempt, and by benchmark metric 6 (DF-7.16). Removed if it does
+  not beat the plain loop on that metric.
+- **Implementation details.**
+  - *Where it fits:* `defter-core` — a task-graph executor over the existing
+    agent loop (nodes call the loop; the graph owns control flow, not tool
+    code). Opt-in per task; the plain loop remains the default for every
+    task.
+  - *Design:* named nodes, conditional edges, shared state object; the
+    critic node reads the draft + the test output and returns a verdict
+    (accept / revise with notes / reject); bounded cycles (a max-revise
+    count — a graph that loops forever is a bug, not a feature).
+  - *Build order:* (1) graph executor (nodes/edges/state) with the plain
+    loop as the only node type; (2) plan → draft → critic → revise graph;
+    (3) gating (size ≥3 files or failed first attempt); (4) benchmark
+    metric 6 comparison vs the plain loop.
+  - *Dependencies/crates:* Phase 1 stack only. No graph library.
+  - *Config surface:* graph on/off per task (default off), max revises,
+    gating thresholds. No secrets.
+  - *Tests + acceptance:* bounded-cycle test (a graph that cannot converge
+    stops at the max-revise count); critic test (a draft with a real defect
+    is caught by the critic node); metric-6 test (the graph beats the plain
+    loop on the benchmark, or it is removed). Acceptance: a measured win
+    on metric 6, or the feature is cut.
+  - *Must NOT break:* the shared guardrails, plus: no graph as default for
+    every task; no meta-agent writing code into `defter-core`, the seed,
+    the driver protocol, the permission policy, or the evaluator (see
+    DF-3.07).
+- **Handoff notes.** Already done: nothing — the Phase 1 loop is a plain
+  loop. Read first: `GRAPH_ENGINEERING.md` §4 Piece 2. Open questions: the
+  exact metric-6 threshold (set from the first benchmark); whether DF-2.15
+  (agent teams) and this item are two shapes for the same job — decide
+  which one owns "split the work" when both are designed.
+- **Status:** deferred — Phase 2, opt-in, evidence-gated (removed if it
+  does not beat the plain loop).
+
+### DF-2.21 — Learning loop as an explicit graph (Piece 3)
+- **Source:** Graph engineering `GRAPH_ENGINEERING.md` §4 Piece 3.
+  Extract `G-3`.
+- **What it does.** Plain: write down the learning loop (review → propose →
+  score → keep/discard → log) as a graph with a checkpoint after every
+  step — so a crashed review resumes where it stopped instead of re-running
+  the whole thing. Technical: the DF-2.01/DF-2.04 loop expressed as named
+  nodes with conditional edges and shared state; a checkpoint is written
+  after every node (reusing the checkpoint machinery from DF-1.02). The
+  concrete saving: an abandoned review no longer re-runs its ~30k-token
+  pass from scratch.
+- **Why deferred:** Phase 2, with the learning loop itself. It is naming +
+  checkpointing of a loop that does not exist yet in Phase 1 — there is
+  nothing to graph until DF-2.01 lands. Verdict in the source: "YES
+  modestly".
+- **When scheduled:** Phase 2, with DF-2.01/DF-2.04.
+- **Implementation details.**
+  - *Where it fits:* `defter-core` — `learning/` (the loop's control flow
+    becomes a graph; nodes are the existing review/propose/score/keep/log
+    steps).
+  - *Build order:* (1) DF-2.01 lands as a plain loop; (2) name its steps as
+    graph nodes with per-node checkpoints; (3) resume-from-checkpoint on
+    crash; (4) verify the abandoned-review saving on a real run.
+  - *Dependencies/crates:* Phase 1 stack only. No graph library.
+  - *Config surface:* none beyond DF-2.01's. No secrets.
+  - *Tests + acceptance:* resume test (a review killed mid-run resumes
+    from the last node checkpoint and does not re-run completed nodes);
+    checkpoint test (every node writes a checkpoint). Acceptance: a crashed
+    review resumes without re-spending the completed nodes' tokens.
+  - *Must NOT break:* the shared guardrails, plus: the graph must not
+    change what the loop is allowed to write (same whitelist, same
+    blocklist, same staged-proposal rule as DF-2.01/DF-2.04).
+- **Handoff notes.** Already done: nothing — the loop is Phase 2. Read
+  first: `GRAPH_ENGINEERING.md` §4 Piece 3. Open questions: none
+  structural.
+- **Status:** deferred — Phase 2, with DF-2.01/DF-2.04.
+
+### DF-2.22 — Explicit foreground graph (Piece 1: the agent loop itself as a graph)
+- **Source:** Graph engineering `GRAPH_ENGINEERING.md` §4 Piece 1. Added by
+  the merger — **no extractor covered Piece 1** (the Claude/prompt/graph
+  extraction covered G-1…G-3 as Pieces 2–4; Piece 1 was missed). This entry
+  is written from the graph research file directly.
+- **What it does.** Plain: write down the main agent loop (read prompt →
+  call model → run tool → read result → repeat) as a graph instead of a
+  `while` loop in code — so the flow is visible, every step can be paused,
+  resumed, or rewound, and a crash mid-task does not lose the work. Technical:
+  a graph makes loop control flow a data structure — named nodes,
+  conditional edges, shared state — buying state merge rules, checkpoints
+  after every node (crash resume, time travel), interrupts (a human pauses
+  before a destructive tool), and bounded cycles. The graph is a design,
+  not a library: no LangGraph, no new dependency. Existing tests passing
+  unchanged prove the refactor.
+- **Why deferred:** it is a control-flow refactor of the Phase 1 loop, not
+  a feature Peter asked for first. It lands after Phase 1 is proven, so the
+  refactor has a green test suite to prove itself against. Verdict in the
+  source: "YES — highest value, lowest risk".
+- **When scheduled:** Phase 1.5 / early Phase 2 — after Phase 1 finishes,
+  before or alongside DF-2.01. No graph work inside Phase 1.
+- **Implementation details.**
+  - *Where it fits:* `defter-core` — the agent loop (control flow only;
+    tool code, prompt builder, and store are untouched). The loop's steps
+    become nodes; the `while` becomes graph execution.
+  - *Build order:* (1) define the node set + edges + shared state for the
+    current loop, on paper, matching the existing behaviour exactly;
+    (2) refactor the loop to execute the graph, with the full Phase 1 test
+    suite green before and after; (3) per-node checkpoints (reusing
+    DF-1.02) + interrupts (pause before a destructive tool).
+  - *Dependencies/crates:* Phase 1 stack only. No graph library.
+  - *Config surface:* none (a control-flow refactor, not a user-facing
+    feature). Interrupts surface in the TUI as a pause control.
+  - *Tests + acceptance:* behaviour test (the full Phase 1 suite passes
+    unchanged — the refactor must be invisible to every existing test);
+    resume test (a task killed mid-run resumes from the last node
+    checkpoint); interrupt test (a human can pause before a destructive
+    tool). Acceptance: same behaviour, plus resume + interrupt working.
+  - *Must NOT break:* the shared guardrails, plus: the refactor must not
+    change tool semantics, the driver protocol, or the permission policy —
+    control flow only.
+- **Handoff notes.** Already done: nothing — Phase 1 is a plain loop. Read
+  first: `GRAPH_ENGINEERING.md` §4 Piece 1. Open questions: the exact node
+  set (decide on paper first, then code). This is the foundation DF-2.20
+  and DF-2.21 build on.
+- **Status:** deferred — Phase 1.5 / early Phase 2 (after Phase 1, no graph
+  work inside Phase 1).
+
+---
+
+## §3 — Phase 3 (voice + desktop)
+
+Phase 3 is voice (push-to-talk + spoken replies) and the desktop shell. Its
+exit criteria are in plan §5. Phase 3 starts only after Phase 2, and only on
+Peter's go-ahead — it is not an automatic start. Two decisions are pending
+for Phase 3 (plan §9.2): decision 5 (desktop shell — Tauri vs iced) and
+decision 6 (voice TTS — provider API vs local Kokoro).
+
+### DF-3.01 — Voice: capture + VAD + speech-to-text (push-to-talk)
+- **Source:** Plan §5 Phase 3 slice 3.1, §9.1 (musl + whisper/ONNX
+  friction), §9.2 decision 6; Rust research §0, §6.1; OpenCode research
+  §2.9 (voice is site-only in the reference, not CLI core — "Do not assume
+  a voice stack exists to copy"). Extract `D-17`.
+- **What it does.** Plain: hold a key, speak, and have the transcript
+  appear as the prompt — in the TUI and later in the desktop app. The
+  spoken reply is a separate item (DF-3.02/DF-3.03). Technical:
+  push-to-talk in TUI/desktop: capture `cpal` (16 kHz mono) → Silero VAD
+  (via `ort` ONNX) → STT `whisper-rs` (whisper.cpp bindings; model file
+  downloaded on demand, GPU via Vulkan/Metal, CPU fallback) → LLM. The
+  Skadoosh crate (cpal + Silero VAD + whisper-rs + streaming Ollama +
+  Kokoro, 0.12.1 Aug 2026) is the pipeline shape named in the sources — but
+  its GitHub repo returns 404 and it is effectively unmaintained, so do not
+  depend on it and do not open its source: build from the behaviour spec
+  (16 kHz mono capture → VAD segmentation → whisper STT → transcript-as-
+  prompt) and tests, per the standing from-scratch rule. Build cost warning: `whisper-rs` compiles whisper.cpp from
+  source (needs cmake + clang/libclang); model files are runtime downloads,
+  **never linked into the binary**. Keep voice/ONNX in a separate optional
+  binary if musl blocks (plan §9.1: do not let Phase 3 block Phase 1
+  packaging).
+- **Why deferred:** heavy (model files, cmake/clang build, ONNX runtime,
+  musl friction) and a thin surface on the core, not the core. The
+  reference has no voice stack in its CLI core to copy — this is a new build.
+- **When scheduled:** Phase 3, slice 3.1 (first slice of Phase 3).
+- **Implementation details.**
+  - *Where it fits:* separate optional binary (if musl blocks) or a voice
+    module over `defter-core`; TUI/desktop are the surfaces (push-to-talk
+    keybinding + transcript-as-prompt). The LLM step after transcription
+    goes through the normal agent loop (Mode A) or the driver (Mode B —
+    transcription is local, the reasoning stays with Jarvis).
+  - *Build order:* (1) `cpal` capture (16 kHz mono) + push-to-talk
+    keybinding; (2) Silero VAD via `ort` (speech/silence segmentation);
+    (3) `whisper-rs` STT (model downloaded on demand, CPU fallback first,
+    GPU via Vulkan/Metal second); (4) transcript → prompt wiring in TUI;
+    (5) desktop wiring (DF-3.04). Model files are runtime downloads — the
+    download path, cache location, and checksum verification are part of
+    the build, not an afterthought.
+  - *Dependencies/crates:* `cpal`, `whisper-rs` (whisper.cpp bindings),
+    Silero VAD via `ort` (ONNX) — versions not pinned in the sources (pin
+    at build time, record them; `whisper-rs` needs cmake + clang/libclang
+    at build time). No Skadoosh dependency (unmaintained, repo 404).
+  - *Config surface:* `config.toml` `[voice]` — push-to-talk key, capture
+    device, STT model choice/path, VAD thresholds, GPU on/off (default CPU
+    fallback). No voice model is downloaded before Phase 3 starts (plan
+    §9.2 decision 6 covers the TTS side; the same discipline applies here
+    — no model download before the phase starts).
+  - *Tests + acceptance:* capture test (16 kHz mono frames arrive); VAD
+    test (speech/silence segmentation on a fixed sample); STT test (a fixed
+    spoken sample transcribes to the expected text within tolerance);
+    transcript-as-prompt test; model-not-linked test (the release binary
+    contains no model weights — REA gate §8.1: no embedded model weights).
+    Acceptance (plan §5 Phase 3 exit criteria): voice push-to-talk
+    completes one coding turn end-to-end.
+  - *Must NOT break:* the shared guardrails, plus: the Phase 1 ≤15 MB musl
+    binary must not grow because of voice — voice/ONNX lives in a separate
+    optional binary if musl blocks.
+- **Handoff notes.** Already done: nothing. Read first: plan §5 slice 3.1,
+  Rust research §6.1. Open questions: which whisper model size (decide at
+  build time; CPU fallback must work); the exact push-to-talk keybinding
+  (TUI keymap decision).
+- **Status:** deferred — Phase 3, slice 3.1.
+
+### DF-3.02 — Voice: text-to-speech via provider TTS API (first)
+- **Source:** Plan §5 Phase 3 slice 3.1 ("TTS: provider TTS API first (zero
+  local weight), local Kokoro-82M ONNX via `ort` later"), §9.2 decision 6;
+  Rust research §0, §6.1. Extract `D-18`.
+- **What it does.** Plain: after DefterCode answers, speak the answer aloud
+  — using the provider's text-to-speech service, so no speech model has to
+  be downloaded or run locally. Technical: provider TTS API first (zero
+  local weight): the LLM's final answer (or a bounded spoken summary of it
+  — decide at build time; speaking a full long answer verbatim is a UX
+  decision, not a default) is sent to the configured provider's TTS
+  endpoint and the returned audio is played. This is the only TTS path in
+  the first voice slice; local TTS is DF-3.03. The provider is the same
+  OpenAI-compatible provider configured for Mode A (base URL + key + model
+  ID); no new vendor is introduced silently.
+- **Why deferred:** Phase 3, with voice (DF-3.01); provider TTS is the
+  lighter of the two TTS options, so it comes first, but it still needs the
+  voice pipeline and a Peter decision.
+- **When scheduled:** Phase 3, slice 3.1 (with DF-3.01). Blocked on plan
+  §9.2 decision 6 (provider TTS API first vs local Kokoro — Peter decides
+  when Phase 3 starts).
+- **Implementation details.**
+  - *Where it fits:* voice module over `defter-core` (TTS call after the
+    agent loop's final answer, in TUI/desktop). No new binary beyond
+    DF-3.01's voice packaging.
+  - *Build order:* DF-3.01 first (capture/VAD/STT + transcript-as-prompt);
+    then provider-TTS wiring (endpoint, voice choice, playback); then the
+    spoken-reply UX (what gets spoken).
+  - *Dependencies/crates:* provider TTS via the existing HTTP stack
+    (reqwest 0.12.x, rustls) — no new TTS crate for this item. Audio
+    playback crate not named in the sources — choose at build time, pin and
+    record.
+  - *Config surface:* `config.toml` `[voice.tts]` — provider TTS on/off
+    (default off until Phase 3), voice id, what gets spoken (final answer
+    vs bounded summary), playback device. Provider key is the existing Mode
+    A key (Secure Vault / env, never in chat).
+  - *Tests + acceptance:* TTS test (a fixed text returns audio from the
+    provider endpoint); playback test; opt-in test (TTS silent unless
+    explicitly enabled); cost test (TTS calls are token/cost-logged like any
+    provider call). Acceptance: one coding turn end-to-end with a spoken
+    reply, on Peter's decision.
+  - *Must NOT break:* the shared guardrails, plus: TTS in Mode B is a local
+    playback of Jarvis's answer — no provider call inside the driver unless
+    Jarvis explicitly makes it.
+- **Handoff notes.** Already done: nothing. Read first: plan §5 slice 3.1,
+  Rust research §6.1. Open questions: plan §9.2 decision 6 (provider TTS
+  vs local Kokoro) — Peter decides when Phase 3 starts; no voice model is
+  downloaded before then; what exactly gets spoken.
+- **Status:** deferred — Phase 3, slice 3.1 (first TTS option; decision 6
+  pending).
+
+### DF-3.03 — Voice: text-to-speech via local Kokoro-82M ONNX (later)
+- **Source:** Plan §5 Phase 3 slice 3.1 ("local Kokoro-82M ONNX via `ort`
+  later"); Rust research §0, §6.1. Extract `D-19`.
+- **What it does.** Plain: same spoken replies as DF-3.02, but with a small
+  speech model running locally on Peter's box instead of a provider service
+  — no audio/text sent to a TTS endpoint. Technical: local Kokoro-82M ONNX
+  via `ort` (ONNX Runtime). Model file downloaded on demand (runtime
+  download, never linked into the binary — same rule as the whisper model
+  in DF-3.01). Same musl/ONNX friction warning as DF-3.01: keep voice/ONNX
+  in a separate optional binary if musl blocks.
+- **Why deferred:** "later" even within Phase 3 — provider TTS (DF-3.02) is
+  first because it has zero local weight; local TTS is the privacy/offline
+  alternative, built after the provider path proves the spoken-reply UX.
+- **When scheduled:** Phase 3, slice 3.1, after DF-3.02 (no separate date).
+- **Implementation details.**
+  - *Where it fits:* voice module over `defter-core` (local ONNX inference
+    path alongside the provider-TTS path in DF-3.02; one TTS trait, two
+    backends — provider first, local second).
+  - *Build order:* DF-3.02 first; then the Kokoro ONNX path (model download
+    + checksum + `ort` inference + playback); then a config switch between
+    the two backends.
+  - *Dependencies/crates:* `ort` (ONNX Runtime) + Kokoro-82M model file
+    (runtime download). Versions not pinned in the sources — pin at build
+    time, record them.
+  - *Config surface:* `config.toml` `[voice.tts.local]` — on/off, model
+    path, voice id, backend selection (`provider` vs `local`). No model
+    downloaded before Phase 3 starts.
+  - *Tests + acceptance:* local-inference test (a fixed text synthesises
+    locally with no network call); model-not-linked test (no weights in the
+    release binary); backend-switch test (provider ↔ local switch works,
+    same spoken text). Acceptance: one coding turn end-to-end with a locally
+    synthesised spoken reply.
+  - *Must NOT break:* the shared guardrails, plus: the Phase 1 binary-size
+    rule (ONNX/weights never linked into the main binary).
+- **Handoff notes.** Already done: nothing. Read first: plan §5 slice 3.1,
+  Rust research §6.1. Open questions: plan §9.2 decision 6 (Peter decides
+  provider-first vs local when Phase 3 starts).
+- **Status:** deferred — Phase 3, slice 3.1, after DF-3.02.
+
+### DF-3.04 — Desktop app: Tauri 2.12 shell wrapping `defter-core`
+- **Source:** Plan §2.1, §2.2 (Desktop Phase 3: Tauri 2.12), §5 Phase 3
+  slice 3.2, §6, §9.2 decision 5; Rust research §0, §2.7, §6.1; OpenCode
+  research §5 Drop #1 (Electron desktop 259–355 MB — the bloat DefterCode
+  exists to avoid), §7. Extract `D-20`.
+- **What it does.** Plain: a desktop window for DefterCode — session list,
+  file tree, diff view, settings — with the same engine as the terminal, so
+  a session started in the TUI continues in the desktop app and vice versa.
+  Technical: Tauri 2.12 (2.11.5 pinned Jul 2026; 2.12 current Oct 2026)
+  wrapping the same `defter-core`. The binary *is* the desktop app's
+  engine; the shell is thin and replaceable. Stable (2.0 since Oct 2024),
+  large community, iOS/Android support, browser-grade text/IME/accessibility
+  from the system webview. In a Jul 2026 identical-app shootout Tauri's
+  binary was 8.0 MiB raw / 6.4 MiB stripped (vs iced 9.9/8.5, egui
+  12.0/10.5) with 60 Rust + 148 HTML/JS lines. Cost: the UI is TypeScript,
+  not Rust, and the dep tree is 204 crates + an npm tree — the "one binary,
+  all Rust" purity is lost at the shell, not at the core. Mitigation: keep
+  the core UI-free so the Tauri shell is replaceable. Features: session
+  list, file tree, diff view, settings. Size target: ≤25 MB with the
+  desktop shell (Rust research §2.7).
+- **Why deferred:** Phase 3, after Phase 2. The TUI is the Phase 1 product;
+  the desktop is a thin surface on the same core, and it needs Peter to
+  confirm Tauri vs iced (DF-3.05) before Phase 3 starts.
+- **When scheduled:** Phase 3, slice 3.2. Blocked on plan §9.2 decision 5
+  (Peter confirms Tauri vs the pure-Rust iced alternative before Phase 3
+  starts).
+- **Implementation details.**
+  - *Where it fits:* second thin binary embedding the same `defter-core`
+    (like the gateway in Phase 2); `defter-core` stays UI-free by
+    construction. Desktop surfaces: session list, file tree, diff view,
+    settings; voice push-to-talk (DF-3.01) wires into the desktop surface
+    as well.
+  - *Build order:* (1) confirm the shell decision (DF-3.05); (2) thin
+    Tauri shell + `defter-core` embedding; (3) session list + file tree +
+    diff view + settings; (4) shared-session test (TUI ↔ desktop);
+    (5) benchmark suite re-run on the desktop binary.
+  - *Dependencies/crates:* Tauri 2.12 (pin at build time; 2.11.5 was the
+    Jul 2026 pin, 2.12 current Oct 2026 — re-verify). Plus the npm tree for
+    the webview UI (record it; it is the known cost of this choice).
+  - *Config surface:* desktop settings (theme, file-tree roots, diff-view
+    options) — stored with the existing config (TOML + env, XDG paths); no
+    new secrets.
+  - *Tests + acceptance:* launch test (desktop app launches, drives the
+    same sessions as the TUI); shared-session test (a session started in
+    the TUI continues in the desktop and vice versa); benchmark test (same
+    benchmark suite as Phase 1, on the desktop binary). Acceptance (plan §5
+    Phase 3 exit criteria): desktop app launches, drives the same sessions
+    as the TUI, and passes the same benchmark suite.
+  - *Must NOT break:* the shared guardrails, plus: `defter-core` must stay
+    UI-free — the shell must not leak UI state into the core. **Do NOT use
+    Electron** (see DF-6.03, rejected).
+- **Handoff notes.** Already done: `defter-core` is UI-free by design
+  (Phase 1); the workspace names the desktop shell as a Phase 3 binary.
+  Read first: plan §5 slice 3.2, Rust research §6.1 and §2.7. Open
+  questions: plan §9.2 decision 5 (Tauri vs iced) — Peter confirms before
+  Phase 3.
+- **Status:** deferred — Phase 3, slice 3.2 (decision 5 pending).
+
+### DF-3.05 — Desktop app: iced 0.14 pure-Rust alternative (runner-up; decision pending)
+- **Source:** Plan §2.2, §5 Phase 3 slice 3.2, §9.2 decision 5; Rust
+  research §0, §2.2, §6.1. Extract `D-21`.
+- **What it does.** Plain: the same desktop app as DF-3.04, but written
+  entirely in Rust (no webview, no TypeScript) — the alternative shell Peter
+  chooses between. Technical: iced 0.14 — pure Rust, Elm architecture,
+  COSMIC ships it, leanest dep tree (140 crates in the Jul 2026 shootout).
+  Held back by no accessibility tree as of Jul 2026 and pre-1.0 breaking
+  changes. In the same shootout iced's binary was 9.9 MiB raw / 8.5 MiB
+  stripped (vs Tauri 8.0/6.4). Revisit iced if Tauri's webview ever becomes a
+  liability (plan §5 slice 3.2). Also considered and rejected for Phase 1 in
+  the Rust track (not a terminal UI): `egui`/`eframe` 0.37 (immediate-mode,
+  fastest start, AccessKit on by default — best pure-Rust fallback if
+  ratatui ever blocks, but a *windowed* GUI, not a terminal UI); `gpui`
+  0.2.2 (smallest binary in one Jul 2026 shootout at 5.0 MiB, but 391
+  crates in the tree — heaviest dependency graph); `slint` 1.18 (1.x stable,
+  but its own DSL + no OS drag-and-drop as of 1.17 in one evaluation). Those
+  three are recorded here as evaluated alternatives, not as separate
+  deferred items — do not build them unless a new decision re-opens the
+  shell choice.
+- **Why deferred:** it is the runner-up, not the recommendation; it is only
+  built if Peter picks it over Tauri, or if Tauri's webview becomes a
+  liability later.
+- **When scheduled:** Phase 3, slice 3.2 — as the *alternative* to DF-3.04,
+  decided by plan §9.2 decision 5 before Phase 3 starts. Only one of
+  DF-3.04 / DF-3.05 is built.
+- **Implementation details.**
+  - *Where it fits:* same place as DF-3.04 (thin shell over the same UI-free
+    `defter-core`). Build order: decision first, then the same slice steps
+    as DF-3.04 with the iced shell.
+  - *Dependencies/crates:* iced 0.14 (pin at build time, record it; pre-1.0
+    — minor-pin + `Cargo.lock`, half-day per upgrade budgeted, as for all
+    0.x crates).
+  - *Config surface:* same as DF-3.04.
+  - *Tests + acceptance:* same as DF-3.04 (launch, shared sessions,
+    benchmark suite) + an accessibility check (the known gap — re-verify
+    whether an accessibility tree exists at build time; if it still does
+    not, record it as a known limitation, do not silently ship it).
+  - *Must NOT break:* same guardrails as DF-3.04.
+- **Handoff notes.** Already done: nothing. Read first: plan §5 slice 3.2,
+  Rust research §2.2 and §6.1. Open questions: plan §9.2 decision 5
+  (Tauri vs iced); the accessibility-tree status at build time.
+- **Status:** deferred — Phase 3, slice 3.2, alternative to DF-3.04 (only
+  one is built).
+
+### DF-3.06 — Rich rendered output in the desktop app (diffs, diagrams, media in the window)
+- **Source:** Claude Code REA `CLAUDE_REA.md` §7 (feature-import list).
+  Extract `C-6`.
+- **What it does.** Plain: in the desktop window (not the terminal), show
+  rich output — rendered diffs, file trees, and diagrams — instead of plain
+  text. Technical: the desktop shell (DF-3.04/DF-3.05) renders structured
+  agent output (diff hunks, search results, plan trees) as native UI
+  instead of terminal text. It is a desktop-surface feature, not a core
+  feature — the core still emits the same structured data the TUI renders
+  as text.
+- **Why deferred:** Phase 3, with the desktop. There is no desktop window
+  in Phase 1/2 to render into, and the TUI's job is plain text done well.
+- **When scheduled:** Phase 3, with DF-3.04/DF-3.05 (slice 3.2).
+- **Implementation details.**
+  - *Where it fits:* the desktop shell (DF-3.04/DF-3.05), consuming the
+    same structured output the TUI renders. No core change beyond emitting
+    structured output (which the TUI already needs).
+  - *Build order:* desktop shell first; then rich rendering of diffs, then
+    of search/plan output.
+  - *Dependencies/crates:* the desktop shell's stack (DF-3.04/DF-3.05).
+  - *Config surface:* desktop display options. No secrets.
+  - *Tests + acceptance:* render test (a diff renders identically in
+    content to the TUI's text form — same data, different presentation).
+    Acceptance: the desktop shows a rendered diff for a real change.
+  - *Must NOT break:* the shared guardrails, plus: the TUI remains the
+    plain-text reference — rich rendering must never change what the core
+    emits.
+- **Handoff notes.** Already done: nothing. Read first: Claude REA §7;
+  plan §5 slice 3.2. Open questions: which output types get rich rendering
+  first (diffs first — decide at build time).
+- **Status:** deferred — Phase 3, with the desktop shell.
+
+### DF-3.07 — Meta-agent: an agent that builds agents (Piece 4) — gated Phase 3+ experiment only
+- **Source:** Graph engineering `GRAPH_ENGINEERING.md` §4 Piece 4.
+  Extract `G-3` (as Piece 4). Also: plan §3.4 (Guards 1–3).
+- **What it does.** Plain: an agent that writes new agents — new tools,
+  new skills, new loop shapes — by itself, and tests whether they work.
+  Technical: two distinct meanings, and the source is explicit about which
+  is which: (a) an agent revising its own output (safe, evaluator–optimiser
+  shape — this is DF-2.04, not this item); (b) a meta-agent writing new
+  agents in code (ADAS / Meta Agent Search, ICLR 2025 — real research,
+  expensive, unproven at production scale). This item is (b) only. The term
+  "Graph Engineering" is new/informal (Steinberger's question ~18 July
+  2026; Feng et al. survey arXiv:2608.21156, 21 Aug 2026, 35 authors,
+  preprint, not peer-reviewed); the ideas are old (LangGraph Jan 2024,
+  Anthropic workflows, state machines). Do not treat the Bilevel 5×
+  headline as a promise (n=3, SD ±0.030, single benchmark, authors' own
+  caveat). Do not confuse control-flow graphs with knowledge graphs.
+- **Why deferred (and rejected for v1/Phase 2):** it breaks Guard 1 (seed
+  verification — a meta-agent's output cannot be verified against the
+  approved seed) and Guard 2 (frozen deterministic judge — a meta-agent
+  that writes its own evaluator defeats the judge), it is expensive, and it
+  collides with the ban on the loop writing the harness's own instructions
+  (DF-6.11). Verdict in the source: "NO for v1 and Phase 2".
+- **When scheduled:** gated Phase 3+ experiment only — bounded form, and
+  only if Peter explicitly approves it as a new decision. Not a Phase 3
+  commitment.
+- **Implementation details (bounded form only, if ever approved).**
+  - *Where it fits:* outside `defter-core`'s trusted paths — an experiment
+    harness, not a core feature. Graph variants as *data* from a fixed node
+    vocabulary, scored on frozen held-out tasks, staged proposals only,
+    human adoption, no recursion.
+  - *Build order:* (1) fixed node vocabulary (frozen before code);
+    (2) variant generation as data only; (3) scoring on frozen held-out
+    tasks; (4) staged proposals + human adoption. No step writes code into
+    `defter-core`, the seed, the driver protocol, the permission policy, or
+    the evaluator.
+  - *Dependencies/crates:* none decided; Phase 1 stack only if built.
+  - *Config surface:* experiment on/off (default off, explicit approval
+    required). No secrets.
+  - *Tests + acceptance:* boundary test (a meta-agent output can never
+    land in `defter-core`/seed/driver/policy/evaluator without human
+    adoption); no-recursion test (a generated agent cannot generate
+    another agent). Acceptance: to be written if/when approved — at
+    minimum, a generated variant must beat the frozen held-out baseline
+    before a human even sees it.
+  - *Must NOT break:* the shared guardrails, plus: Guards 1 and 2 above;
+    no recursion anywhere.
+- **Handoff notes.** Already done: nothing — correctly. Read first:
+  `GRAPH_ENGINEERING.md` §4 Piece 4. Open questions: everything — this is
+  a gated experiment, not a designed feature. Do not re-propose it as a
+  Phase 1/2 item without new evidence.
+- **Status:** **rejected for v1 and Phase 2; gated Phase 3+ experiment only**
+  (bounded form, explicit approval required).
+
+---
+
+## §4 — Phase 2/3 boundary
+
+### DF-4.01 — Web UI / webapp dashboard (serve the desktop workspace in a browser tab)
+- **Source:** Rust research §6.1 ("`axum` for the local HTTP/WebSocket
+  server + Webapp (serve the desktop workspace in a browser tab, Hermes
+  0.23 pattern)"); OpenCode research §2.1/§2.9 (web client via `opencode
+  pair` / `web`; "one background service + many surfaces" — DefterCode does
+  not copy the mandatory daemon), §5 Drop #1 (Solid Start web app in the
+  same repo — drop); plan §2.1 (gateway is a second thin binary in Phase 2;
+  desktop shell in Phase 3 — both embedding the same `defter-core`), §1.2
+  (non-goals: no hosted console). Extract `D-24`.
+- **What it does.** Plain: open DefterCode in a browser tab on the same
+  machine — the same sessions and workspace as the TUI/desktop, served
+  locally. Technical: `axum` local HTTP/WebSocket server + Webapp serving
+  the desktop workspace in a browser tab (Hermes 0.23 pattern). This is the
+  gateway's local server (DF-2.05) extended to serve a workspace UI — not
+  the OpenCode shape (a mandatory Bun/TS server + Solid Start web app +
+  marketing site in the same repo, which the audit says to drop). Same
+  security rules as the gateway: binds localhost by default; public
+  exposure only behind Tailscale / Cloudflare Access; dashboard refuses to
+  serve on a public address without auth.
+- **Why deferred:** it is a gateway/desktop-adjacent surface, not core; the
+  sources name it as part of the gateway stack (Rust research §6.1), not as
+  a Phase 1 item. The full web-app-in-the-repo shape is explicitly dropped
+  (OpenCode research §5 Drop #1).
+- **When scheduled:** Phase 2/3 boundary — with the gateway (DF-2.05,
+  Phase 2) as the server, and the desktop workspace (DF-3.04, Phase 3) as
+  the UI it serves. No separate slice number in the plan; schedule it with
+  DF-2.05/DF-3.04 when Phase 2/3 are planned. The *dropped* part (a hosted
+  web app / marketing site in the repo) never lands — see DF-6.01.
+- **Implementation details.**
+  - *Where it fits:* `defter-gateway` (`axum` server) + the desktop
+    workspace UI (DF-3.04). No new session store; same `defter-core`, same
+    SQLite file.
+  - *Build order:* DF-2.05 first (axum server + localhost/auth rules);
+    then the workspace UI served over it; then the browser-tab experience
+    (session list, file tree, diff view as in DF-3.04).
+  - *Dependencies/crates:* `axum` (version not pinned in the sources — pin
+    at build time, record it). The web UI framework is not named in the
+    sources — choose at build time; do not import the reference's Solid
+    Start stack.
+  - *Config surface:* `[gateway]` bind address (default localhost),
+    dashboard auth, Tailscale/Cloudflare-Access-only public exposure. Same
+    secrets rule as DF-2.05.
+  - *Tests + acceptance:* localhost test; public-without-auth refusal test;
+    shared-history test (browser tab sees the same sessions as
+    TUI/desktop); end-to-end coding question from the browser tab.
+    Acceptance: to be written when scheduled.
+  - *Must NOT break:* the shared guardrails, plus: no hosted console
+    (DF-6.01) — this is a *local* server only.
+- **Handoff notes.** Already done: nothing (the `axum` server arrives with
+  DF-2.05). Read first: Rust research §6.1, OpenCode research §2.1/§2.9 (as
+  a pattern only — do not copy the daemon). Open questions: the web UI
+  framework choice; whether the browser tab is a Phase 2 or Phase 3
+  deliverable.
+- **Status:** deferred — Phase 2/3 boundary, with DF-2.05/DF-3.04 (local
+  only; the hosted-web-app shape is rejected — see DF-6.01).
+
+---
+
+## §5 — Unscheduled / proposed (needs a decision and a design before any phase)
+
+These items have no phase assigned. They are recorded with everything the
+sources give, so a future decision can be made from the file instead of from
+memory. None of them is a commitment.
+
+### DF-5.01 — Gateways: WhatsApp / Signal (and Email / SMS)
+- **Source:** Plan §5 Phase 2 slice 2.5 ("WhatsApp/Signal: no stable open
+  Rust client — provider API / bridge service, or defer (Peter decision,
+  §9)"); Rust research §0, §6.1 ("WhatsApp via provider API (no stable open
+  Rust WhatsApp client)"; "WhatsApp/Signal/Email/SMS: no stable open Rust
+  client — use the provider's official API / a bridge service, or defer").
+  Extract `D-08`.
+- **What it does.** Plain: same as DF-2.05, on WhatsApp and Signal (and, in
+  the Rust track's wider list, Email/SMS) — DefterCode answers coding
+  questions from a phone messenger, sharing the same session history.
+  Technical: no stable open Rust client exists for WhatsApp or Signal. The
+  only routes the sources name are the provider's official API or a bridge
+  service — both are external dependencies with their own accounts, tokens,
+  pricing and privacy surface, and neither is specified in the sources. Same
+  one-gateway-process / shared-history / allowlist-first / spend-cap shape
+  as DF-2.05 *if* a route is chosen; the route itself is the open decision.
+- **Why deferred:** no stable client to build on; the choice (official API
+  vs bridge vs defer) is Peter's decision, and a bridge service would
+  introduce a third-party dependency into a harness whose whole point is
+  owning the box.
+- **When scheduled:** unscheduled — Peter decision (plan §9.2; no phase
+  assigned). Do not schedule until the route is decided.
+- **Implementation details.**
+  - *Where it fits:* `defter-gateway` (new transport, same `defter-core`)
+    *if* built. Build order: (1) Peter decides the route (official API vs
+    bridge vs defer); (2) only then design the transport, token storage and
+    allowlist; (3) DF-2.05's shared-history/spend-cap/binding code reused
+    unchanged.
+  - *Dependencies/crates:* none named in the sources — do not pick one
+    here. Record the chosen provider/bridge + version at decision time.
+  - *Config surface:* to be defined at decision time; token via Secure Vault
+    flow, allowlist approved by Peter, spend caps, localhost-by-default. No
+    token before the decision.
+  - *Tests + acceptance:* same suite shape as DF-2.05 (allowlist, spend
+    caps, shared history), plus an end-to-end coding question on the chosen
+    messenger — only once a route exists.
+  - *Must NOT break:* the shared guardrails, plus: a bridge service must
+    never become a runtime dependency of the core (plan §1.3: no upstream
+    service is a runtime dependency).
+- **Handoff notes.** Already done: nothing. Read first: plan §5 slice 2.5,
+  Rust research §6.1. Open questions: the route itself (official API vs
+  bridge vs defer) — Peter's decision; pricing/privacy of any bridge;
+  whether Email/SMS are in scope at all (named only in the Rust track's
+  list, not in the plan's Phase 2 slice).
+- **Status:** proposed — unscheduled, awaiting Peter's decision.
+
+### DF-5.02 — External memory providers (Honcho, Mem0, Hindsight, Supermemory, ByteRover, OpenViking, RetainDB)
+- **Source:** Hermes research §3 (external memory provider table), §6 M10,
+  §8 Drop, §9 (strip list); plan §1.2 (non-goals), §1.3 (no upstream service
+  is a runtime dependency), §3.4. Extract `D-15`.
+- **What it does.** Plain: store what DefterCode knows about Peter on
+  someone else's server (a hosted memory service) instead of only on
+  Peter's own box, and answer questions from it. Technical: the reference
+  is memory-backend-agnostic (`MemoryProvider` ABC; flagship Honcho stores
+  *peer representations* and answers via dialectic Q&A — `peer.context()` +
+  `peer.chat()`, throttled by cadence; lifecycle hooks `initialize /
+  prefetch(query) / sync_turn / on_session_end / on_pre_compress /
+  on_delegation / on_memory_write`). One provider at a time (to prevent
+  tool-schema bloat). Server-side, per-provider pricing.
+- **Why deferred (and effectively dropped for v1):** data leaves the box;
+  the provider is a dependency and a privacy surface; DefterCode is
+  local-only by default. The plan's non-goals and clean-room rule forbid an
+  upstream service as a runtime dependency.
+- **When scheduled:** unscheduled — "Drop for v1" (Hermes research §6 M10,
+  §8). "If a user later wants one, it is a plugin behind an explicit opt-in,
+  never in the core." No phase assigned; treat as unscheduled/proposed, not
+  a Phase 2 commitment.
+- **Implementation details.**
+  - *Where it fits:* *If* ever built: a plugin behind an explicit opt-in,
+    never in `defter-core`. No provider code in the core, no provider in
+    the default build.
+  - *Build order:* do not build in Phase 2. If Peter ever asks: (1)
+    explicit opt-in decision + provider choice; (2) plugin boundary
+    (provider behind a trait, one active at a time); (3) lifecycle hooks;
+    (4) data-export/deletion story. Not before then.
+  - *Dependencies/crates:* none — do not add a provider SDK to the core.
+  - *Config surface:* none in v1. (If ever added: provider choice +
+    credentials via Secure Vault, explicit opt-in flag defaulting off.)
+  - *Tests + acceptance:* none in v1. (If ever added: data-leaves-the-box
+    disclosure test; one-provider-at-a-time test; opt-in test — provider
+    code inert unless explicitly enabled.)
+  - *Must NOT break:* the shared guardrails, plus: local-only by default is
+    the invariant; the clean-room grep covers the provider names.
+- **Handoff notes.** Already done: nothing (correctly — the built-in capped
+  memory in SQLite is the Phase 1/2 answer). Read first: Hermes research
+  §3 and §6 M10. Open questions: none — this is a deliberate non-goal
+  unless Peter reverses it.
+- **Status:** proposed — unscheduled (dropped for v1; plugin + explicit
+  opt-in only if Peter ever asks). Not a Phase 2 commitment.
+
+### DF-5.03 — Skills Hub / skill sharing / federation (export/import of one file is the whole v1 story)
+- **Source:** Hermes research §6 M11, §8 Drop, §9; plan §1.2, §3.4
+  ("External memory providers, Skills Hub, federation, and telemetry are
+  dropped for v1 — local-only by default, export/import of a single
+  `AGENT.md` file is the whole sharing story"). Extract `D-16`.
+- **What it does.** Plain: publish a skill to a shared hub, or pull other
+  people's skills (and experiments/failures) into DefterCode — a
+  marketplace/community for skills. Technical: the reference's Skills Hub is
+  one-way, human-gated, manual publish of one skill at a time, with a
+  security scan before publish. No federation; no sharing of
+  experiments/failures. DefterCode v1 keeps only: export/import of a single
+  `AGENT.md` file (copy a file, review it, place it under
+  `skills/<category>/<name>/AGENT.md` with provenance in the frontmatter).
+  No hub, no publish flow, no federation protocol.
+- **Why deferred:** local-only is a privacy feature for a harness Peter
+  owns; a hub is a network dependency, a trust surface (whose skill text?
+  whose licence? — every copied skill needs a per-file licence check), and
+  a second product.
+- **When scheduled:** unscheduled — dropped for v1. No phase assigned.
+- **Implementation details.**
+  - *Where it fits:* *If* ever built: outside `defter-core` (a separate
+    publish/fetch tool with a security scan before publish, human-gated, one
+    skill at a time). The v1 file-copy path stays as it is.
+  - *Build order:* do not build in Phase 2/3. If Peter ever asks: (1)
+    trust/licence model; (2) security scan before publish; (3)
+    one-skill-at-a-time human-gated publish/fetch.
+  - *Dependencies/crates:* none in v1.
+  - *Config surface:* none in v1 (file-copy path needs no config beyond the
+    skills directory).
+  - *Tests + acceptance:* v1: file export/import test (a copied `AGENT.md`
+    loads, provenance recorded, licence checked — never copy a skill whose
+    licence is unknown; rewrite in DefterCode's own words where the licence
+    is unclear; keep attribution where it is MIT and the text is kept). Hub
+    tests: none until/unless built.
+  - *Must NOT break:* the shared guardrails, plus: an imported skill is
+    untrusted/proposed until measured or human-approved — it never enters
+    the trusted set on day one.
+- **Handoff notes.** Already done: Phase 1 file-based skills + per-file
+  licence check. Read first: Hermes research §6 M11, plan §2.7. Open
+  questions: none unless Peter asks.
+- **Status:** proposed — unscheduled (dropped for v1). See also DF-5.05
+  (plugin marketplace — a different item: sharing *extensions*, not
+  *skills*).
+
+### DF-5.04 — Multi-machine sync / LAN replication (one box, one SQLite file — explicitly not in Phase 3)
+- **Source:** Plan §5 Phase 3 slice 3.3 ("multi-machine sync is explicitly
+  **not** in Phase 3 (one box, one SQLite file)"), §5 Phase 3 exit criteria
+  ("Not in it: … cloud sync"), §1.2 (non-goals: no cloud sync); Rust
+  research §1.1 (Legion row — "Replication (LAN sync) is out of scope for
+  DefterCode Phase 1 — do not copy that part"), §6.2; OpenCode research
+  §2.1 (server-first consequences — a background daemon to manage;
+  DefterCode does not copy this). Extract `D-22`.
+- **What it does.** Plain: keep DefterCode's sessions, skills and memory in
+  sync across two or more machines (or across a LAN), so work started on
+  one box continues on another. Technical: the reference pattern (Legion) is
+  LWW + tombstones for replication, with SQLite as the source of truth,
+  Tantivy as a derived index, and embeddings as a nullable BLOB column.
+  DefterCode's invariant is the opposite: one box, one SQLite file
+  (`deftercode.db`). Sync would need a replication protocol (conflict
+  resolution, tombstones, multi-writer concurrency), a transport, and an
+  identity story — none of which is specified in the sources, and all of
+  which contradict the single-file store. Do NOT adopt Turso/libSQL for this
+  (see DF-2.09: beta Rust rewrite, experimental MVCC, no index support).
+- **Why deferred:** explicitly not in Phase 3; it is the opposite of the
+  "one binary, one box" shape, and the plan's non-goals forbid cloud sync.
+- **When scheduled:** unscheduled — explicitly not in Phase 3, no later
+  phase assigned. Treat as unscheduled/proposed, not a Phase 3 commitment.
+- **Implementation details.**
+  - *Where it fits:* *If* ever built: outside `defter-core`'s single-file
+    store (a sync layer with its own protocol, LWW + tombstones per the
+    Legion pattern). It must not change the single-file default.
+  - *Build order:* do not build. If Peter ever asks: (1) replication
+    protocol + conflict model; (2) transport + identity; (3) multi-writer
+    concurrency story; (4) migration path from the single-file store.
+  - *Dependencies/crates:* none in scope; do not add Turso/libSQL.
+  - *Config surface:* none in scope.
+  - *Tests + acceptance:* none in scope. (If ever built:
+    conflict-resolution tests, offline/online convergence tests,
+    no-data-loss tests.)
+  - *Must NOT break:* the shared guardrails, plus: the one-box-one-file
+    invariant is the thing this item would break — that is why it is
+    unscheduled.
+- **Handoff notes.** Already done: nothing (correctly). Read first: plan §5
+  slice 3.3, Rust research §1.1 (Legion row). Open questions: none — a
+  deliberate non-goal unless Peter reverses it.
+- **Status:** proposed — unscheduled (explicitly not in Phase 3).
+
+### DF-5.05 — Plugin marketplace / extension registry (file-based `~/.deftercode/extensions/`, not a store — only if Peter asks)
+- **Source:** Plan §1.2 (non-goals: "Not a multiplexer, not a plugin
+  marketplace"), §5 Phase 3 slice 3.3 ("plugin marketplace is a file-based
+  `~/.deftercode/extensions/` directory, not a store — only if Peter asks");
+  Rust research §6.2 ("Plugin marketplace / extension registry (Pi's
+  extension system named as the later model, as a file-based
+  `~/.deftercode/extensions/` directory, not as a store)"); OpenCode
+  research §2.8 (plugins: npm/local, async loading that never blocks first
+  paint — the pattern to learn from, not the store). Extract `D-23`.
+- **What it does.** Plain: let Peter (and later, other people) add extra
+  capabilities to DefterCode as small extensions in a folder — without a
+  store, an account, or a download service. Technical: file-based
+  `~/.deftercode/extensions/` directory (the shape named in the sources —
+  implement it from the behaviour spec: manifest, file-based discovery,
+  async loading that never blocks first paint; never from another
+  implementation's source, per the standing from-scratch rule). Not a store, Patterns to carry over if built: agents-as-config, async
+  plugin loading that never blocks first paint (the server answers with
+  whatever is loaded now, without waiting for plugins), lazy/dynamic
+  imports on startup paths. A plugin marketplace as a *store*
+  is explicitly not the shape — the shape is a directory of files Peter
+  places by hand. MCP client (Phase 1, allowlist) is the adjacent,
+  already-scoped extension point — this item is about a general
+  extension/plugin system beyond MCP, and it is not scoped in the sources.
+- **Why deferred:** Phase 1 is the lean core; a plugin system is a second
+  product surface (loading, sandboxing, versioning, trust) and the plan
+  makes it conditional on Peter asking.
+- **When scheduled:** unscheduled — Phase 3 slice 3.3 names the shape only
+  ("only if Peter asks"); no phase commitment beyond that.
+- **Implementation details.**
+  - *Where it fits:* `defter-core` — `tools/` registry (extension point) +
+    the `~/.deftercode/extensions/` directory; no new binary.
+  - *Build order (if ever asked):* (1) extension manifest + loading
+    contract (frozen before code); (2) file-based discovery; (3) async
+    loading that never blocks first paint; (4) sandboxing/trust story
+    (extensions run under the same permission policy + sandbox as built-in
+    tools, or they do not run).
+  - *Dependencies/crates:* none named in the sources; do not pick a
+    scripting host here (if a scripting host is ever proposed, it is a
+    separate decision).
+  - *Config surface:* `config.toml` — extensions directory, enable/disable
+    per extension, per-extension tool allowlist. No secrets.
+  - *Tests + acceptance:* (if built) discovery test; never-blocks-first-
+    paint test; sandbox test (an extension cannot escape the permission
+    policy); disable test. Acceptance: to be written if Peter asks.
+  - *Must NOT break:* the shared guardrails, plus: an extension must not
+    put an LLM call or a key inside the driver; extensions are untrusted
+    until reviewed — same stance as imported skills.
+- **Handoff notes.** Already done: Phase 1 MCP client (allowlist) is the
+  scoped extension point; no plugin system exists. Read first: plan §5
+  slice 3.3, Rust research §6.2. Open questions: whether extensions are
+  scripts, native plugins, or config-defined tools — undecided in the
+  sources; do not decide here.
+- **Status:** proposed — unscheduled, only if Peter asks (file-based
+  directory, not a store). See also DF-5.03 (Skills Hub — a different item:
+  sharing *skills*, not *extensions*).
+
+### DF-5.06 — MCP server mode (DefterCode as an MCP server)
+- **Source:** Plan §2.5 (MCP client: "Client only in Phase 1, tool allowlist
+  in config"); Rust research §2.4 ("MCP client … Phase 1: client only, tool
+  allowlist in config; server mode is the Jarvis-driver protocol (§4), not
+  MCP"); OpenCode research §2.5/§4 (MCP: local stdio + remote HTTP/SSE +
+  OAuth, in the reference). Extract `D-35`. **Gap flag:** no DefterCode
+  design exists in any source for this item — it needs a design before it
+  can be scheduled.
+- **What it does.** Plain: let other programs drive DefterCode as an MCP
+  server (exposing DefterCode's tools over MCP), instead of only DefterCode
+  *calling* MCP servers as a client. Technical: not designed in any source.
+  The sources are explicit that server mode in DefterCode is the
+  Jarvis-driver protocol (frozen stdio JSON-RPC 2.0, plan §4.2), not MCP —
+  so an MCP server would be a second server protocol alongside the driver,
+  and needs its own design (transport, tool exposure, allowlist,
+  versioning) before it can be scheduled.
+- **Why deferred:** Phase 1 is MCP client only. A server mode duplicates
+  the driver protocol's job with a different wire shape, and no source
+  scopes it.
+- **When scheduled:** unscheduled — proposed, no phase assigned. Do not
+  schedule until a design exists and Peter asks for MCP-server interop (as
+  opposed to the driver protocol, which already covers Jarvis driving
+  DefterCode).
+- **Implementation details.**
+  - *Where it fits:* *If* built: a thin surface over `defter-core` (like
+    `defter-driver`), reusing the same tool registry + permission policy +
+    output caps. It must not own session/provider/tool/memory state.
+  - *Build order:* (1) design (transport, methods, allowlist, versioning —
+    frozen before code, as with the Phase 0 contracts); (2) thin server
+    binary; (3) conformance tests. Not before Phase 1's MCP client proves
+    the client side.
+  - *Dependencies/crates:* MCP SDK crate not named in the sources — choose
+    at build time (the reference uses `@modelcontextprotocol/*` 2.4.0,
+    patched — do not copy that); pin and record. Or hand-roll on
+    `tokio::process` + `serde_json` as the Phase 1 client does.
+  - *Config surface:* to be defined at design time (tool allowlist in
+    config, as for the client).
+  - *Tests + acceptance:* conformance tests (to be written at design time);
+    allowlist tests; a test that the MCP server and the driver protocol do
+    not diverge on tool semantics. Acceptance: to be written if/when
+    scheduled.
+  - *Must NOT break:* the shared guardrails, plus: an MCP server must not
+    change the frozen driver protocol, and must not become a second,
+    divergent driver; an MCP server path must enforce the same approval
+    policy/budgets, and must not smuggle a provider key into the driver
+    process.
+- **Handoff notes.** Already done: Phase 1 MCP *client* (allowlist). Read
+  first: plan §2.5, Rust research §2.4. Open questions: whether MCP-server
+  interop is wanted at all, given the driver protocol already covers Jarvis
+  driving DefterCode — ask Peter before designing.
+- **Status:** proposed — unscheduled (no phase; needs a design + Peter's ask).
+
+### DF-5.07 — ACP client / editor integration beyond the driver (Zed etc.)
+- **Source:** OpenCode research §2.1/§4 (ACP clients — Zed etc. — speak
+  HTTP + SSE to the same server; `packages/cli-rs/crates/acp`), §5 ("the VS
+  Code extension as a first-class surface (ACP is enough)"); Rust research
+  §1.1 (VT Code row — ACP support for Zed). Extract `D-36`. **Gap flag:**
+  no DefterCode ACP design exists in the sources.
+- **What it does.** Plain: let an editor (e.g. Zed) drive DefterCode through
+  the Agent Client Protocol, the way editors drive other coding agents.
+  Technical: ACP is the protocol the reference's Rust client already speaks
+  as a client. DefterCode's equivalent interop in Phase 1 is the
+  Jarvis-driver protocol (frozen stdio JSON-RPC). An ACP surface would be
+  a second client protocol over the same `defter-core`. No DefterCode ACP
+  design exists in the sources.
+- **Why deferred:** "ACP is enough" is the audit's verdict for editor
+  integration — i.e. ACP (not a bespoke VS Code extension) is the *route*,
+  but no DefterCode ACP surface is scoped in Phase 1/2/3. The driver
+  protocol covers Jarvis; ACP would cover editors.
+- **When scheduled:** unscheduled — proposed, no phase assigned.
+- **Implementation details.**
+  - *Where it fits:* *If* built: a thin surface over `defter-core` (like
+    `defter-driver`).
+  - *Build order:* (1) design (ACP methods mapped onto the tool registry +
+    session store); (2) thin ACP surface; (3) conformance test against an
+    ACP client (e.g. Zed). Not before the driver protocol is proven.
+  - *Dependencies/crates:* none named in the sources — choose at build
+    time, pin and record.
+  - *Config surface:* to be defined at design time (allowlist, as for the
+    driver).
+  - *Tests + acceptance:* conformance tests; allowlist tests; a test that
+    ACP and driver tool semantics do not diverge. Acceptance: to be written
+    if/when scheduled.
+  - *Must NOT break:* the shared guardrails.
+- **Handoff notes.** Already done: the driver protocol (the Phase 1 interop
+  surface). Read first: OpenCode research §2.1/§4. Open questions: whether
+  editor ACP is wanted, and which editor first (Zed is the named example in
+  the sources).
+- **Status:** proposed — unscheduled (no phase; ACP is the named route, not
+  a first-class VS Code extension — that extension shape is rejected in
+  DF-6.09).
+
+### DF-5.08 — Computer-use (drive the screen: click, type, see the display)
+- **Source:** Claude Code REA `CLAUDE_REA.md` §7 (feature-import list).
+  Extract `C-3`.
+- **What it does.** Plain: let DefterCode see the screen and click/type in
+  other apps — drive a GUI the way a person would — instead of only working
+  through files and the shell. Technical: a computer-use tool (screenshot +
+  mouse/keyboard control) exposed to the agent loop, gated by the permission
+  policy like any other tool. No DefterCode design exists in the sources;
+  the REA §7 entry is the only design input.
+- **Why deferred:** unscheduled — revisit only if Peter asks. It is a large
+  new surface (screen capture, input injection, a new trust boundary), far
+  outside "edit code, run shell, search the web", and no source scopes it
+  for any phase.
+- **When scheduled:** unscheduled — needs Peter's ask (no phase assigned).
+- **Implementation details.**
+  - *Where it fits:* `defter-core` — `tools/` registry (a new tool, same
+    policy/caps as the others). No design in the sources; the slice must be
+    designed from scratch (screenshot transport, input injection, per-app
+    scoping) before it is scheduled.
+  - *Build order:* (1) design (transport, scoping, permission surface);
+    (2) screenshot tool; (3) input tool behind ask/deny; (4) tests.
+  - *Dependencies/crates:* none named in the sources — choose at build
+    time, pin and record. Do not assume a crate exists for this on Linux.
+  - *Config surface:* computer-use on/off (default off), per-app scope.
+    No secrets.
+  - *Tests + acceptance:* scope test (the tool cannot act outside its
+    approved app/area); permission test (a click/type is an ask/deny
+    action, never auto-allowed). Acceptance: to be written when scheduled.
+  - *Must NOT break:* the shared guardrails, plus: computer-use must never
+    become a way around the permission policy — every click/type is a
+    policy decision.
+- **Handoff notes.** Already done: nothing. Read first: Claude REA §7.
+  Open questions: everything structural — transport, scoping, and whether
+  Peter wants it at all.
+- **Status:** proposed — unscheduled (revisit only if Peter asks).
+
+### DF-5.09 — Document skills (docx / pdf / pptx / xlsx — read and write office documents)
+- **Source:** Claude Code REA `CLAUDE_REA.md` §7 (feature-import list).
+  Extract `C-4`.
+- **What it does.** Plain: let DefterCode read and edit Word, PDF,
+  PowerPoint, and spreadsheet files — not just code and plain text.
+  Technical: document skills (file-format readers/writers) exposed as tools
+  or as skills the agent can load, so a task can say "update the figures in
+  this spreadsheet" and the agent can do it. No DefterCode design exists in
+  the sources; the REA §7 entry is the only design input.
+- **Why deferred:** unscheduled / not planned. It is outside the coding
+  brief ("edit code, run shell, search the web"), and no source scopes it
+  for any phase.
+- **When scheduled:** unscheduled — not planned (no phase assigned).
+- **Implementation details.**
+  - *Where it fits:* `defter-core` — `tools/` registry (document tools) or
+    `skills/` (document skills, loaded on demand). Decide at design time.
+  - *Build order:* (1) design (which formats, read-only first or
+    read-write); (2) one format end-to-end (read, then write); (3) the rest
+    one at a time.
+  - *Dependencies/crates:* none named in the sources — choose at build
+    time, pin and record. Prefer pure-Rust readers/writers; do not shell
+    out to an office suite silently.
+  - *Config surface:* formats enabled/disabled. No secrets.
+  - *Tests + acceptance:* round-trip test per format (read → write →
+    read gives the same content); no-corruption test (a document opened
+    and saved unchanged is byte-equivalent in content). Acceptance: to be
+    written when scheduled.
+  - *Must NOT break:* the shared guardrails, plus: a document tool must
+    never silently rewrite a file it only meant to read.
+- **Handoff notes.** Already done: nothing. Read first: Claude REA §7.
+  Open questions: read-only first vs read-write; which format first.
+- **Status:** proposed — unscheduled, not planned.
+
+### DF-5.10 — Per-model prompt variants (one prompt per model, tuned per provider)
+- **Source:** Prompt comparison `PROMPT_COMPARE.md` §3 (design) and §4
+  (decisions). Extract `P-1`.
+- **What it does.** Plain: instead of one set of instructions for every
+  model, tune the instructions per model — the wording that works best for
+  one model is not always the wording that works best for another.
+  Technical: Tier 1 (frozen prompt) variants per model/provider, measured
+  per variant by the evaluator (DF-2.02). The comparison's design keeps a
+  single frozen Tier 1 by default and treats variants as a measured
+  experiment, not a fork of the codebase.
+- **Why deferred:** Peter decided on 3 December 2026 ~18:39 WAT: **no —
+  one prompt that is global and model agnostic**. More variants can be
+  scheduled for later versions (noted in the repo — this entry is that
+  note).
+- **When scheduled:** later versions — unscheduled (no phase assigned).
+  Revisit only with measurement (DF-2.18) showing a variant measurably
+  beats the global prompt on the frozen evaluator.
+- **Implementation details.**
+  - *Where it fits:* `defter-core` — prompt builder (variant selection by
+    model id) + `eval/` (per-variant measurement).
+  - *Build order:* (1) prompt measurement (DF-2.18); (2) one variant as an
+    experiment, measured against the global prompt; (3) adopt only on a
+    measured win.
+  - *Dependencies/crates:* Phase 1 stack only.
+  - *Config surface:* variant selection (default: the single global
+    prompt). No secrets.
+  - *Tests + acceptance:* measurement test (a variant is adopted only on a
+    measured evaluator win); no-drift test (variants do not silently
+    diverge from the global prompt's rules). Acceptance: a variant beats
+    the global prompt on the frozen evaluator, or it is not adopted.
+  - *Must NOT break:* the shared guardrails, plus: the Tier 1 frozen
+    prompt invariant (byte-identical per session) applies per variant.
+- **Handoff notes.** Already done: the single global model-agnostic prompt
+  (Phase 1, per Peter's decision). Read first: `PROMPT_COMPARE.md` §3–§4.
+  Open questions: none until measurement exists.
+- **Status:** proposed — unscheduled, later versions only (Peter decided
+  one global prompt on 3 Dec 2026 ~18:39 WAT).
+
+---
+
+## §6 — Rejected (recorded so nobody re-proposes them without new evidence)
+
+A rejected entry is not a deferred feature — it is a decision. Re-opening
+one needs new evidence and a new explicit decision from Peter, not a quiet
+re-add in a later phase.
+
+### DF-6.01 — Hosted cloud console, billing, user accounts, cloud sync — REJECTED
+- **Source:** Plan §1.2 (non-goals: "no marketing site, no hosted console,
+  no billing, no user accounts, no cloud sync"), §5 Phase 3 exit criteria
+  ("Not in it: hosted console, billing, accounts, cloud sync, fine-tuning");
+  Rust research §6.2; OpenCode research §5 Drop #1–#3. Extract `D-25`.
+- **What it does.** Plain: a hosted website/console where Peter (or anyone)
+  signs in, is billed, and has their DefterCode data synced in the cloud —
+  the opposite of "a harness I own". Technical: accounts, billing, sync,
+  and a hosted data store — a second product with its own privacy surface.
+- **Why rejected:** non-goal in the plan; the harness is one binary on
+  Peter's box. A hosted console needs accounts, billing, sync, and a privacy
+  surface the project explicitly refuses.
+- **When scheduled:** never (unless Peter explicitly reverses the non-goal
+  — a new decision, not a phase).
+- **Implementation details.** *Where it fits:* nowhere in `defter-core` /
+  `defter-tui` / `defter-driver` / `defter-gateway`. No build order, no
+  dependencies, no config surface. *Must NOT break:* local-only by default;
+  no upstream service as a runtime dependency; no phone-home.
+- **Handoff notes.** The local `axum` server (DF-2.05/DF-4.01) is not a
+  hosted console — do not conflate them. Read first: plan §1.2.
+- **Status:** **REJECTED** — non-goal. Reason: hosted console/billing/
+  accounts/cloud sync contradict the "one binary, one box, I own it" brief.
+
+### DF-6.02 — Fine-tuning / model training (the learning loop never retrains a model) — REJECTED
+- **Source:** Plan §1.2 ("Not a … model trainer. The learning loop edits
+  files; it never retrains a model"), §5 Phase 3 exit criteria ("Not in it:
+  … fine-tuning"); Rust research §6.2; Hermes research §0 (the loop is a
+  second writer patching files, "not model retraining, not magic").
+  Extract `D-26`.
+- **What it does.** Plain: train or fine-tune the underlying language model
+  on Peter's data. Technical: a training pipeline (data, GPU, training
+  runs) producing new model weights.
+- **Why rejected:** the learning loop is file edits (skills/memory), not
+  weights. No system in this space retrains the model; training needs data,
+  GPU, and a training pipeline the project explicitly refuses.
+- **When scheduled:** never.
+- **Implementation details.** *Where it fits:* nowhere. *Must NOT break:*
+  the file-edit loop (DF-2.01/DF-2.04) is the learning mechanism; training
+  would replace it.
+- **Handoff notes.** GEPA (DF-2.04) optimises *prompt text only* — weights
+  frozen. Do not conflate prompt evolution with model training. Read first:
+  plan §1.2.
+- **Status:** **REJECTED** — non-goal. Reason: the loop edits files, never
+  retrains a model.
+
+### DF-6.03 — Electron desktop app — REJECTED
+- **Source:** Plan §5 Phase 3 slice 3.2 ("Do **not** use Electron (hundreds
+  of MB — the exact bloat DefterCode exists to avoid)"); Rust research §6.1
+  ("Do **not** use Electron (OpenCode's desktop): hundreds of MB, the exact
+  bloat DefterCode exists to avoid"); OpenCode research §5 Drop #1, §7
+  (desktop download Linux `.deb` 259.2 MB / `.AppImage` 325.6 MB / `.rpm`
+  228.8 MB; macOS `.dmg` 345.1 MB; Windows `.exe` 275.6 MB).
+  Extract `D-27`.
+- **What it does.** Plain: a desktop app built on Electron (a bundled
+  Chromium + Node runtime) — the reference's desktop shape. Technical:
+  Electron + updater + logging, with a web app in the same repo.
+- **Why rejected:** size (259–355 MB per download, vs a ≤15 MB Rust binary
+  / ≤25 MB with the desktop shell) is the exact bloat DefterCode exists to
+  avoid. The desktop shell is Tauri (DF-3.04) or iced (DF-3.05), both
+  wrapping the same `defter-core`.
+- **When scheduled:** never.
+- **Implementation details.** *Where it fits:* nowhere — DF-3.04/DF-3.05
+  are the desktop shells. *Must NOT break:* the ≤15 MB / ≤25 MB
+  binary-size targets.
+- **Handoff notes.** The reference's desktop is `packages/desktop`
+  (Electron, `electron-updater`, `electron-log`) + `packages/app` (Solid
+  Start 2.1.0, Vite 7.3.7, Tailwind 4.1.11). Learn nothing from its
+  packaging except the size number. Read first: OpenCode research §7, plan
+  §5 slice 3.2.
+- **Status:** **REJECTED** — never. Reason: hundreds of MB; the exact bloat
+  DefterCode exists to avoid.
+
+### DF-6.04 — Vendor gateway / Zen / Go gateway, share-to-CDN, update channel, models.dev as a runtime dependency, Sentry/telemetry — REJECTED
+- **Source:** Plan §1.3 (no vendor gateway, no models.dev catalog at
+  runtime, no update channel that sends data, no Sentry/crash-reporting SDK,
+  no phone-home), §9.1 (free-gateway temptation); OpenCode research §5 Drop
+  #3, §6 (endpoints to strip, telemetry, Zen free-model data terms); Hermes
+  research §8 Drop, §9 (strip list). Extract `D-28`.
+- **What it does.** Plain: route DefterCode's model calls through the
+  reference vendor's gateway (including its free models), share a session
+  to a CDN URL, auto-update from the vendor's update channel, fetch the
+  model catalog from models.dev at runtime, or report crashes/usage to
+  Sentry/analytics. Technical (for the strip list, not for building):
+  endpoints to strip — `https://opencode.ai/inference/systemone/v1`,
+  `https://opencode.ai/zen/v1` (Zen free/paid gateway; free models may train
+  on prompts — several explicitly "may be used to improve the model" / kept
+  30 days; "do not submit personal or confidential data"),
+  `https://opencode.ai/config.json` (config `$schema`), share CDN (session
+  share URLs), update service (Cloudflare Workers + D1 migrations),
+  `opencode.ai/download`, websearch via hosted Exa/Parallel MCP (no key,
+  backend-hosted). Telemetry in the reference tree: `@sentry/solid` +
+  `@sentry/vite-plugin` in the web/desktop app. DefterCode talks to *any*
+  OpenAI-compatible endpoint the user configures, and to nothing else unless
+  the user opts in. **DefterCode must not default to any free gateway, and
+  must not send Peter's code to a training-eligible endpoint without an
+  explicit opt-in** (privacy decision, not just cost).
+- **Why rejected:** every item phones a vendor by default, sends Peter's
+  code somewhere he did not choose, or trains on it. The clean-room rule
+  forbids all of them as runtime dependencies.
+- **When scheduled:** never. (Update checks, *if ever added*, are explicit
+  opt-in and send nothing — Hermes research §9; that is a future opt-in
+  decision, not this item.)
+- **Implementation details.** *Where it fits:* nowhere in any crate.
+  *Must NOT break:* clean-room rule (the mechanical grep test covers
+  `zen`); no phone-home; the provider table is config (`config.toml` rows:
+  base URL + key + model ID), not code.
+- **Handoff notes.** The generic OpenAI-compatible provider (Phase 1) is
+  the replacement: one generic provider, base URL + key + model, no
+  per-vendor code. Read first: OpenCode research §6, plan §1.3. Open
+  questions: none.
+- **Status:** **REJECTED** — never. Reason: vendor gateway / free-model
+  training terms / share-to-CDN / update channel / runtime model catalog /
+  Sentry-telemetry all violate the no-phone-home, no-vendor-dependency
+  rules. (A static vendored model table, or an opt-in models.dev fetch, is
+  the only permitted alternative — and it is not this item.)
+
+### DF-6.05 — Darwinian Evolver / code evolution (AGPL-3.0) — REJECTED
+- **Source:** Plan §1.3 ("The AGPL-licensed evolution component … is
+  **dropped entirely** in v1 and never imported, linked, or shelled out to.
+  Revisit only as a separate, explicit decision in a later phase, with eyes
+  open"), §5 Phase 2 exit criteria ("code evolution (AGPL, dropped)");
+  Hermes research §4 (tier 4: tool code — Darwinian Evolver, strictest),
+  §6 M6, §8 Drop, §9 (AGPL-3.0 table). Extract `D-29`.
+- **What it does.** Plain: evolve the harness's own *code* (not just its
+  prompts/skills) by generating, testing and keeping code variants — the
+  highest-risk tier of evolution. Technical: `imbue-ai/darwinian_evolver`,
+  AGPL-3.0. The reference's own containment was CLI-only (the tool is
+  invoked as a separate program, never imported as a library into its
+  code). The `pip install darwinian-evolver` package is also the *wrong*
+  package (a name collision)
+  — a second reason not to touch it. In the reference's own plan, code
+  evolution is *planned, not implemented*, and is the highest-risk tier
+  (tier 4, after skills → tool descriptions → system-prompt sections).
+- **Why rejected:** AGPL-3.0 licence (copyleft) on a harness Peter owns; the
+  cleanest answer is to drop it entirely in v1. The plan allows a revisit
+  only as a separate, explicit decision in a later phase, with eyes open —
+  that is a new decision, not a scheduled phase.
+- **When scheduled:** never in v1; revisit only as a separate explicit
+  decision later (no phase).
+- **Implementation details.** *Where it fits:* nowhere — do not import, do
+  not link, do not shell out to it. *Must NOT break:* clean-room rule (the
+  mechanical grep test covers `darwinian`); licence audit (`cargo deny`);
+  the file-edit loop (DF-2.01/DF-2.04 evolve prompt/skill text, never code).
+- **Handoff notes.** DF-2.04 (minimal GEPA) is the permitted evolution:
+  prompt/skill text only, tiers 1–3 at most, never tier 4. Read first:
+  Hermes research §9, plan §1.3. Open questions: none in v1.
+- **Status:** **REJECTED** — dropped entirely in v1 (AGPL-3.0). Reason: AGPL
+  copyleft + name-collision package + highest-risk tier,
+  planned-not-implemented even in the reference. Revisit only as a separate
+  explicit decision, with eyes open.
+
+### DF-6.06 — LLM-as-judge as a scoring authority — REJECTED
+- **Source:** Hermes research §5.1, §8 Drop, §10 step 4; plan §3.4 Guard 2.
+  Extract `D-30`.
+- **What it does.** Plain: let a language model score whether a skill or a
+  piece of work is good — and use that score to keep or discard it.
+  Technical: a generative judge as the keep/discard gate for skills,
+  prompts, or benchmarks.
+- **Why rejected:** a generative judge can be gamed, cannot be hashed into
+  an evaluator pin, and a loop that can influence its own judge will
+  eventually pass its own test. Same-model generation + evaluation plateaus
+  (reference: 6.0–6.33 for 5 cycles). The judge must be the frozen
+  deterministic evaluator (DF-2.02). A generative judge may propose and
+  explain; it may never score, keep, or discard. If an LLM judge is ever
+  used, it must be a *different* model from the proposer, and its verdict is
+  advisory to the deterministic gate, never the gate itself.
+- **When scheduled:** never as a scoring authority. (Advisory/explanatory
+  LLM judgement is permitted inside DF-2.02/DF-2.04/DF-2.10 only as input to
+  the deterministic gate — that is not this item.)
+- **Implementation details.** *Where it fits:* nowhere as a gate. DF-2.02
+  is the gate. *Must NOT break:* the frozen deterministic evaluator; seed
+  approval.
+- **Handoff notes.** Do not confuse this with DF-2.10's judge-scoring of
+  *mined pairs for candidacy* (proposals, not keeps) or DF-2.04's reflection
+  LM (proposes a variant, does not keep it). The line is: an LLM may
+  propose, never keep/discard/score. Read first: Hermes research §5.1.
+- **Status:** **REJECTED** — never as a scoring authority. Reason: gameable,
+  unhashable, self-grading loop.
+
+### DF-6.07 — Auto-write of the harness's own instructions (loop rewrites its own rules/objective/allow-list) — REJECTED
+- **Source:** Plan §3.4 Guard 3 ("What the loop never does: auto-write the
+  harness's own instructions"); Hermes research §8 Drop ("Auto skill
+  generation that writes the harness's own instructions"), §10 step 4.
+  Extract `D-31`.
+- **What it does.** Plain: let the learning loop edit the instructions that
+  govern DefterCode itself — its own rules, objective, or permission
+  allow-list. Technical: the loop writing to the harness's own instruction
+  files / objective / allow-list without human approval.
+- **Why rejected:** a loop that rewrites its own rules can remove its own
+  safeguards. A skill governing DefterCode's own behaviour is proposed-only
+  and lands through human approval — the loop never rewrites its own rules,
+  objective, or allow-list.
+- **When scheduled:** never.
+- **Implementation details.** *Where it fits:* nowhere as an automatic
+  write. The human-approval path for such a skill is the ordinary
+  skill-approval path (proposed → human-approved → trusted). *Must NOT
+  break:* permission policy; the frozen driver protocol; seed approval.
+- **Handoff notes.** This is a guardrail on DF-2.01/DF-2.04, not a feature.
+  Read first: plan §3.4.
+- **Status:** **REJECTED** — never (proposed-only via human approval).
+  Reason: self-modifying safeguards.
+
+### DF-6.08 — Auto-adoption of mined benchmarks (loop redefines "good") — REJECTED
+- **Source:** Plan §3.4 Guard 3 ("Session mining generates benchmarks only,
+  adoption human-gated"); Hermes research §5.3/§6 M7, §8 Drop, §10 step 4.
+  Extract `D-32`.
+- **What it does.** Plain: let benchmarks mined from old sessions join the
+  official evaluator automatically, without a human deciding. Technical:
+  mined candidate prompts entering `evals/<version>/` without a versioned,
+  human-approved bump.
+- **Why rejected:** a mined benchmark auto-adopted is the loop redefining
+  "good" (Goodhart); the benchmark set is part of the frozen evaluator/seed.
+  Mined benchmarks are proposals; adoption is a versioned evaluator bump by
+  human decision, with the experiment log noting which evaluator version
+  scored each run.
+- **When scheduled:** never as auto-adoption. (Human-gated adoption is
+  DF-2.10.)
+- **Implementation details.** *Where it fits:* nowhere as an automatic step.
+  DF-2.10 is the permitted, human-gated path. *Must NOT break:* seed
+  approval (the evaluator is part of the seed); the frozen evaluator.
+- **Handoff notes.** Read first: Hermes research §6 M7, plan §3.4 Guard 3.
+- **Status:** **REJECTED** — never as auto-adoption. Reason: Goodhart — the
+  loop redefining "good". Human-gated adoption only (DF-2.10).
+
+### DF-6.09 — Media-generation tools, LaTeX/Mermaid rendering, voice orb (site), Slack/GitHub-agent integrations, GitHub Copilot coupling — REJECTED (dropped from the core)
+- **Source:** OpenCode research §5 Drop #4, §2.10 (bloat inventory), §4
+  (image/video generation tools, artifacts, voice site routes); plan §1.2
+  (non-goals). Extract `D-33`.
+- **What it does.** Plain: generate images/video from the agent, render
+  LaTeX/Mermaid diagrams in the TUI, a voice orb on a website, Slack/GitHub-
+  agent integrations, and coupling to GitHub Copilot — features that are not
+  "edit code, run shell, search the web". Technical: in-core media tools and
+  integrations that inflate the tool schema the model must read on every
+  step (token cost) and the binary (size cost). Voice in the reference is
+  exposed only as website routes (answer, capabilities, speech,
+  transcribe), not as a core CLI feature — DefterCode's voice is a new build
+  (DF-3.01–DF-3.03), not a copy of this.
+- **Why rejected:** they inflate the tool schema the model must read on every
+  step (token cost) and the binary (size cost), for work outside the brief.
+- **When scheduled:** never as core tools. (Voice as a *gateway/TUI surface*
+  is DF-3.01–DF-3.03; Slack as a *gateway* is DF-2.07 — those are different
+  items with their own schedules. This item is the in-core media/integration
+  tools, which are rejected.)
+- **Implementation details.** *Where it fits:* nowhere in `defter-core`'s
+  tool registry. *Must NOT break:* the tool-schema token budget
+  (model-conditional tool placement + output bounding, Phase 1); the ≤15 MB
+  binary target.
+- **Handoff notes.** The `question` tool, `task` subagent, MCP client, web
+  fetch/search and git tools are the Phase 1 tool set — this item is
+  everything beyond them. Read first: OpenCode research §5 Drop #4, §2.10.
+- **Status:** **REJECTED** — dropped from the core. Reason: not "edit code,
+  run shell, search the web"; inflates tool-schema tokens and binary size.
+
+### DF-6.10 — Mandatory Bun/TS server + Effect monorepo, v1 shims, simulation/lab/session-ui/nav-menus, VS Code extension as a first-class surface, per-provider SDKs beyond the generic route, 20-language docs — REJECTED (architecture/bloat, not features to build)
+- **Source:** OpenCode research §5 Drop #2 + "More to drop / simplify",
+  §2.1, §2.3; plan §1.2, §2.1. Extract `D-34`.
+- **What it does.** Plain: the reference's implementation shape — a
+  mandatory background server (Bun/TypeScript, 33 packages, ~1.3M lines TS,
+  Effect 4.1.0, 20+ patched dependencies, Turbo, SDK codegen), v1
+  compatibility shims, simulation/lab/session-ui/nav-menus packages, a
+  first-class VS Code extension, a hand-rolled SDK per provider, and
+  documentation in ~20 languages. Technical: a server-first architecture
+  with a mandatory daemon the client cannot run without.
+- **Why rejected:** a Rust binary does not need a TS server beside it (note:
+  the reference's own Rust client still needs one — that is the dependency
+  DefterCode must not inherit). The lean shape is one process, one binary,
+  `defter-core` UI-free, with a thin trait + JSON protocol (the driver
+  protocol) instead of a mandatory daemon. ACP is enough for editor
+  integration; the VS Code extension is not a first-class surface. Providers
+  go through the generic OpenAI-compatible route (plus the two curated
+  surfaces: OpenAI-compatible and Anthropic Messages) — everything else via
+  the generic route. Docs ship in English, one README.
+- **When scheduled:** never.
+- **Implementation details.** *Where it fits:* nowhere. The replacement
+  shapes are Phase 1: one binary, thin surfaces over `defter-core`, the
+  frozen driver protocol, ACP for editor clients. *Must NOT break:* the
+  one-binary / ≤15 MB target; the frozen driver protocol.
+- **Handoff notes.** Keep the *ideas* (one typed protocol, many front-ends —
+  but in-process, not a daemon; encode-once fan-out event feed; durable inbox
+  + one-step-one-LLM-call + write-ahead execution claim; policy permissions
+  as data; model-conditional tool placement + output bounding) — those are
+  Phase 1 keeps (OpenCode research §5 Keep), not this item. Read first:
+  OpenCode research §5.
+- **Status:** **REJECTED** — never (architecture/bloat). Reason: the
+  mandatory server + monorepo is the bloat DefterCode exists to avoid; the
+  lean Rust shape replaces it.
+
+### DF-6.11 — Multiplexer (herdr-style terminal multiplexer) — REJECTED
+- **Source:** Plan §1.2 ("Not a multiplexer"); Rust research §1.1 (herdr
+  row — "Do not build a multiplexer. But note the interface lesson: a
+  socket/CLI API so *other agents* can drive sessions is exactly the
+  Jarvis-driver mode (§4)"). Extract `D-37`.
+- **What it does.** Plain: a persistent, agent-aware terminal multiplexer
+  (tmux-style) that runs other coding agents unmodified, with panes and a
+  socket/CLI API. Technical: a multiplexer process hosting other agents'
+  sessions.
+- **Why rejected:** DefterCode is a coding agent, not a runtime for other
+  coding agents. The interface lesson is kept (the driver protocol lets
+  other agents drive DefterCode's sessions) — the multiplexer itself is not
+  built.
+- **When scheduled:** never.
+- **Implementation details.** *Where it fits:* nowhere. *Must NOT break:*
+  the one-binary shape; the driver protocol (which is the kept lesson).
+- **Handoff notes.** Read first: Rust research §1.1 (herdr row).
+- **Status:** **REJECTED** — non-goal. Reason: not a multiplexer; the driver
+  protocol is the kept interface lesson.
+
+### DF-6.12 — Prompt-cache parity fork (the ~26% saving) — REJECTED as a budget line
+- **Source:** Hermes research §1.2 (cache parity: same-model fork reuses
+  the parent's cached system prompt unchanged, claimed ~26% end-to-end cost
+  reduction on Sonnet 4.5), §6 M12, §8 Drop ("The 26% cache-parity saving as
+  a budget line — provider-specific, not transferable"); plan §3.1 (fork
+  rules — digest, not full transcript). Extract `D-38`.
+- **What it does.** Plain: make the background review fork byte-identical to
+  the parent's prompt/tools so the provider's prompt cache is reused, saving
+  ~26% of the review cost. Technical: cache parity — the fork reuses the
+  parent's cached system prompt unchanged, so the provider does not
+  re-charge for it.
+- **Why rejected (as a design/budget line):** provider-specific (Anthropic
+  prompt caching + byte-identical `tools[]`); a different-model fork loses
+  it entirely; on an OpenAI-compatible endpoint cache behaviour is
+  provider-defined and unbudgeted. The real saving in DefterCode is
+  structural: the fork gets a digest, not the full transcript (24-message
+  tail / structured trace), and the system prompt is frozen per session (the
+  frozen-system-prompt-per-session invariant — apply that invariant, it is
+  provider-independent).
+- **When scheduled:** never as a budgeted mechanism. (The
+  frozen-system-prompt-per-session invariant is Phase 1, in the prompt
+  builder — that is not this item.)
+- **Implementation details.** *Where it fits:* nowhere as a mechanism.
+  DF-2.01's fork uses one path, digest always, with the `partial_context`
+  flag if anything was omitted. *Must NOT break:* the digest-always fork
+  design (DF-2.01); the frozen prompt invariant.
+- **Handoff notes.** Do not budget for 26% anywhere. Read first: Hermes
+  research §1.2 and §6 M12.
+- **Status:** **REJECTED** — never as a budget line. Reason:
+  Anthropic-specific, not transferable to an OpenAI-compatible endpoint.
+  (The underlying frozen-prompt invariant is kept in Phase 1.)
+
+### DF-6.13 — Convergence detection *as a Hermes feature* — REJECTED as an attribution (build it fresh instead)
+- **Source:** Hermes research §5.3 ("Convergence detection — claimed, **not
+  found in code**"), §8 Drop, §11; plan §3.4 Guard 3 ("Convergence stop rule
+  (DefterCode's own design, not a reference fact)"). Extract `D-39`.
+- **What it does.** Plain: (claimed) a state machine monitoring capability
+  deltas and terminating a learning run on plateau/oscillation. Technical:
+  a stop rule for learning/evolution runs.
+- **Why rejected as an attribution:** the Hermes track searched
+  `background_review.py`, `curator.py`, `review_signals.py`,
+  `turn_finalizer.py`, `skill_usage.py` — **not found**. Closest are
+  usage-decay and the 3-attempt requeue. Do not import "convergence
+  detection" as a Hermes fact. Build it in DefterCode as a new, named
+  mechanism: stop a learning/evolution run early on N consecutive
+  noise-discards or oscillation (A improves, B reverts A, A improves again).
+- **When scheduled:** the *fresh build* is DF-2.02 (Phase 2, slice 2.2).
+  This entry exists only to stop anyone attributing it to Hermes.
+- **Implementation details.** *Where it fits:* DF-2.02. *Must NOT break:*
+  clean-room attribution (do not cite it as Hermes behaviour).
+- **Handoff notes.** Read first: Hermes research §5.3 and §11.
+- **Status:** **REJECTED** — as a Hermes attribution. Reason: not found in
+  the reference code. The fresh DefterCode stop rule is DF-2.02 (deferred,
+  Phase 2).
+
+---
+
+## §7 — Phase 1 follow-ups, limits & benchmark work
+
+These are not deferred *features* — they are known limits of Phase 0/1, work
+that is blocked on a decision or a key, and benchmark comparators not yet run.
+They are recorded here because Peter's instruction was "all features and items
+deferred for later build", and these are the items a later session would
+otherwise lose. Each one names its unblock condition.
+
+### 7A — Seed / Phase 0 limits
+
+### DF-7.01 — aarch64-musl build (cross-compile target) — unscheduled
+- **Source:** `docs/phase0/INTEGRATION.md` (known limits); plan §5 Phase 0.
+  Extract `A1`.
+- **What it does.** Plain: ship a DefterCode binary that runs on ARM64
+  Linux (aarch64) machines, not just x86_64. Technical: a
+  `aarch64-unknown-linux-musl` release target in the build, with the same CI
+  steps (fmt/clippy/tests/binary-strings) run against it.
+- **Why deferred:** the host `ld` rejects `--fix-cortex-a53-843419`, so the
+  aarch64-musl link fails on this box. It is an environment limit, not a
+  design gap — the target was never a Phase 0 exit criterion.
+- **When scheduled:** unscheduled (no phase assigned; needs a working
+  cross-link on this box or a different build machine).
+- **Implementation details.** *Where it fits:* build/packaging
+  (`rust-toolchain.toml` targets, CI). *Build order:* (1) get a working
+  aarch64-musl link (cross toolchain or aarch64 runner); (2) add the target
+  to CI; (3) verify the binary-strings gate on the aarch64 binary.
+  *Dependencies:* aarch64-musl target + linker. *Tests + acceptance:* the
+  aarch64 binary builds, passes the binary-strings gate, and runs the TUI
+  smoke test. *Must NOT break:* the x86_64-musl release (the primary
+  target).
+- **Handoff notes.** Already done: x86_64-musl release build green (Phase 0
+  verification). Read first: `docs/phase0/INTEGRATION.md`. Open questions:
+  which machine/toolchain provides the link.
+- **Status:** deferred — unscheduled (environment-gated).
+
+### DF-7.02 — MIT licence confirmation (LICENSE file is MIT; Peter to confirm)
+- **Source:** `docs/phase0/INTEGRATION.md` (known limits); plan §1.3
+  (clean-room default). Extract `A2`.
+- **What it does.** Plain: settle, once, that DefterCode ships under the MIT
+  licence ("Defter Technologies 2026") — so the licence file, the README,
+  and any future distribution all agree. Technical: a one-line decision
+  recorded in this repo (and in the plan) — no code change unless the licence
+  changes.
+- **Why deferred:** the plan's clean-room default is MIT, the LICENSE file
+  is already MIT, but Peter has not confirmed it. It was a Phase 0 exit
+  item and is still open.
+- **When scheduled:** Phase 0 exit — overdue; settle at the next Peter
+  check-in (no phase work depends on it, but nothing should be distributed
+  under a licence Peter has not confirmed).
+- **Implementation details.** *Where it fits:* repo root (`LICENSE`,
+  README licence line). *Build order:* (1) Peter confirms MIT (or names
+  another licence); (2) record the decision in the plan and in
+  `docs/phase0/INTEGRATION.md`; (3) if the licence changes, update LICENSE
+  + README + `cargo deny` config. *Tests + acceptance:* the LICENSE file,
+  the README, and `cargo deny` all agree with the confirmed licence.
+  *Must NOT break:* the clean-room rule (the licence choice does not change
+  the no-copied-code rule).
+- **Handoff notes.** Already done: LICENSE file written (MIT, Defter
+  Technologies 2026). Read first: plan §1.3. Open questions: Peter's
+  confirmation — the only open question.
+- **Status:** deferred — decision pending (Peter).
+
+### DF-7.03 — GitHub Actions CI (remote CI on the repo) — Phase 1 follow-up
+- **Source:** `docs/phase0/INTEGRATION.md` (known limits); plan §5 slice
+  0.2. Extract `A3`.
+- **What it does.** Plain: run the same checks as `./scripts/ci.sh`
+  automatically on every push to GitHub, so a broken commit is caught
+  remotely instead of only on this box. Technical: a GitHub Actions workflow
+  (`.github/workflows/ci.yml`) that runs fmt, clippy, the clean-room grep,
+  audit/deny, tests, the TUI smoke test, and the binary-strings gate on the
+  musl release build.
+- **Why deferred:** there was no remote repo when Phase 0 ran (the repo was
+  created 3 Dec 2026 ~14:47 WAT and pushed ~14:56 WAT); the local script
+  *is* the CI until a remote exists. Now that the remote exists, the
+  workflow is a Phase 1 follow-up.
+- **When scheduled:** Phase 1 follow-up (no slice number; do it when the
+  Phase 1 coordinator lands the next milestone).
+- **Implementation details.** *Where it fits:* `.github/workflows/ci.yml`
+  (new file) + `scripts/ci.sh` (the workflow calls the same script — one
+  source of truth, not two). *Build order:* (1) workflow that checks out
+  the repo, installs the pinned Rust toolchain + musl target, and runs
+  `./scripts/ci.sh`; (2) a passing run on `main`/`master`; (3) branch
+  protection (optional — Peter's call). *Dependencies:* GitHub Actions
+  runners with the musl target available. *Tests + acceptance:* a push
+  runs the workflow green; a deliberately broken commit (e.g. a clean-room
+  grep hit in a test file) fails the workflow. *Must NOT break:* the local
+  script remains the authority — the workflow must not drift from it.
+- **Handoff notes.** Already done: `./scripts/ci.sh` (local CI, passing).
+  Read first: `docs/phase0/INTEGRATION.md`, plan §5 slice 0.2. Open
+  questions: whether to add branch protection (Peter's call).
+- **Status:** deferred — Phase 1 follow-up.
+
+### DF-7.04 — Seed eval expansion (3 → 15–30 evals per skill) + baseline numbers
+- **Source:** `seed/SEED.md`; `docs/phase0/INTEGRATION.md` (known limits:
+  "seed evals 3 per skill not 15–30, no baseline numbers"); plan §3.4, §5
+  Phase 2 (eval sets 15–30 per skill). Extract `A4` + `A5`.
+- **What it does.** Plain: the approved seed has 10 skills with only 3
+  test prompts each (30 evals) — grow each skill to 15–30 test prompts, and
+  record the starting scores (baselines) before any learning run, so later
+  improvements are measured against a known starting point. Technical: eval
+  sets under `evals/<version>/`, 15–30 prompts per skill (the GEPA
+  reference default is 20), each with a validator and ground truth; a
+  baseline run of the frozen evaluator (DF-2.02) over the expanded sets,
+  recorded with the evaluator version. The mined benchmarks from DF-2.10
+  are one source of the extra prompts; human-written prompts are the other.
+  Datasets grow only by mined failures with provenance — never by synthetic
+  data alone (DF-2.10).
+- **Why deferred:** Phase 0 shipped the minimum viable seed (3/skill) so
+  the learning loop had an approved target to optimise toward; the expansion
+  needs the frozen evaluator (DF-2.02) and the mining path (DF-2.10) to
+  land the extra prompts safely. Seed v1 was approved 3 Dec 2026 ~14:53 WAT
+  as-is (10 skills, 30 evals) — the expansion is a seed change and needs
+  human approval when it lands.
+- **When scheduled:** Phase 2, with DF-2.02 (slice 2.2) and DF-2.10.
+- **Implementation details.**
+  - *Where it fits:* `evals/<version>/` + `seed/` (seed-manifest.json
+    version bump) + `defter-core` `eval/`.
+  - *Build order:* (1) DF-2.02 (frozen evaluator) lands; (2) expand each
+    skill to 15–30 prompts (mined + human-written, with provenance);
+    (3) baseline run, recorded with the evaluator version; (4) human
+    approval of the expanded seed (a seed change).
+  - *Dependencies/crates:* Phase 1 stack only.
+  - *Config surface:* eval-set version (human-approved bump). No secrets.
+  - *Tests + acceptance:* count test (every skill has 15–30 evals);
+    provenance test (every eval traces to a source — mined session id or
+    human author); baseline test (a baseline score exists for every skill
+    before any learning run). Acceptance: the expanded seed is approved and
+    baselined; no learning run starts without a baseline.
+  - *Must NOT break:* the shared guardrails, plus: the expansion is a seed
+    change (human approval); no synthetic-only eval data.
+- **Handoff notes.** Already done: seed v1 approved (10 skills, 30 evals).
+  Read first: `seed/SEED.md`, plan §3.4. Open questions: the exact per-skill
+  count (15–30 range; the GEPA default is 20).
+- **Status:** deferred — Phase 2, with DF-2.02/DF-2.10.
+
+### DF-7.05 — Yanked-crate coverage in `cargo audit` (full check, not `--no-yanked`)
+- **Source:** `docs/phase0/INTEGRATION.md`; `scripts/ci.sh` (the
+  `--no-yanked` workaround). Extract `A6`.
+- **What it does.** Plain: make the dependency security check complete —
+  right now it skips the "yanked crate" check because that check times out
+  on this box's network path. Technical: `cargo audit` without `--no-yanked`
+  (full advisory + yanked coverage); yanked coverage currently comes from
+  `cargo deny check` (advisories), which passed.
+- **Why deferred:** the yanked registry check times out on this egress (210
+  "request could not be completed in the allotted timeframe" errors on two
+  full runs, 3 Dec 2026). It is an environment limit, not a code gap.
+- **When scheduled:** unscheduled — environment-gated (retry when the
+  egress path or the registry behaviour changes; re-measure, do not assume).
+- **Implementation details.** *Where it fits:* `scripts/ci.sh` (remove the
+  `--no-yanked` flag) + CI. *Build order:* (1) retry a full `cargo audit`
+  run; (2) if it completes in reasonable time, drop the flag; (3) if it
+  still times out, keep the workaround and re-measure later. *Tests +
+  acceptance:* a full `cargo audit` run completes and passes in CI.
+  *Must NOT break:* `cargo deny` remains the advisory backstop until the
+  full audit works.
+- **Handoff notes.** Already done: the workaround is in CI and documented
+  in the script. Read first: `scripts/ci.sh`. Open questions: none — a
+  retry, not a design.
+- **Status:** deferred — unscheduled (environment-gated).
+
+### DF-7.06 — Full `defter seed verify` (the complete check, not the stub)
+- **Source:** Plan §5 Phase 2 (slice 2.2: "`seed verify` ships *with* this
+  phase"); `docs/phase0/INTEGRATION.md`. Extract `A7`.
+- **What it does.** Plain: a command that checks the seed artefact (skills +
+  evals + manifest) against the approved hash and reports any tampering or
+  drift — the check the learning loop runs before it trusts the seed.
+  Technical: `defter seed verify` — full check (hash the seed artefact,
+  compare to the approved manifest, verify eval counts and skill caps).
+  Only a stub exists in Phase 0/1.
+- **Why deferred:** it is part of DF-2.02 (slice 2.2) — the full check needs
+  the frozen evaluator and the versioned eval sets to exist.
+- **When scheduled:** Phase 2, slice 2.2, with DF-2.02.
+- **Implementation details.** *Where it fits:* `defter-core` `eval/` +
+  the `defter seed verify` CLI (the stub is replaced, not duplicated).
+  *Build order:* DF-2.02 first (evaluator pinning + eval sets); then the
+  full verify (hash + counts + caps). *Tests + acceptance:* tamper test (a
+  changed skill file fails loudly); count test (a skill below the eval
+  minimum fails). Acceptance: a learning run refuses to start on a failed
+  verify. *Must NOT break:* the shared guardrails.
+- **Handoff notes.** Already done: the stub. Read first: plan §3.4, DF-2.02.
+- **Status:** deferred — Phase 2, slice 2.2 (with DF-2.02).
+
+### DF-7.07 — Container engine / musl-gcc (for the musl release build)
+- **Source:** `docs/phase0/INTEGRATION.md` (known limits: "no container
+  engine/musl-gcc"); plan §5 Phase 0. Extract `A8`.
+- **What it does.** Plain: a reliable way to build the static musl release
+  binary on this box — currently there is no container engine and no
+  musl-gcc, so the musl build depends on the Rust target + linker working
+  as-is. Technical: a container engine (or a musl-gcc toolchain) that can
+  produce the `x86_64-unknown-linux-musl` release binary reproducibly.
+- **Why deferred:** triggered by Phase 1 slice 1.3 (tools) — the note in the
+  extract says it is "triggered by Phase 1 slice 1.3", i.e. the need arises
+  when the tool set grows. It is an environment gap, not a feature.
+- **When scheduled:** when Phase 1 slice 1.3 (or the next slice that needs
+  it) hits the limit — treat as a Phase 1 follow-up, environment-gated.
+- **Implementation details.** *Where it fits:* build/packaging (CI +
+  toolchain). *Build order:* (1) pick the route (container engine vs
+  musl-gcc); (2) prove a reproducible musl build; (3) record it in
+  `WORKSPACE.md`/CI docs. *Tests + acceptance:* the musl release binary
+  builds reproducibly and passes the binary-strings gate. *Must NOT break:*
+  the existing x86_64-musl build.
+- **Handoff notes.** Already done: the musl release build works today
+  (Phase 0 verification). Read first: `docs/phase0/INTEGRATION.md`. Open
+  questions: which route (container vs musl-gcc).
+- **Status:** deferred — Phase 1 follow-up, environment-gated.
+
+### DF-7.08 — Interactive TUI quit-key check (unverified QA item)
+- **Source:** `docs/phase0/INTEGRATION.md`; Phase 0 verification notes.
+  Extract `A9`.
+- **What it does.** Plain: confirm by hand that the TUI quits cleanly on
+  its quit key (and that no other key quits it by accident) — a QA check
+  that was never run interactively. Technical: an interactive check of the
+  TUI keymap (quit key, no accidental quit, clean terminal restore on exit).
+- **Why deferred:** the TUI smoke test (`--smoke-test`, no TTY) covers
+  startup, not interactive keys. It is unscheduled QA, not a build item.
+- **When scheduled:** unscheduled QA — run at the next interactive TUI
+  check (Phase 1 slice 1.2 follow-up).
+- **Implementation details.** *Where it fits:* TUI keymap (`defter-tui`) +
+  QA notes. *Tests + acceptance:* a human (or a PTY harness) presses the
+  quit key and the TUI exits cleanly with the terminal restored; other keys
+  do not quit. *Must NOT break:* nothing — QA only.
+- **Handoff notes.** Already done: the no-TTY smoke test passes. Read
+  first: `docs/phase0/INTEGRATION.md`. Open questions: none.
+- **Status:** deferred — unscheduled QA.
+
+### DF-7.09 — Stable-tier token budget (set from the first benchmark's measurement, not guessed)
+- **Source:** Prompt comparison `PROMPT_COMPARE.md` §3 (design) and §4
+  (decisions — decision 5). Extract `P-3`.
+- **What it does.** Plain: a budget for how many tokens the stable,
+  always-loaded part of the prompt may use — set from a real measurement of
+  the first build, not from a guess. Technical: the Tier 1 (frozen prompt) +
+  Tier 2 (repo instruction files) token budget, derived from the Phase 1
+  benchmark's first-request token split (DF-7.16): measure the split, then
+  set the stable-tier budget from that measurement. The comparison's design
+  keeps the prompt's static/dynamic cache boundary explicit (what is cached
+  vs what changes per turn) so the budget is enforceable.
+- **Why deferred:** Peter approved the recommendation on 3 December 2026
+  ~18:39 WAT (decision 5): measure the first build's first-request split in
+  the Phase 1 benchmark, then set the budget from that measurement. There is
+  no measurement yet, so there is no budget yet.
+- **When scheduled:** after the first benchmark (Phase 1 slice 1.8) — the
+  budget is set from its measurement, then recorded here and in the prompt
+  builder.
+- **Implementation details.**
+  - *Where it fits:* `defter-core` — prompt builder (budget enforcement) +
+    the benchmark report (DF-7.16).
+  - *Build order:* (1) first benchmark measures the first-request split;
+    (2) set the stable-tier budget from the measurement; (3) enforce it in
+    the prompt builder (a prompt over budget fails loudly at build time,
+    never silently truncates).
+  - *Dependencies/crates:* Phase 1 stack only.
+  - *Config surface:* the budget number (recorded, versioned with the
+    prompt). No secrets.
+  - *Tests + acceptance:* measurement test (the benchmark reports the
+    split); enforcement test (a prompt over budget is refused, not
+    truncated). Acceptance: the budget exists, is derived from a real
+    measurement, and is enforced.
+  - *Must NOT break:* the shared guardrails, plus: no silent truncation —
+    a digest must record what was omitted (DF-2.01's rule applies to the
+    prompt too).
+- **Handoff notes.** Already done: nothing — no measurement yet. Read
+  first: `PROMPT_COMPARE.md` §3–§4; plan §5 slice 1.8. Open questions: the
+  number itself (the benchmark decides).
+- **Status:** deferred — after the first benchmark (Peter approved the
+  recommendation, 3 Dec 2026 ~18:39 WAT).
+
+### 7B — Codex helper (Codex as a second coder — what DefterCode does NOT yet do)
+
+### DF-7.10 — First live Codex run on Muse (blocked on the Meta Model API key)
+- **Source:** `~/workspace/custom-skills/codex-helper/SKILL.md`; the Codex
+  helper state (2 Dec 2026). Extract `B1`.
+- **What it does.** Plain: prove Codex actually runs with a Muse model
+  behind it, by doing one real task end-to-end — so the Codex helper stops
+  being a config file and becomes a working second coder. Technical: Codex
+  CLI 0.164.0-alpha.9 at `/opt/hatch-image/bin/codex`, custom model provider
+  `meta` in `~/.codex/config.toml` (base URL `https://api.meta.ai/v1`,
+  `env_key = "META_MODEL_API_KEY"`, `wire_api = "responses"`, default model
+  `muse-wonder-1.0`, Spark via `muse-spark-1.3`), runner
+  `~/workspace/custom-skills/codex-helper/bin/run-codex-meta.py`. The runner's
+  surrogate fetch returned HTTP 403 at the time — an open question remains
+  whether that is just "no credential yet" or a real sandbox-policy block.
+- **Why deferred (blocked):** no Meta Model API key on file — the secure
+  form sent 2 Dec 2026 ~10:53 WAT was never completed, and no live
+  Codex-on-Muse run has ever been made. The same key also unblocks Mode A
+  (DF-7.15's dependency) — one key, two unblocks.
+- **When scheduled:** unscheduled — blocked on Peter entering the key via
+  the Secure Vault flow (never in chat). The Secure Vault flow was sent
+  3 Dec 2026 ~14:07 WAT (connector `custom.meta-model-api`, host
+  `api.meta.ai`, bearer header); key not yet entered as of 3 Dec evening.
+- **Implementation details.**
+  - *Where it fits:* the Codex helper skill (not DefterCode itself) — but
+    the result decides whether Codex is a usable benchmark comparator
+    (DF-7.15) and a second-opinion coder for DefterCode work.
+  - *Build order:* (1) Peter enters the key via Secure Vault; (2) run the
+    runner on a trivial task; (3) record whether the 403 was credential-only
+    or a sandbox-policy block.
+  - *Dependencies:* the Meta Model API key (Peter's step only — Jarvis
+    never runs `codex login` itself).
+  - *Tests + acceptance:* one real task completes through Codex on a Muse
+    model, with tokens logged. Acceptance: a live run, or a confirmed
+    sandbox-policy block (either answer closes the open question).
+  - *Must NOT break:* the credential rules (key via Secure Vault only,
+    never in chat, never in a file).
+- **Handoff notes.** Already done: config written 2 Dec 2026 ~11:00 WAT;
+  runner written; no-login path verified in design (not live). Read first:
+  `~/workspace/custom-skills/codex-helper/SKILL.md`. Open questions: the
+  403 — credential-only or sandbox-policy block (the live run answers it).
+- **Status:** deferred — blocked on Peter's key (Secure Vault flow sent
+  3 Dec 2026 ~14:07 WAT, not completed).
+
+### DF-7.11 — Codex auth-probe behaviour with a custom provider (follows DF-7.10)
+- **Source:** `~/workspace/custom-skills/codex-helper/SKILL.md`. Extract `B2`.
+- **What it does.** Plain: work out exactly how Codex behaves when it is
+  pointed at a custom provider instead of its own login — what it asks for,
+  what it caches, what fails — so the helper can drive it reliably.
+  Technical: probe the auth flow (token handling, provider routing, error
+  surfaces) with the custom `meta` provider configured.
+- **Why deferred:** blocked on DF-7.10 (no key, no live run to probe).
+- **When scheduled:** with DF-7.10 (same unblock).
+- **Implementation details.** *Where it fits:* the Codex helper skill.
+  *Build order:* DF-7.10 first, then the probe, then record the behaviour
+  in the skill. *Tests + acceptance:* the probe's findings are written into
+  the skill (auth behaviour documented, not guessed). *Must NOT break:* the
+  credential rules.
+- **Handoff notes.** Already done: nothing live. Read first: the Codex
+  helper skill.
+- **Status:** deferred — blocked on DF-7.10.
+
+### DF-7.12 — Codex builder mode (Codex writes code, Jarvis verifies) — proposed, per-task approval
+- **Source:** `~/workspace/custom-skills/codex-helper/SKILL.md` (default use
+  is Gstack /codex read-only second opinion). Extract `B3`.
+- **What it does.** Plain: let Codex write code (not just review it) — one
+  slice at a time, in its own staging directory, with Jarvis verifying
+  (tests + review) before anything lands. Technical: builder use of the
+  Codex CLI, one slice per invocation, staging directory isolated, Jarvis
+  verification before landing — the same discipline as any other builder
+  agent (Peter's standing rule: clear brief, own staging directory, no
+  shared writable resource).
+- **Why deferred:** proposed, per-task approval. Default Codex use is
+  read-only second opinion (review / challenge / consult), verbatim output +
+  one synthesis line. Builder use needs Peter's explicit approval per task,
+  and it needs DF-7.10 (a working Codex run) first.
+- **When scheduled:** unscheduled — proposed, per-task approval, after
+  DF-7.10.
+- **Implementation details.** *Where it fits:* the Codex helper skill +
+  the task's staging directory. *Build order:* DF-7.10 first; then one
+  approved slice as a trial; then record the verdict. *Tests + acceptance:*
+  the trial slice lands only after Jarvis's verification (tests + review).
+  *Must NOT break:* the standing fan-out rules (own staging directory, no
+  shared writable resource, serialise shared jobs).
+- **Handoff notes.** Already done: the skill documents the default
+  (read-only) use. Read first: the Codex helper skill. Open questions:
+  which task is the trial slice (Peter decides per task).
+- **Status:** proposed — unscheduled, per-task approval, after DF-7.10.
+
+### DF-7.13 — Codex model catalog (which models Codex can use, and at what cost)
+- **Source:** `~/workspace/custom-skills/codex-helper/SKILL.md`. Extract `B4`.
+- **What it does.** Plain: a list of the models Codex can actually call
+  through the configured provider, with their prices — so a task can pick
+  the right model instead of guessing. Technical: the model catalog for the
+  custom `meta` provider (model ids, context limits, input/output prices),
+  recorded in the skill.
+- **Why deferred:** proposed, conditional on DF-7.10 (the catalog is only
+  meaningful once a live run proves the provider route works).
+- **When scheduled:** unscheduled — conditional on DF-7.10.
+- **Implementation details.** *Where it fits:* the Codex helper skill
+  (a catalog section). *Build order:* DF-7.10 first, then enumerate the
+  catalog from the live provider, then record it. *Tests + acceptance:* the
+  catalog matches what the provider actually serves (no guessed entries).
+  *Must NOT break:* the credential rules.
+- **Handoff notes.** Already done: the config names `muse-wonder-1.0`
+  (default) and `muse-spark-1.3`. Read first: the Codex helper skill.
+- **Status:** proposed — unscheduled, conditional on DF-7.10.
+
+### DF-7.14 — Benchmark comparators: Codex, Claude Code, Muse harness (not yet run)
+- **Source:** Plan §7 (benchmarks); the 3 Dec 2026 ~18:18 WAT scope
+  expansion (the Phase 1 coordinator was told slice 1.8's first benchmark
+  must cover Codex, Claude Code, OpenCode, and the Muse coding harness —
+  not just OpenCode/Hermes as plan §7 originally listed). Extract `B5`.
+- **What it does.** Plain: run the first benchmark against the real
+  competition — Codex, Claude Code, OpenCode, and the Muse coding harness —
+  so the "as good as OpenCode/Codex?" question gets a measured answer
+  instead of an opinion. Technical: the same six metrics (DF-7.16) and the
+  same fairness rules (same machine/day/repo/task/model, 3 reps, cold vs
+  warm separate, no free-tier models, harness overhead separated from model
+  latency) applied to each comparator.
+- **Why deferred:** the comparators are not yet runnable in this
+  environment: Codex needs DF-7.10 (key); Claude Code was REA-dissected
+  (3 Dec 2026 ~18:59 WAT) but never executed; the Muse harness is Jarvis
+  itself (the benchmark must be designed so Jarvis does not grade his own
+  work — the frozen evaluator, DF-2.02, is the guard).
+- **When scheduled:** Phase 1, slice 1.8 (the first benchmark run) — the
+  comparator runs are part of that slice, not a separate phase.
+- **Implementation details.** *Where it fits:* `bench/` (comparator
+  configuration — already exempt from the clean-room source grep) + the
+  benchmark report. *Build order:* DF-7.10 first (Codex); then the
+  comparator runs in slice 1.8; then the gaps found become a prioritised
+  backlog in `PHASE1.md`. *Tests + acceptance:* same as DF-7.16 (the six
+  metrics, three reps each). Acceptance: a benchmark report with numbers
+  for every comparator, or an honest "could not run" per comparator with
+  the reason. *Must NOT break:* the fairness rules (plan §7.1) — a
+  benchmark that favours DefterCode is worse than no benchmark.
+- **Handoff notes.** Already done: OpenCode v2.4.4 and Hermes v0.23.6 are
+  the Phase 1 comparators in plan §7 (see DF-7.15); Claude Code REA
+  dissection is complete (3 Dec 2026 ~18:59 WAT). Read first: plan §7;
+  `CLAUDE_REA.md`. Open questions: how the Muse-harness comparator is
+  scored without self-grading (the frozen evaluator is the answer — decide
+  at slice 1.8 design time).
+- **Status:** deferred — Phase 1, slice 1.8 (part of the first benchmark).
+
+### 7C — Benchmarks (§7) + REA release gate (§8)
+
+### DF-7.15 — First benchmark run (Phase 1 slice 1.8) + OpenCode v2.4.4 / Hermes v0.23.6 comparators
+- **Source:** Plan §7 (benchmarks: §7.1 fairness rules, §7.2 six metrics);
+  Rust research §6 (benchmark definitions); OpenCode research §7 (release
+  sizes); REA probe research (OpenCode v2.4.4 is a Bun 1.3.9 standalone,
+  267 MB binary; Hermes v0.23.6 is source-only). Extract `C1` + `C2`.
+- **What it does.** Plain: measure DefterCode against OpenCode and Hermes
+  on the same tasks, on the same machine, and write down the numbers — so
+  "as good or better" becomes a claim with evidence. Technical: the first
+  benchmark run (Phase 1 slice 1.8) over the six metrics (DF-7.16), with
+  OpenCode v2.4.4 (pin: release published 2026-12-03T00:37:51Z, commit
+  `5b84793faccfc258d866080ae3d9bdc3586c6ae9`; Linux CLI tarball 131.0 MB) and
+  Hermes v0.23.6 (source tarball only — no binary to measure; the REA probe
+  adds nothing over `tar`+sha256) as the comparators. Fairness rules
+  (plan §7.1): same machine/day/repo/task/model, 3 reps, cold vs warm
+  separate, no free-tier models, harness overhead separated from model
+  latency.
+- **Why deferred:** Phase 1 slice 1.8 — the benchmark runs after the core
+  (slices 1.1–1.7) exists to be measured. The comparators are pinned to
+  v2.4.4 / v0.23.6, not `dev`.
+- **When scheduled:** Phase 1, slice 1.8.
+- **Implementation details.**
+  - *Where it fits:* `bench/` (benchmark harness + fixtures + comparator
+    configs) + the benchmark report (written to the repo/docs).
+  - *Build order:* (1) bench skeleton (Phase 0 — done); (2) the task set +
+    the six metrics (DF-7.16); (3) comparator runs (OpenCode, Hermes, plus
+    DF-7.14's Codex/Claude Code/Muse harness); (4) report + gaps backlog in
+    `PHASE1.md` (after the benchmark, keep building to close the gaps found
+    — ongoing work, not a one-off report).
+  - *Dependencies/crates:* bench harness (Phase 0 skeleton); the comparator
+    binaries (OpenCode v2.4.4 installed at `~/workspace/tools/opencode/`;
+    Hermes source on file).
+  - *Config surface:* the task set + metric definitions (versioned with the
+    benchmark report). No secrets.
+  - *Tests + acceptance:* three reps per metric; cold vs warm reported
+    separately; harness overhead reported separately from model latency.
+    Acceptance: a report with numbers for every metric and every runnable
+    comparator, and a prioritised gaps backlog.
+  - *Must NOT break:* the shared guardrails, plus: the fairness rules —
+    no free-tier models, same task/model/day.
+- **Handoff notes.** Already done: bench skeleton (Phase 0); OpenCode
+  v2.4.4 installed and its free-model test resolved (see §9); Hermes source
+  on file. Read first: plan §7; Rust research §6. Open questions: the task
+  set (decide at slice 1.8 design time).
+- **Status:** deferred — Phase 1, slice 1.8.
+
+### DF-7.16 — The six benchmark metrics (tool-call latency, load latency, memory, size, tokens, multi-turn chains)
+- **Source:** Plan §7.2; Rust research §6 (metric definitions + fairness
+  rules). Extract `C3`–`C8`.
+- **What it does.** Plain: six numbers that say whether DefterCode is
+  actually faster and cheaper than the competition — not one number, six,
+  because a harness can be fast to start and slow to work (or the reverse).
+  Technical: (1) tool-call latency — time from tool request to tool result;
+  (2) load latency to first frame — cold start to the first rendered TUI
+  frame; (3) memory during a long task — peak RSS over a sustained run;
+  (4) size on disk — the stripped release binary (target ≤15 MB Phase 1);
+  (5) tokens burned on the first request — the first-request token split
+  (feeds DF-7.09's stable-tier budget); (6) multi-turn chains on a real task
+  — turns/tool calls/tokens to complete a real multi-file task (the metric
+  DF-2.20's task graph must beat).
+- **Why deferred:** Phase 1 slice 1.8 — the metrics are defined, the
+  measurements run when the core exists.
+- **When scheduled:** Phase 1, slice 1.8 (with DF-7.15).
+- **Implementation details.**
+  - *Where it fits:* `bench/` (metric harnesses) + the benchmark report.
+  - *Build order:* define each metric's harness (Phase 0 skeleton exists);
+    run 3 reps each; report cold vs warm separately; report harness overhead
+    separately from model latency.
+  - *Dependencies/crates:* bench harness only.
+  - *Config surface:* the task set + metric definitions (versioned).
+    No secrets.
+  - *Tests + acceptance:* every metric has 3 reps, cold/warm split, and a
+    number — or an honest "could not measure" with the reason. Acceptance:
+    the report answers the six questions with numbers.
+  - *Must NOT break:* the fairness rules (plan §7.1).
+- **Handoff notes.** Already done: metric definitions (plan §7.2, Rust
+  research §6). Read first: plan §7. Open questions: the real task for
+  metric 6 (decide at slice 1.8 design time).
+- **Status:** deferred — Phase 1, slice 1.8.
+
+### DF-7.17 — REA release gate wired into CI (PIE on, full RELRO, zero key-shaped material, no extractable payload)
+- **Source:** Plan §8 (REA as a release gate); Claude REA `CLAUDE_REA.md` §9
+  (gate recommendations: add PIE-required, RPATH, zero key-shaped-material
+  checks); REA probe research (OpenCode v2.4.4: PIE and RELRO off, not
+  stripped, entire app extractable — 1,373 files / 146 MB; Claude Code CLI:
+  PIE off, RELRO full, not stripped; Claude Code Desktop: best-hardened
+  artefact in the programme — PIE on, RELRO on, stripped, but enabled RPATH
+  flagged). Extract `C9`.
+- **What it does.** Plain: before any release, automatically check that the
+  shipped binary is hardened and contains nothing it should not — so a
+  release can never ship with a private key or an extractable payload in it.
+  Technical: a CI gate (in `scripts/ci.sh` or as a release step) that
+  checks: PIE on, full RELRO, no RPATH, zero key-shaped material in the
+  binary, no extractable payload (the binary is a Rust binary, not a
+  bundled archive — the OpenCode/Claude Code failure mode is a Bun
+  standalone with 737 JS modules inside). The binary-strings step in CI is
+  the existing partial gate; this item extends it to the full hardening
+  checklist.
+- **Why deferred:** Phase 1 — the gate is wired when the release binary
+  exists to be gated (the Phase 0 CI already has the binary-strings step;
+  the hardening checks are the extension).
+- **When scheduled:** Phase 1 (with the release packaging; no slice number
+  — wire it when the first release binary is cut).
+- **Implementation details.**
+  - *Where it fits:* `scripts/ci.sh` (gate steps) + release packaging.
+  - *Build order:* (1) hardening checks (PIE, RELRO, RPATH) on the release
+    binary; (2) key-shaped-material scan (count-only, never reproduce a
+    hit); (3) extractable-payload check (the binary must not be a bundled
+    archive).
+  - *Dependencies/crates:* `binutils` (`strings`, `readelf`/`checksec`-style
+    checks).
+  - *Config surface:* none. No secrets.
+  - *Tests + acceptance:* a deliberately weakened binary (PIE off, or a
+    key-shaped string planted in a test fixture) fails the gate; the real
+    release binary passes. Acceptance: the gate runs in CI and blocks a bad
+    release.
+  - *Must NOT break:* the shared guardrails, plus: the gate must never
+    reproduce a key-shaped hit (count only).
+- **Handoff notes.** Already done: the binary-strings step in CI (Phase 0).
+  Read first: plan §8; `CLAUDE_REA.md` §9. Open questions: the exact
+  check tooling (decide at build time — `readelf` is available; a
+  `checksec`-style script may need writing).
+- **Status:** deferred — Phase 1 (release-gate extension).
+
+### DF-7.18 — Remaining OpenCode REA steps (JS-application analysis, Ghidra decompile, running the binary) — needs Peter's explicit go-ahead
+- **Source:** REA probe research `RESEARCH_REA_PROBE.md`; plan §8. Extract
+  `C10`.
+- **What it does.** Plain: finish dissecting the OpenCode binary with REA —
+  analyse the extracted JavaScript bundle, decompile the native parts, and
+  run the binary to see what it does — to import more features (feature-level
+  only) into DefterCode. Technical: `rea analyze-javascript-application` on
+  the extracted OpenCode bundle (1,373 files / 146 MB, already extracted in
+  the probe's staging), Ghidra decompile of the native parts, and a run of
+  the OpenCode binary from that staging.
+- **Why deferred (blocked, then unblocked):** needed Peter's explicit
+  go-ahead in plain words before retry. **UPDATE 3 Dec 2026 ~19:56 WAT:
+  go-ahead given** — Peter's blanket REA approval covers these steps
+  (running/installing downloaded artefacts, Ghidra decompile, `rea
+  analyze-javascript-application`) for Claude Code, Muse, Codex, OpenCode
+  and T3; approval by default for REA on these five is ON. A follow-up REA
+  agent was dispatched (staging `~/workspace/scratch/
+  deftercode-rea-followup-2026-12-03/`, deliverable `REA_FOLLOWUP.md`).
+  The probe's staging artefacts sit untouched in `agent-rea-probe/`
+  staging. This is not a DefterCode dependency — the benchmark (DF-7.15)
+  and the build do not wait for it.
+- **When scheduled:** was unscheduled (blocked on the go-ahead); now
+  unblocked — the follow-up REA agent is running it. The same blanket
+  approval covers `rea analyze-javascript-application` on the Claude Code
+  extracted `.asar` bundles (see §9 — Claude Code REA dissection is
+  otherwise complete). For any comparator outside these five, the old rule
+  still holds: withheld REA steps need Peter's explicit go-ahead in plain
+  words first (repo `AGENTS.md` §4).
+- **Implementation details.** *Where it fits:* the REA probe staging
+  (`agent-rea-probe/`), not this repo. *Build order:* (1) Peter's go-ahead;
+  (2) JS-application analysis; (3) Ghidra decompile (low value — the binary
+  is mostly JS); (4) run the binary. *Tests + acceptance:* findings written
+  up feature-level only (no copied code/prompts) and filed here or in the
+  plan. Any feature later implemented from those findings is built from the
+  behaviour spec and tests under the standing from-scratch rule. *Must NOT break:* the clean-room rule (feature-level only); the
+  REA default budgets fail above 64 MB (`--max-file-bytes`/`--block-size`
+  must be raised for this binary).
+- **Handoff notes.** Already done: the extraction (1,373 files / 146 MB),
+  the string/host survey (1.5M strings, 180 distinct https hosts, no
+  dedicated telemetry host observed, 1 private-key-shaped text hit by count
+  only, not reproduced). Read first: `RESEARCH_REA_PROBE.md`. Open
+  questions: Peter's go-ahead — the only blocker.
+- **Status:** deferred — go-ahead given 3 Dec 2026 ~19:56 WAT (blanket
+  approval for REA on Claude Code, Muse, Codex, OpenCode, T3); follow-up REA
+  agent in flight; not a DefterCode dependency. Update this entry with the
+  follow-up's findings when `REA_FOLLOWUP.md` lands.
+
+### DF-7.19 — Standalone provider key (Meta Model API) — Mode A unblock
+- **Source:** Plan §9.2 decision 1; the Phase 1 coordinator brief.
+  (Recorded here because it is the single unblock for Mode A and for
+  DF-7.10.)
+- **What it does.** Plain: the key that lets DefterCode talk to a model on
+  its own (Mode A) — without it, DefterCode only works in Jarvis-driver
+  mode (Mode B), where Jarvis does the reasoning. Technical: a Meta Model
+  API key (approved by Peter as the standalone provider key), configured as
+  the Mode A provider (base URL `https://api.meta.ai/v1`, bearer header),
+  stored via the Secure Vault flow (connector `custom.meta-model-api`, host
+  `api.meta.ai`). Paid Spark is $1.25 / 1M in, $4.25 / 1M out (same as the
+  Meta Model API Spark price — verified 3 Dec 2026).
+- **Why deferred (blocked):** the Secure Vault flow was sent 3 Dec 2026
+  ~14:07 WAT; the key has not been entered (as of 3 Dec evening). Mode A is
+  blocked until it is.
+- **When scheduled:** unscheduled — blocked on Peter entering the key via
+  Secure Vault (never in chat). The Phase 1 coordinator was told: build
+  everything else, stub the provider with the raw-reqwest fallback and the
+  `LlmProvider` trait, report Mode A as BLOCKED pending the key — do not
+  fake a Mode A end-to-end run.
+- **Implementation details.** *Where it fits:* Mode A provider config
+  (`config.toml` provider rows: base URL + key + model ID). *Build order:*
+  (1) Peter enters the key; (2) provider smoke test (one real call, tokens
+  logged); (3) Mode A end-to-end run. *Tests + acceptance:* a real Mode A
+  call completes; the key never appears in a file, a log, or chat.
+  *Must NOT break:* the credential rules (Secure Vault only); the
+  Jarvis-driver fail-closed rule (Mode B works without this key).
+- **Handoff notes.** Already done: the provider trait + raw-reqwest
+  fallback (Phase 1 slice 1.1). Read first: plan §4 (Modes A/B), §9.2
+  decision 1. Open questions: none — the key is the only blocker.
+- **Status:** deferred — blocked on Peter's key (Secure Vault flow sent
+  3 Dec 2026 ~14:07 WAT, not completed).
+
+### DF-7.20 — Benchmark model (which model the benchmark runs on)
+- **Source:** Plan §9.2 decision 2.
+- **What it does.** Plain: pick the model the benchmark (DF-7.15) runs on,
+  so every comparator is measured on the same model. Technical: the
+  benchmark model id, recorded in the benchmark config.
+- **Why deferred:** the recommendation is `muse-spark-1.3` — but it depends
+  on DF-7.19 (the key), so it is not decided until the key exists.
+- **When scheduled:** with DF-7.19 (the key unblocks it).
+- **Implementation details.** *Where it fits:* `bench/` config.
+  *Build order:* key first, then confirm the model, then record it.
+  *Tests + acceptance:* the benchmark report names the model it ran on.
+  *Must NOT break:* the fairness rules (same model for every comparator).
+- **Handoff notes.** Already done: the recommendation (`muse-spark-1.3`).
+  Read first: plan §9.2 decision 2.
+- **Status:** deferred — blocked on DF-7.19.
+
+---
+
+## §8 — G.O.A.T. items (not DefterCode — recorded here so the graph proposal is not lost)
+
+Peter instructed (3 Dec 2026 ~18:18 WAT) that Graph Engineering also be
+reviewed for the Karpathy Autoresearch build in G.O.A.T. — only if it will
+make it better. The verdicts below are from `GRAPH_ENGINEERING.md` §5.
+These are **G.O.A.T. work, not DefterCode work**; they live here only so the
+decision is on file in the repo that holds the graph research. They do not
+belong in any DefterCode phase plan.
+
+### DF-8.01 — G.O.A.T. inner loop as an explicit graph (propose → run → score → keep/discard → log → repeat)
+- **Source:** Graph engineering `GRAPH_ENGINEERING.md` §5. Extract `D1`
+  (limits extract, Part D).
+- **What it does.** Plain: write down G.O.A.T.'s inner experiment loop as a
+  graph with a checkpoint after every step — so a crashed 30-minute
+  experiment resumes where it stopped instead of re-running from scratch.
+  Technical: the inner loop (propose → run → score → keep/discard → log →
+  repeat) as named nodes with conditional edges and shared state; per-step
+  checkpoints; the trace becomes a graph path, so a tabu is a repeated edge
+  and an unexplored option is an unvisited node.
+- **Why it is a change (small):** verdict "YES, small" — crash resume without
+  re-running a 30-minute experiment, per-step testing, and a trace that is a
+  graph path.
+- **When scheduled:** G.O.A.T. Phase 2 gate D13. No change to the weekly
+  cadence, validation, or no-recursion rule.
+- **Implementation details.** *Where it fits:* the G.O.A.T. Karpathy Loop
+  build (not this repo). *Build order:* name the steps as nodes; add
+  per-step checkpoints; verify a crashed experiment resumes. *Tests +
+  acceptance:* a killed experiment resumes from the last step checkpoint.
+  *Must NOT break:* the weekly cadence, the validation rules, no-recursion.
+- **Handoff notes.** Read first: `GRAPH_ENGINEERING.md` §5. This is G.O.A.T.
+  work — do not build it in DefterCode.
+- **Status:** deferred — G.O.A.T. Phase 2 gate D13 (not DefterCode).
+
+### DF-8.02 — G.O.A.T. outer (bilevel) loop as graph transformations
+- **Source:** Graph engineering `GRAPH_ENGINEERING.md` §5. Extract `D2`.
+- **What it does.** Plain: describe G.O.A.T.'s outer loop (the loop that
+  tunes the inner loop) as changes to the graph — forbid an edge (tabu),
+  re-weight edges (bandit), force an unvisited node (orthogonal sweep) —
+  instead of as separate machinery. Technical: the bilevel loop expressed as
+  graph transformations on the DF-8.01 graph.
+- **Why it is a change:** verdict "YES" at Phase 3 gate D14 — it unifies the
+  outer loop's vocabulary with the inner loop's.
+- **When scheduled:** G.O.A.T. Phase 3 gate D14.
+- **Implementation details.** *Where it fits:* the G.O.A.T. Karpathy Loop
+  build (not this repo). *Tests + acceptance:* a tabu forbids an edge; a
+  bandit re-weights edges; an orthogonal sweep forces an unvisited node.
+  *Must NOT break:* the weekly cadence, validation, no-recursion.
+- **Handoff notes.** Read first: `GRAPH_ENGINEERING.md` §5. G.O.A.T. work,
+  not DefterCode.
+- **Status:** deferred — G.O.A.T. Phase 3 gate D14 (not DefterCode).
+
+### DF-8.03 — Agents that build agents for G.O.A.T. — REJECTED
+- **Source:** Graph engineering `GRAPH_ENGINEERING.md` §5. Extract `D3`.
+- **What it does.** Plain: let G.O.A.T. build new agents by itself.
+  Technical: a meta-agent writing agents into G.O.A.T.'s editable surface.
+- **Why rejected:** the editable surface is narrow by design, the evaluator
+  is thin (226 graded picks), and the gates D8/D15/D16/D17 forbid it.
+  Reopen only on stated evidence: a much larger graded archive, a leak-free
+  frozen evaluator, and a specific structural gap.
+- **When scheduled:** never (reopen only on the stated evidence).
+- **Implementation details.** *Where it fits:* nowhere in G.O.A.T.
+  *Must NOT break:* the narrow editable surface; the frozen evaluator.
+- **Handoff notes.** Read first: `GRAPH_ENGINEERING.md` §5. G.O.A.T. work,
+  not DefterCode.
+- **Status:** **REJECTED** — for G.O.A.T. (reopen only on the stated
+  evidence).
+
+---
+
+## §9 — Resolved / explicitly not deferred (recorded so nobody re-files them)
+
+- **Seed frontmatter vs approval status (extract `A10`) — resolved.** The
+  seed's frontmatter and its approval status disagreed; resolved by the seed
+  approval on 3 Dec 2026 ~14:53 WAT (SEED.md and seed-manifest.json updated
+  to APPROVED, committed `b6fea35`).
+- **Bench fixture embedded git repo (extract `A11`) — resolved.** The bench
+  fixture's embedded `.git` was removed during Phase 0 integration.
+- **OpenCode install + free-Spark test (extract `C11`) — resolved, not a
+  DefterCode dependency.** OpenCode v2.4.4 installed 3 Dec 2026 ~13:59 WAT
+  (`~/workspace/tools/opencode/opencode`, 255 MB, `--version` → `opencode
+  v2.4.4`); the free Spark model `muse-spark-1.3-contributor-free` **no
+  longer exists** in the Zen catalog (108 models, 9 free, zero Muse free —
+  re-verified live 3 Dec 2026 ~13:59 WAT). Paid Spark is $1.25 / 1M in,
+  $4.25 / 1M out. The trivial test task hung silently on both attempts
+  (300s, then 180s; zero output, file unchanged) — whether `opencode run`
+  works at all on this VM with a currently-listed free model is still
+  unproven. Log: `~/workspace/scratch/opencode-install-2026-12-03/
+  INSTALL_LOG.md`. Optional, only if Peter asks: test `opencode run` with a
+  currently-listed Zen free model (e.g. `mimo-v2.6-flash-free`).
+- **Claude Code REA dissection (extract `C-1`…`C-10` source) — complete
+  3 Dec 2026 ~18:59 WAT** (report `~/workspace/scratch/
+  deftercode-claude-rea-2026-12-03/CLAUDE_REA.md`, 515 lines; staging
+  1.7 GB). Official Anthropic sources only: CLI 2.1.335 native Linux 420 MB
+  (SHA-256 `bddfd854…fbd848`), Desktop 18.19841.1 Linux `.deb` 195 MB → 668 MB
+  Electron app. The remaining step (`rea analyze-javascript-application` on
+  the extracted `.asar` bundles) has Peter's blanket go-ahead as of
+  3 Dec 2026 ~19:56 WAT; a follow-up REA agent is running it — see
+  DF-7.18. No prompt text was downloaded or reproduced; the leak research
+  (`leak-research/LEAKS.md`, 8 candidates) found the Nov 2026 Pliny/CL4R1T4S
+  extraction plausible but **unconfirmed** by Anthropic, and the only
+  confirmed event is the Mar 2026 npm source-map packaging error (source
+  code, not a prompt).
+- **T3 REA track — in flight, not yet documented here.** Peter dispatched
+  a T3 REA track 3 Dec 2026 ~19:39 WAT (download, REA/dissect
+  https://t3.codes/, research + feature-import only, no live files touched,
+  nothing run/installed, from-scratch + personalization rules apply;
+  staging `~/workspace/scratch/deftercode-t3-rea-2026-12-03/`, deliverable
+  `T3_REA.md`). T3's deferred items will be added to this document when
+  `T3_REA.md` lands; nothing from T3 is documented here yet because the
+  track has not reported. (T3 is covered by the same blanket REA approval,
+  3 Dec 2026 ~19:56 WAT — see DF-7.18.)
+- **Not deferred (Phase 1 — do not misfile as deferred):** tantivy 0.27.0
+  BM25 as a *derived* index (SQLite is the source of truth; tantivy is
+  rebuilt/incrementally synced from SQLite, never the only copy of
+  anything); background-learning-pass storage (SQLite + skill files — Phase 1
+  ships the storage the loop will write, not the loop itself); `defter seed
+  verify` stub (Phase 0/1 — the full check is DF-7.06); MCP client
+  (allowlist — Phase 1; MCP *server* is DF-5.06); the Phase 1 keeps from the
+  OpenCode audit (encode-once fan-out event feed; durable inbox +
+  one-step-one-LLM-call + write-ahead execution claim; policy permissions as
+  data; model-conditional tool placement + output bounding — the last is
+  DF-2.19's evidence-gated form, not a separate item); the frozen
+  system-prompt-per-session invariant and the digest-always fork design
+  (Phase 1 — the prompt-cache-parity *budget line* is rejected, DF-6.12,
+  but the invariant itself is kept).
+
+---
+
+## §10 — Gaps the sources do not give (flagged, not invented)
+
+The merger did not invent a design for any of these. Each gap names the item
+it blocks and what must happen before the item can be scheduled.
+
+1. **Hooks (DF-2.08):** no DefterCode design in the four research sources —
+   the Claude Code REA §7 #5 detail lives outside them; re-read that track
+   before designing.
+2. **MCP server (DF-5.06) and ACP (DF-5.07):** no DefterCode design in the
+   sources; both need a design + Peter's ask before scheduling.
+3. **WhatsApp/Signal route (DF-5.01):** no stable Rust client; the
+   official-API-vs-bridge choice is Peter's decision and is not specified.
+4. **Undecided at build time (record the decision when it is made, do not
+   guess now):** voice model sizes, the exact push-to-talk keybinding, the
+   TTS "what gets spoken" choice, convergence thresholds (N), the
+   semantic-drift similarity metric/threshold, the FTS5-failure measurement
+   threshold, the Slack/Discord client crate choices, the prompt-measurement
+   follow-through metric (DF-2.18), and the task-graph metric-6 threshold
+   (DF-2.20).
+5. **Crate versions not pinned in the sources** (pin with `cargo add` /
+   crates.io at build time and record the pins; 0.x crates move fast):
+   axum, teloxide, serenity/poise, Slack client, tokio-cron-scheduler,
+   sqlite-vec / fastembed / model2vec-rs, cpal / whisper-rs / ort, Tauri
+   2.12 beyond the Oct 2026 "current", iced 0.14 beyond the cited version.
+   Pinned where the research gives them: Rust 1.100.1 stable, edition 2024;
+   ratatui 0.30.2 + crossterm 0.29.0; tokio 1.x + async-openai 0.43.0;
+   reqwest 0.12.x; rusqlite 0.43.0; tantivy 0.27.0.
+6. **Cost figures are indicative only** (GEPA run ~$2–10, TBLite ~$20–50,
+   Meta Model API Spark ~$1.25/1M input, Wonder ~$4/1M input) — verify at
+   build time; prices change. Log tokens, never assume a price.
+7. **Phase assignments flagged as inferences, not decisions:** prompt
+   measurement (DF-2.18) — Phase 2 is inferred from the source, not
+   decided. Treat it as proposed until Phase 2 planning confirms it.
+8. **Attribution corrections (do not re-import these as facts):**
+   convergence detection is NOT a Hermes feature (DF-6.13 — not found in
+   code); the prompt-cache-parity 26% saving is NOT transferable
+   (DF-6.12 — Anthropic-specific); the reference GEPA's shipped scorer is a
+   keyword-overlap heuristic, not the reflective mechanism (DF-2.04 — do not
+   ship it).
+
+---
+
+## Appendix — source map & counts
+
+| Section | Entries | Status mix |
+|---|---|---|
+| §1 Moved to Phase 1 | 2 (DF-1.01–1.02) | moved |
+| §2 Phase 2 | 22 (DF-2.01–2.22) | deferred 19, proposed 3 (DF-2.15, DF-2.16, DF-2.18) |
+| §3 Phase 3 | 7 (DF-3.01–3.07) | deferred 6, rejected-for-v1/Phase 2 + gated experiment 1 (DF-3.07) |
+| §4 Phase 2/3 boundary | 1 (DF-4.01) | deferred |
+| §5 Unscheduled / proposed | 10 (DF-5.01–5.10) | proposed 10 |
+| §6 Rejected | 13 (DF-6.01–6.13) | rejected 13 |
+| §7 Phase 1 follow-ups, limits & benchmarks | 20 (DF-7.01–7.20) | deferred 18 (incl. 3 blocked on Peter's key — DF-7.10, DF-7.19, DF-7.20 — and 1 blocked on go-ahead, DF-7.18), proposed 2 |
+| §8 G.O.A.T. (not DefterCode) | 3 (DF-8.01–8.03) | deferred 2, rejected 1 |
+| **Total** | **78** | |
+
+Extract-ID cross-reference: `D-01`…`D-39` (plan/research) → DF-2.01–2.13,
+DF-3.01–3.05, DF-4.01, DF-5.01–5.06, DF-6.01–6.13 (D-35/D-36 → DF-5.06/
+DF-5.07); `C-1`…`C-10` (Claude REA) → DF-1.01, DF-1.02, DF-2.08, DF-2.14–
+2.17, DF-3.06, DF-5.08, DF-5.09 (C-5 desktop → DF-3.04; C-10 voice →
+DF-3.01–3.03); `P-1`…`P-4` (prompt compare) → DF-5.10, DF-2.19, DF-7.09,
+DF-2.18; `G-1`…`G-3` (graph) → DF-2.20, DF-2.21, DF-3.07, plus DF-2.22
+(Piece 1, added by the merger); `A1`…`A12` (limits) → DF-7.01–7.08, §9
+(A10/A11 resolved), DF-7.07 (A8); `B1`…`B5` (Codex helper) → DF-7.10–7.14;
+`C1`…`C11` (benchmarks/REA) → DF-7.15–7.18, §9 (C11 resolved); G.O.A.T.
+`D1`…`D3` → DF-8.01–8.03.
+
+**Maintenance rule.** When an item lands, move its entry to the phase's
+own record (PHASE1.md / PHASE2.md / PHASE3.md) and leave a one-line pointer
+here ("landed in Phase N, see …"). When Peter decides an unscheduled item,
+update its "When scheduled" line in the same commit as the decision. Never
+delete a rejected entry — a rejection is a decision, and the reason is the
+record.
