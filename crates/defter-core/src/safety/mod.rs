@@ -1,0 +1,39 @@
+//! Safety: permission policy, OS sandbox, snapshots/rollback, diff review.
+//!
+//! Phase 1 slice 1.7 (plan §2.5, §5; contract `05-permission-policy.md`
+//! v1.0). The library stays UI-free: nothing here writes to stdout —
+//! policy decisions go to the `tracing` log, diffs are rendered as text
+//! for the TUI/driver to show.
+//!
+//! * [`policy::Policy`] — allow/ask/deny, last-match-wins, granular
+//!   patterns, per-agent overrides, deny-by-default for destructive
+//!   actions. Policy is data (TOML), not code; see
+//!   [`policy::DEFAULT_POLICY_TOML`] for the shipped default.
+//! * [`sandbox::Sandbox`] — best-effort OS confinement: landlock for the
+//!   current process where the kernel supports it, bubblewrap for tool
+//!   child processes, and a documented, loudly logged no-op fallback when
+//!   neither is available. Never a hard failure, never a pretend-sandbox.
+//! * [`snapshot::Snapshot`] — copy a file/tree before a write, restore it
+//!   byte-identically with [`snapshot::rollback`].
+//! * [`diff::DiffReview`] — render a [`diff::FileDiff`] as a unified diff
+//!   for per-turn review before a write lands.
+
+pub mod diff;
+pub mod glob;
+pub mod policy;
+pub mod sandbox;
+pub mod snapshot;
+
+pub use diff::{DiffReview, DiffSummary, FileDiff, ReviewOutcome};
+pub use glob::{glob_match, glob_match_path};
+pub use policy::{
+    Action, DEFAULT_POLICY_TOML, Decision, DecisionRecord, KNOWN_TOOLS, Policy, PolicyError,
+    is_secrets_path, match_string,
+};
+pub use sandbox::{NetworkPolicy, Sandbox, SandboxBackend, SandboxConfig, SandboxOutcome};
+pub use snapshot::{Snapshot, rollback};
+
+/// Status string for the skeleton wiring (cf. the other modules' `status()`).
+pub fn status() -> &'static str {
+    "safety: permission policy + best-effort sandbox + snapshots/rollback + diff review (Phase 1.7)"
+}

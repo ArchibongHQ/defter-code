@@ -217,3 +217,101 @@ project and deny outside it, destructive `bash` patterns denied (§2.3),
   freezes only the config surface and the fail-closed posture).
 - Network sandboxing for tool processes beyond the `network` flag.
 - Approval UX in the TUI for standalone `ask` (Phase 1, slice 1.2).
+
+## 7. Phase 1 implementation notes (slice 1.7 — NOT frozen)
+
+How the frozen contract above is implemented in `defter-core`
+(`crates/defter-core/src/safety/`). This section records readings and
+fixes made while implementing; it does not change any frozen rule, and a
+future contract bump may supersede any item here.
+
+### 7.1 Rust API mapping
+
+| Contract concept | Rust API |
+|---|---|
+| Policy file (`permissions.toml`) | `safety::Policy::from_toml_str` / `from_file`; shipped default is `safety::DEFAULT_POLICY_TOML` (embedded `docs/contracts/examples/permissions.example.toml`, byte-identical by unit test) |
+| `decide` | `Policy::decide(tool_name, args: &serde_json::Value, cwd: &Path) -> Decision::{Allow, Ask(String), Deny(String)}`; `decide_as(agent, …)` adds per-agent overrides. `args` is the tool call's arguments object; the match string is extracted per §2.3 (`command`/`cmd` for `bash`, `path`/`file` for `read`/`write`/`edit`, `query` for `search`, `url` for `fetch`/`websearch`, `args` array joined for `bash`/`git`). A `DecisionRecord` (`decide_as` return) additionally carries the firing `rule_id` for the `tool_calls` row. |
+| Fail-closed (§1.3) | `Policy::fail_closed()`: every decision is `Deny` until a valid policy loads. |
+| Secrets file (§2.4) | `safety::is_secrets_path(path)`. |
+| Sandbox (§2.6) | `safety::Sandbox::try_enter(write_dirs) -> SandboxOutcome::{Entered, Fallback, Disabled}`; `Sandbox::wrap_command(...)` for `bwrap` child processes. |
+| Snapshot/rollback | `safety::Snapshot::take(path) -> Snapshot`, `safety::rollback(&snapshot)` (plan §2.5, §3.5). |
+| Diff review | `safety::DiffReview::render(&FileDiff) -> String` (unified diff, 3 lines context); the approve/deny outcome is `safety::ReviewOutcome`, decided by the TUI/driver, never by the renderer. |
+
+Every decision is logged via `tracing::info!` with `tool`, `args`
+(truncated to 512 chars — never file contents), `decision`, `reason`,
+`rule_id`. Nothing in this module writes to stdout.
+
+### 7.2 Readings taken where the frozen text is ambiguous
+
+- **`default_action = "ask"` is a config error.** §2.1 permits `"ask"`
+  or `"deny"`; §3 says `"ask"` would loosen the destructive default and
+  is therefore a config error. The loader follows §3: only `"deny"` is
+  accepted (it hardens unmatched reads to deny); `"allow"` and `"ask"`
+  both fail validation.
+- **`.envrc` is NOT a secrets file.** §2.4 says the `*.env*` glob covers
+  `.env`, `.env.local`, `foo.env`, and explicitly that `.envrc` is NOT
+  matched — but a literal `*.env*` glob WOULD match `.envrc`. The
+  implementation follows the explicit statement: the env check is a
+  literal test (`.env`, `.env.*`, `*.env`, `*.env.*`), not the bare glob.
+  If a future bump wants the literal glob, this note is the place to
+  record the change.
+- **`mcp` is a known tool name.** The §2.2 tool table omits `mcp`, but
+  the cross-slice tool list names it, so the loader accepts it; a rule
+  naming any other unknown tool is a config error.
+- **Path patterns also match the basename.** §2.3's examples (`*.env*`
+  for `read`) only work at any depth if a pattern may match the
+  basename as well as the whole (project-relative) path. The matcher
+  tries the whole path first, then the basename.
+- **Glob mode depends on the tool.** For `read`/`write`/`edit`, `*`
+  never crosses `/` (only `**` does); for `bash`/`git`/`fetch`/
+  `websearch`/`search` the match string is a command line or query, so
+  `*` crosses `/` — otherwise `rm -rf *` would not match `rm -rf /`.
+
+### 7.3 Shipped-default fix: blanket allows vs the built-in secrets rule
+
+The example file as frozen had `read-project` allow `read` with pattern
+`**` and `search-project` allow `search` with no pattern. Under
+last-match-wins the built-in secrets rule (evaluated FIRST, §2.4) is
+overridden by those later allows, so a `.env` read was ALLOWED — the
+opposite of what §5 promises ("secrets → ask via the built-in rule").
+Slice 1.7 fixed the shipped default only (the frozen contract text is
+unchanged): both rules now use pattern `!*.env*`, so everything except
+secrets files is allowed and the built-in ask stands for `.env*` files.
+Unit tests assert `read .env` → `Ask` under the default policy.
+
+Residual gap, recorded honestly: the `!*.env*` guard covers only the
+`*.env*` secrets pattern. The other §2.4 patterns (`credentials*`,
+`*secret*`, `*.pem`, `*.key`, `id_rsa*`, `~/.ssh/*`, …) are still
+overridden by a blanket `read` allow in the shipped default, because one
+glob cannot express "everything except all of these". A v1.1 contract
+bump should close this — e.g. an explicit per-rule
+`secrets_override: true` flag, or evaluating the built-in rule last for
+rules that do not explicitly name a secrets pattern.
+
+### 7.4 Sandbox fallback, as implemented and observed
+
+- `Sandbox::try_enter` attempts landlock (current process, Linux) for
+  `backend = "auto"` / `"landlock"`. On this box (kernel
+  7.0.0-44-generic, 3 Dec 2026) landlock IS available and `try_enter`
+  enters it: `/` read-only, the given write dirs read-write. Quirk:
+  `landlock_create_ruleset` with an EMPTY handled mask returns `ENOSYS`
+  on this kernel while a non-empty mask succeeds, so the availability
+  probe uses a non-empty mask.
+- When landlock is unavailable, `try_enter` returns
+  `SandboxOutcome::Fallback` with a reason naming what was tried and
+  what to use instead, and logs it via `tracing::warn`. It never fails
+  hard and never claims a sandbox is active. `backend = "bubblewrap"`
+  always falls back from `try_enter` (bwrap confines children, not the
+  current process); `backend = "seatbelt"` falls back on non-macOS
+  (seatbelt is not implemented in Phase 1).
+- `Sandbox::wrap_command` runs a tool child under `bwrap` when installed
+  (`/` read-only, write dirs bound read-write, fresh `/tmp`,
+  `--die-with-parent`, `--unshare-net` when `network = deny`); when
+  `bwrap` is unavailable it returns the plain command and logs a
+  warning. Callers that must deny rather than run unsandboxed check
+  `Sandbox::child_sandbox_available()` first — the fail-closed posture
+  of §2.6 is enforced by the caller, not by this module's reporting.
+- `try_enter` is process-wide and irreversible: call it once, early, in
+  a process whose only job is the sandboxed work — never in the test
+  runner or another long-lived process.
+

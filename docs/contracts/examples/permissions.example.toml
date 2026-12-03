@@ -15,14 +15,15 @@ policy_name = "default"
 id = "read-project"
 action = "allow"
 tool = "read"
-pattern = "**"
-comment = "Reading project files is allowed (secrets files still ask via the built-in rule)."
+pattern = "!*.env*"
+comment = "Reading project files is allowed. The ! prefix is load-bearing: a blanket '**' would win over the built-in secrets rule under last-match-wins and silently allow .env reads."
 
 [[rules]]
 id = "search-project"
 action = "allow"
 tool = "search"
-comment = "Code search is read-only."
+pattern = "!*.env*"
+comment = "Code search is read-only. Same '!*.env*' guard as read-project: a query naming a secrets file must still ask via the built-in rule."
 
 [[rules]]
 id = "write-project-ask"

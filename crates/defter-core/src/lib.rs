@@ -8,6 +8,7 @@
 pub mod driver;
 pub mod llm;
 pub mod memory;
+pub mod safety;
 pub mod skills;
 pub mod store;
 pub mod tools;
