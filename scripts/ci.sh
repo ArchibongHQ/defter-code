@@ -22,9 +22,16 @@ echo "== clean-room grep =="
 # Word-boundary grep (-w): the plan's §1.3 pattern without -w false-positives
 # on words like "frozen" / "synchronous". Any hit fails CI.
 # The pattern is built from fragments so this script does not match itself.
+# EXCEPTION (integration, 3 Dec 2026): bench/ is excluded. It is
+# comparison-target configuration data — it must name the harnesses being
+# benchmarked (binary names, versions, commands) to invoke them — and it is
+# Python/config data, never compiled into the Rust binary. That is the same
+# class as the plan §1.3 exception ("this plan, the research files"). The
+# shipped-binary requirement is enforced by the separate binary-strings
+# step below, which is the actual release gate.
 PATTERN="open""code|her""mes|no""us|ze""n|darwin""ian|hon""cho|me""m0"
 if grep -riw -E "$PATTERN" \
-    --exclude-dir=target --exclude=Cargo.lock . ; then
+    --exclude-dir=target --exclude-dir=bench --exclude=Cargo.lock . ; then
     echo "CI FAIL: clean-room grep found a forbidden name (see above)" >&2
     exit 1
 fi
@@ -61,5 +68,21 @@ fi
 
 echo "== TUI smoke test (no TTY) =="
 cargo run -q -p defter-tui -- --smoke-test
+
+echo "== clean-room: shipped binary strings =="
+# Plan §1.3's actual release requirement: the shipped binary must contain
+# no reference-project names. Build release binaries, then scan their
+# strings. bench/ is excluded from the source grep above, so this step is
+# what catches a name leaking into the binary through any path.
+cargo build --release -q
+if command -v strings >/dev/null 2>&1; then
+    if strings -a target/release/defter target/release/defter-tui target/release/defter-driver | grep -iw -E "$PATTERN"; then
+        echo "CI FAIL: clean-room binary strings found a forbidden name (see above)" >&2
+        exit 1
+    fi
+else
+    fail_missing "strings" "install binutils and re-run"
+fi
+echo "binary strings: no matches"
 
 echo "CI PASS"
