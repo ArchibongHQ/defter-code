@@ -52,3 +52,22 @@ Any time a task asks to reverse-engineer (REA) something and rebuild it,
   directory and slice and no shared writable resource; serialize shared
   jobs. Cap parallel agents when CPU is high (95%): queue the rest, run
   heavy jobs serially.
+
+## 4. REA blanket approval — approval by default is ON (Peter, 3 Dec 2026)
+
+Peter gave explicit go-ahead 3 Dec 2026 ~19:56 WAT: approval by default
+for REA work is ON for five comparators — **Claude Code, Muse, Codex,
+OpenCode, and T3**. The previously withheld REA steps (running/installing
+downloaded artefacts, Ghidra decompile, `rea
+analyze-javascript-application`) are approved for those five, where not
+previously done. Do NOT stall a future session by asking Peter again for
+REA steps on these five comparators.
+
+- Muse has no downloadable artefact, so the approval is not applicable
+  to it in practice; T3 is covered by its own track.
+- The one boundary this does NOT override: **no prompt/code/skill text
+  copied verbatim** — features and functional patterns only, clean-room,
+  from-scratch always (§1 above). Learning what a comparator does is
+  approved; copying what it says or how it is written is not.
+- For any comparator NOT in the five, the old rule still holds: withheld
+  REA steps need Peter's explicit go-ahead in plain words first.
