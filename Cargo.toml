@@ -1,0 +1,38 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/defter-core",
+    "crates/defter-tui",
+    "crates/defter-driver",
+    "crates/defter-cli",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+
+[workspace.dependencies]
+# Pinned per DEFTERCODE_PLAN.md §2.2 (re-verified at build time, 3 Dec 2026).
+# 0.x crates are minor-pinned (cargo "0.30.2" means >=0.30.2, <0.31.0).
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "process", "fs", "time", "sync"] }
+ratatui = "=0.30.2"
+crossterm = "=0.29.0"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+clap = { version = "4", features = ["derive"] }
+# NOTE: thiserror 2.x is a plan §2.2 dependency but no Phase 0 member uses
+# it yet; it is added to [workspace.dependencies] by Phase 1 slice 1.1
+# (error types in defter-core) rather than carried as an unused pin here.
+anyhow = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+defter-core = { path = "crates/defter-core" }
+
+[profile.release]
+# Plan §2.2 / §2.6: musl static binary profile.
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

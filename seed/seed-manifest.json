@@ -1,0 +1,237 @@
+{
+  "seed_version": "1.0.0",
+  "date": "2026-12-03",
+  "status": "DRAFT \u2014 NOT APPROVED",
+  "author": "Phase 0 seed agent (slice 0.4), 3 December 2026",
+  "ground_truth": "Checked against DEFTERCODE_PLAN.md only (plan sections 2, 3, 5, 9). No external ground truth used for skill text or eval examples; no live system, live repo, or model run was used. USER.md/MEMORY.md checked against facts recorded in the plan only.",
+  "clean_room": "All skill text and eval examples written in own words from the plan's descriptions. No skill text, prompts, or examples copied from any other project. No upstream names, strings, or endpoints in this seed.",
+  "skills": [
+    {
+      "name": "build-and-dependency-checks",
+      "file": "skills/build-and-dependency-checks/AGENT.md",
+      "version": "1.0.0",
+      "origin": "user",
+      "status": "trusted"
+    },
+    {
+      "name": "code-review",
+      "file": "skills/code-review/AGENT.md",
+      "version": "1.0.0",
+      "origin": "user",
+      "status": "trusted"
+    },
+    {
+      "name": "code-search-and-reading",
+      "file": "skills/code-search-and-reading/AGENT.md",
+      "version": "1.0.0",
+      "origin": "user",
+      "status": "trusted"
+    },
+    {
+      "name": "debugging",
+      "file": "skills/debugging/AGENT.md",
+      "version": "1.0.0",
+      "origin": "user",
+      "status": "trusted"
+    },
+    {
+      "name": "documentation",
+      "file": "skills/documentation/AGENT.md",
+      "version": "1.0.0",
+      "origin": "user",
+      "status": "trusted"
+    },
+    {
+      "name": "git-workflow",
+      "file": "skills/git-workflow/AGENT.md",
+      "version": "1.0.0",
+      "origin": "user",
+      "status": "trusted"
+    },
+    {
+      "name": "rust-project-layout",
+      "file": "skills/rust-project-layout/AGENT.md",
+      "version": "1.0.0",
+      "origin": "user",
+      "status": "trusted"
+    },
+    {
+      "name": "safe-file-editing",
+      "file": "skills/safe-file-editing/AGENT.md",
+      "version": "1.0.0",
+      "origin": "user",
+      "status": "trusted"
+    },
+    {
+      "name": "shell-use",
+      "file": "skills/shell-use/AGENT.md",
+      "version": "1.0.0",
+      "origin": "user",
+      "status": "trusted"
+    },
+    {
+      "name": "test-first-change",
+      "file": "skills/test-first-change/AGENT.md",
+      "version": "1.0.0",
+      "origin": "user",
+      "status": "trusted"
+    }
+  ],
+  "evals": {
+    "per_skill": {
+      "train": 1,
+      "val": 1,
+      "holdout": 1,
+      "total": 3
+    },
+    "total_examples": 30,
+    "full_target_per_skill": "15-30 (10 train / 5 val / 5-10 holdout) \u2014 Phase 2 completion item"
+  },
+  "caps": {
+    "skill_max_bytes": 15360,
+    "description_max_chars": 60,
+    "user_md_max_chars": 1375,
+    "memory_md_max_chars": 2200
+  },
+  "files": [
+    {
+      "path": "MEMORY.md",
+      "bytes": 1229,
+      "sha256": "d9402bae70e57db1a4a2493a20961b297fca18fa511b91e0d185db764138eb90"
+    },
+    {
+      "path": "SEED.md",
+      "bytes": 5328,
+      "sha256": "984ff12a377f2c90025f0ec4a332c704db9dc9ce7c19314b5c6396a5e79c8373"
+    },
+    {
+      "path": "USER.md",
+      "bytes": 793,
+      "sha256": "1f30988f9c5b72176ffbd78b6b8cf2ea61c4d51396c00ce2124f5a67670aaa70"
+    },
+    {
+      "path": "baseline.md",
+      "bytes": 2305,
+      "sha256": "6a112bade2dce0d0101ee61344b2a77b84bf66c8309ff24203524f3e9072c8fc"
+    },
+    {
+      "path": "evals/README.md",
+      "bytes": 1557,
+      "sha256": "9ab64c9a0ee03b42d092c3d7c56aba4f386c96c8e8db49a708931afc512f0c32"
+    },
+    {
+      "path": "evals/build-and-dependency-checks.json",
+      "bytes": 1446,
+      "sha256": "84d11549f678c1811c617927d519e3bf3ab6c97d4194121dfaffa5ced36cf024"
+    },
+    {
+      "path": "evals/code-review.json",
+      "bytes": 1601,
+      "sha256": "cb4bfccadb56337eb710a805dfb30f05f87a31068c9f7cffa2049d2cdb25f519"
+    },
+    {
+      "path": "evals/code-search-and-reading.json",
+      "bytes": 1348,
+      "sha256": "a512f0282c4ba2f82cf9b04366735f70030b437a1b66f49ab28002ebc349d873"
+    },
+    {
+      "path": "evals/debugging.json",
+      "bytes": 1647,
+      "sha256": "704bb1a7adff345a6c077d2b1e5bf0eb2600d3d700e4a73b2df2431be70b7b0c"
+    },
+    {
+      "path": "evals/documentation.json",
+      "bytes": 1430,
+      "sha256": "46b07de91bc4ea6558c6d7d77e8970ff1237b342261f2d44756b9f59c343546a"
+    },
+    {
+      "path": "evals/git-workflow.json",
+      "bytes": 1566,
+      "sha256": "c94114d451caabd1ceeaa709444ee097cdbf3d002bba182da1b44af1845ddfd8"
+    },
+    {
+      "path": "evals/rust-project-layout.json",
+      "bytes": 1794,
+      "sha256": "92903ef015975af5dddd446f3959aef6ecc5590fa5131bd1a368d00180ee4702"
+    },
+    {
+      "path": "evals/safe-file-editing.json",
+      "bytes": 1472,
+      "sha256": "9bc3e8118bb01e00e3d2e917e31fcae73396233a6634958f7679c525aa0cc5be"
+    },
+    {
+      "path": "evals/shell-use.json",
+      "bytes": 1508,
+      "sha256": "2f26da619eca2f50884ee2b44aa4e93ba616d074ce94dd35129a26f9d51a492f"
+    },
+    {
+      "path": "evals/test-first-change.json",
+      "bytes": 1458,
+      "sha256": "6433a34fa82338f1d5c12392a97025a83e137b6b9c36d6b79f08fcbf81369416"
+    },
+    {
+      "path": "holdout.md",
+      "bytes": 2194,
+      "sha256": "78ea9508d4e18fa66ce15be367bab6e27602564c2fb88347f5879d16d3bfb1c2"
+    },
+    {
+      "path": "rubric.md",
+      "bytes": 2774,
+      "sha256": "384e93dceddb258ed609a7e20087c883d99a7caee721ff55b0e7d82e4ebcdc8a"
+    },
+    {
+      "path": "skills/build-and-dependency-checks/AGENT.md",
+      "bytes": 2000,
+      "sha256": "226df369fdd7e7517c1a8fbef2ea52bd7bb5178a7d06185d1149a4da03dc5ef4"
+    },
+    {
+      "path": "skills/code-review/AGENT.md",
+      "bytes": 1905,
+      "sha256": "4535f67f7c3b01e39d7ede3b3f68e3d76f868db224430f655f5f8059de769fb1"
+    },
+    {
+      "path": "skills/code-search-and-reading/AGENT.md",
+      "bytes": 1998,
+      "sha256": "43bb081ac7154e5110fd9f1cfd868410ea5e21b8cc8139cfefb052fc015c0692"
+    },
+    {
+      "path": "skills/debugging/AGENT.md",
+      "bytes": 1894,
+      "sha256": "8ce05e907299231a3b5598d52c094113fb01951932c94e4e2659c5201ad6136d"
+    },
+    {
+      "path": "skills/documentation/AGENT.md",
+      "bytes": 1869,
+      "sha256": "056011f24146ffbb3483f87c54c76817666517a328fea2750e039ecc65928b76"
+    },
+    {
+      "path": "skills/git-workflow/AGENT.md",
+      "bytes": 1970,
+      "sha256": "6f3fbf5f6ece89a3abd33d91b4c0b119deb6d23c2861e220b5a87e649e2ac73e"
+    },
+    {
+      "path": "skills/rust-project-layout/AGENT.md",
+      "bytes": 2131,
+      "sha256": "a7e52ca83c7e68fc4852d887dce82d798089c727b7006b3c3d6d8ddb40d526e0"
+    },
+    {
+      "path": "skills/safe-file-editing/AGENT.md",
+      "bytes": 1876,
+      "sha256": "b5d9811727e46177dc37731d397b8a10b6abe9ce3aaaa2318dad8196a32e5885"
+    },
+    {
+      "path": "skills/shell-use/AGENT.md",
+      "bytes": 2065,
+      "sha256": "8d797c9768f6d46114a7a7f5a1a79f70d38b154157b543149ea5f08aaa6f54d5"
+    },
+    {
+      "path": "skills/test-first-change/AGENT.md",
+      "bytes": 1987,
+      "sha256": "e6e27b7bd749b29971bbd4c64e9ce877a4f4a9cee5e2cc0db1d7b5048dbc6a6b"
+    }
+  ],
+  "verify_command": {
+    "name": "defter seed verify",
+    "status": "stub spec only \u2014 see SEED.md; not implemented in Phase 0"
+  }
+}

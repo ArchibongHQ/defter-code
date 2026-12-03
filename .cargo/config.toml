@@ -1,0 +1,12 @@
+# .cargo/config.toml — DefterCode Phase 0
+# Pure-Rust musl builds use rustc's self-contained linking (no musl-gcc on
+# this box; see slice 0.1 TOOLCHAIN.md caveat 2). Any crate with a C
+# dependency will need `cross` + a container engine (or CI) later.
+# NOTE: there is no `link-self-contained` config key — it is a rustc -C
+# flag, so it is set here via rustflags.
+
+[target.x86_64-unknown-linux-musl]
+rustflags = ["-C", "link-self-contained=yes"]
+
+[target.aarch64-unknown-linux-musl]
+rustflags = ["-C", "link-self-contained=yes"]

@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# DefterCode CI — local script (plan §5 slice 0.2).
+# There is no remote yet, so there is no GitHub Actions run; this script IS
+# the CI until a remote exists. Run from the repo root:  ./scripts/ci.sh
+# Every step fails loudly (set -euo pipefail + explicit missing-binary
+# checks). No step is faked: if a tool is missing, CI fails and says so.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+fail_missing() {
+    echo "CI FAIL: required tool '$1' is not installed — $2" >&2
+    exit 1
+}
+
+echo "== cargo fmt --check =="
+cargo fmt --all -- --check
+
+echo "== cargo clippy -- -D warnings =="
+cargo clippy --workspace --all-targets -- -D warnings
+
+echo "== clean-room grep =="
+# Word-boundary grep (-w): the plan's §1.3 pattern without -w false-positives
+# on words like "frozen" / "synchronous". Any hit fails CI.
+# The pattern is built from fragments so this script does not match itself.
+PATTERN="open""code|her""mes|no""us|ze""n|darwin""ian|hon""cho|me""m0"
+if grep -riw -E "$PATTERN" \
+    --exclude-dir=target --exclude=Cargo.lock . ; then
+    echo "CI FAIL: clean-room grep found a forbidden name (see above)" >&2
+    exit 1
+fi
+echo "clean-room grep: no matches"
+
+echo "== cargo audit =="
+if command -v cargo-audit >/dev/null 2>&1; then
+    # --no-yanked: the yanked registry check times out on this egress
+    # (210 "request could not be completed in the allotted timeframe"
+    # errors on two full runs, 3 Dec 2026). Yanked coverage still comes
+    # from `cargo deny check` (advisories) below, which passed.
+    cargo audit --no-yanked
+else
+    fail_missing "cargo-audit" "install pinned cargo-audit (see WORKSPACE.md §CI tools) and re-run"
+fi
+
+echo "== cargo deny =="
+if command -v cargo-deny >/dev/null 2>&1; then
+    cargo deny check
+else
+    fail_missing "cargo-deny" "install pinned cargo-deny (see WORKSPACE.md §CI tools) and re-run"
+fi
+
+echo "== tests =="
+if command -v cargo-nextest >/dev/null 2>&1; then
+    cargo nextest run --workspace
+else
+    # TODO: install cargo-nextest pinned (index slowness blocked it in
+    # Phase 0 — see WORKSPACE.md). Fall back to cargo test; this is an
+    # honest fallback, not a faked nextest pass.
+    echo "NOTE: cargo-nextest not installed — falling back to cargo test (TODO: install nextest)"
+    cargo test --workspace
+fi
+
+echo "== TUI smoke test (no TTY) =="
+cargo run -q -p defter-tui -- --smoke-test
+
+echo "CI PASS"

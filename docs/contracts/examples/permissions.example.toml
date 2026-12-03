@@ -1,0 +1,104 @@
+# Example permission policy — DefterCode permission policy v1.0
+# Shipped default. See docs/contracts/05-permission-policy.md (normative).
+# Rules are evaluated in file order; LAST match wins.
+# The built-in secrets-file rule ("builtin-secrets-file": *.env* etc. -> ask)
+# is always evaluated before these rules; a later rule here can still
+# allow or deny, but cannot remove it.
+
+policy_version = 1
+policy_name = "default"
+# default_action may only be "ask" or "deny"; "allow" is a config error.
+# Omitted here: the frozen per-family defaults apply (read/search allow,
+# everything destructive denies unless a rule below says otherwise).
+
+[[rules]]
+id = "read-project"
+action = "allow"
+tool = "read"
+pattern = "**"
+comment = "Reading project files is allowed (secrets files still ask via the built-in rule)."
+
+[[rules]]
+id = "search-project"
+action = "allow"
+tool = "search"
+comment = "Code search is read-only."
+
+[[rules]]
+id = "write-project-ask"
+action = "ask"
+tool = "write"
+pattern = "**"
+comment = "Writes inside the project need approval."
+
+[[rules]]
+id = "edit-project-ask"
+action = "ask"
+tool = "edit"
+pattern = "**"
+comment = "Edits inside the project need approval."
+
+[[rules]]
+id = "write-outside-deny"
+action = "deny"
+tool = "write"
+pattern = "/**"
+comment = "Never write outside the project root (absolute paths)."
+
+[[rules]]
+id = "bash-git-readonly"
+action = "allow"
+tool = "bash"
+pattern = "git status*"
+comment = "Read-only git inspection."
+
+[[rules]]
+id = "bash-git-diff"
+action = "allow"
+tool = "bash"
+pattern = "git diff*"
+
+[[rules]]
+id = "bash-destructive-deny"
+action = "deny"
+tool = "bash"
+pattern = "rm -rf *"
+comment = "Destructive commands are denied unless a later, commented allow names them."
+
+[[rules]]
+id = "bash-pipe-to-shell-deny"
+action = "deny"
+tool = "bash"
+pattern = "* | sh"
+
+[[rules]]
+id = "git-push-ask"
+action = "ask"
+tool = "git"
+pattern = "git push*"
+comment = "Pushing needs approval."
+
+[[rules]]
+id = "git-hard-reset-deny"
+action = "deny"
+tool = "git"
+pattern = "git reset --hard*"
+
+# Per-agent override: the plan agent denies edits except Markdown plan files.
+[[agents.plan.rules]]
+id = "plan-no-edits"
+action = "deny"
+tool = "edit"
+comment = "Plan agent may not edit code."
+
+[[agents.plan.rules]]
+id = "plan-md-edits"
+action = "allow"
+tool = "edit"
+pattern = "**/*.md"
+comment = "Except Markdown plan files (last-match-wins: this allow follows the deny)."
+
+[sandbox]
+enabled = true
+backend = "auto"
+network = "allow"
