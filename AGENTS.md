@@ -16,6 +16,16 @@ Any time a task asks to reverse-engineer (REA) something and rebuild it,
 - This applies to DefterCode itself, to anything built with it, and to
   anything built for it — including every deferred item in
   `docs/deferred/DEFERRED_FEATURES.md` when it is later implemented.
+- Confirmed by Peter 3 Dec 2026 ~20:22 WAT: the no-verbatim boundary is
+  acceptable **as long as everything under that coverage is reproduced or
+  rebuilt from scratch in our own wordings and personalized to him**.
+  The rule therefore stands as: REA findings are understood, then
+  everything covered is rebuilt from scratch in DefterCode's own
+  wordings, personalized to Peter Archibong (Defter Technologies). No
+  verbatim reproduction anywhere; full from-scratch rebuild of every
+  covered feature. A feature is never dropped only because its text
+  cannot be copied — it is rebuilt in our own words. Carry this through
+  Phase 1 and every later phase.
 
 ## 2. Personalization and licence
 
