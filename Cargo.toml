@@ -21,9 +21,24 @@ crossterm = "=0.29.0"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 clap = { version = "4", features = ["derive"] }
-# NOTE: thiserror 2.x is a plan §2.2 dependency but no Phase 0 member uses
-# it yet; it is added to [workspace.dependencies] by Phase 1 slice 1.1
-# (error types in defter-core) rather than carried as an unused pin here.
+# NOTE: thiserror 2.x is a plan §2.2 dependency; added to
+# [workspace.dependencies] by Phase 1 slice 1.4 (error types in
+# defter-core's store/memory) rather than slice 1.1.
+thiserror = "2"
+# Phase 1 slice 1.4 (plan §2.2, §2.7): SQLite store, bundled + FTS5.
+# Minor-pinned ("0.43" means >=0.43.0, <0.44.0); resolved 0.43.0 at
+# build time, 3 Dec 2026 — re-verify with `cargo tree -p rusqlite`.
+# CORRECTION to the plan's "bundled + FTS5" shorthand: rusqlite exposes
+# NO `fts5` Cargo feature — the bundled amalgamation is compiled with
+# SQLITE_ENABLE_FTS5 already on. `bundled` alone is the whole feature
+# set; FTS5 availability is verified by test (migration 0001 creates
+# the FTS5 `messages` table and the search tests exercise it), not
+# assumed.
+rusqlite = { version = "0.43", features = ["bundled"] }
+# Phase 1 slice 1.4: SHA-256 of migration texts (schema_version record).
+sha2 = "0.10"
+# Phase 1 slice 1.4: UUID v4 session ids.
+uuid = { version = "1", features = ["v4"] }
 anyhow = "1"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }

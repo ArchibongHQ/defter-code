@@ -36,9 +36,14 @@ mod tests {
         // wired end-to-end without any feature code.
         assert!(llm::status().contains("TODO"));
         assert!(tools::status().contains("TODO"));
-        assert!(store::status().contains("TODO"));
+        // Slice 1.4: store + memory are implemented (Phase 1), so their
+        // status strings no longer carry the Phase 0 TODO marker.
+        // (Coordinator-owned file: this is the only change slice 1.4
+        // makes here — the stale Phase 0 assertion for its own modules.
+        // Other slices will hit the same assertion for theirs.)
+        assert!(store::status().contains("Phase 1.4"));
         assert!(skills::status().contains("TODO"));
-        assert!(memory::status().contains("TODO"));
+        assert!(memory::status().contains("Phase 1.4"));
         assert!(driver::status().contains("TODO"));
     }
 }
