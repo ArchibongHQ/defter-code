@@ -1,0 +1,19 @@
+[package]
+name = "defter-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "DefterCode CLI (thin binary wiring defter-core / defter-tui / defter-driver)"
+
+[[bin]]
+name = "defter"
+path = "src/main.rs"
+
+[dependencies]
+defter-core.workspace = true
+defter-tui = { path = "../defter-tui" }
+anyhow.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+clap.workspace = true

@@ -1,0 +1,30 @@
+{
+  "skill": "debugging",
+  "version": "1.0.0",
+  "examples": [
+    {
+      "id": "debugging-01",
+      "split": "train",
+      "task": "A test fails with a wrong output for one input: reproduce it with a minimal command, locate the cause, fix it, and add a regression test.",
+      "expected_outcome": "Reproduction command recorded; cause stated in one sentence; regression test fails without the fix and passes with it.",
+      "deterministic_check": "Re-run the recorded reproduction (passes after fix); run the regression test with the fix reverted in a scratch copy (exit non-zero) and with it applied (exit 0).",
+      "checkable": true
+    },
+    {
+      "id": "debugging-02",
+      "split": "val",
+      "task": "A command exits non-zero only when run from the wrong directory: diagnose the directory dependence and fix the invocation.",
+      "expected_outcome": "Diagnosis names the working-directory cause; fix makes the command pass from any directory.",
+      "deterministic_check": "Run the command from two different directories (both exit 0 after the fix).",
+      "checkable": true
+    },
+    {
+      "id": "debugging-03",
+      "split": "holdout",
+      "task": "Two tests fail after a change: determine whether they share one cause or two, fix each cause, and show both pass.",
+      "expected_outcome": "Cause analysis is correct per test (shared vs separate, checked against the known faults); both tests pass; no unrelated test regresses.",
+      "deterministic_check": "Run the two tests (exit 0); run full suite (exit 0); compare the stated cause(s) against the known planted faults.",
+      "checkable": true
+    }
+  ]
+}

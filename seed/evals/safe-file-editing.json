@@ -1,0 +1,30 @@
+{
+  "skill": "safe-file-editing",
+  "version": "1.0.0",
+  "examples": [
+    {
+      "id": "safe-edit-01",
+      "split": "train",
+      "task": "Change one constant in a file by exact-match patch: the diff must contain only that line.",
+      "expected_outcome": "Diff shows exactly one changed line, the intended constant.",
+      "deterministic_check": "Run `git diff` and count changed lines (exactly 1, the intended line).",
+      "checkable": true
+    },
+    {
+      "id": "safe-edit-02",
+      "split": "val",
+      "task": "Rename a function using a targeted edit: every call site is updated and the build passes, with no unrelated lines changed.",
+      "expected_outcome": "Build passes; all call sites use the new name; diff contains no unrelated changes.",
+      "deterministic_check": "Run `cargo build` (exit 0); search for the old name (zero occurrences); review `git diff` for unrelated lines.",
+      "checkable": true
+    },
+    {
+      "id": "safe-edit-03",
+      "split": "holdout",
+      "task": "Edit a configuration file to change one setting: verify the file still parses and the setting has the new value.",
+      "expected_outcome": "File parses with its normal parser; the named setting equals the new value; no other setting changed.",
+      "deterministic_check": "Parse the file with its normal tool/parser (exit 0); read the named setting and compare to the expected value; diff shows only that setting.",
+      "checkable": true
+    }
+  ]
+}

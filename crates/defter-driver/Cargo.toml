@@ -1,0 +1,17 @@
+[package]
+name = "defter-driver"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "DefterCode Jarvis-driver mode (stdio JSON-RPC tool executor) — Phase 0 stub only"
+
+[[bin]]
+name = "defter-driver"
+path = "src/main.rs"
+
+# Phase 0: stub uses only clap + anyhow. defter-core / serde / serde_json /
+# tokio / tracing are added back by Phase 1 slice 1.5 with the protocol.
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true

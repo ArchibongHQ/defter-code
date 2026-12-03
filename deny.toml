@@ -1,0 +1,45 @@
+# cargo-deny configuration — DefterCode Phase 0.
+# Written for cargo-deny 0.22.3 (prebuilt release binary, see WORKSPACE.md).
+# NOTE: the older keys `deny` / `default` / `copyleft` under [licenses] were
+# removed in cargo-deny 0.22 (PR #611) — the allowlist below is the whole
+# licence gate now: any licence not listed here fails the check.
+# Licence allowlist is the release gate (plan §1.3, §2.2): only permissive
+# licences DefterCode's clean-room build may depend on. Anything else must
+# be reviewed and added explicitly by a human, never silently.
+[licenses]
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "Unicode-DFS-2016",
+    "Unicode-3.0",
+    "CC0-1.0",
+    "Unlicense",
+    "MPL-2.0",
+]
+confidence-threshold = 0.8
+exceptions = []
+
+[licenses.private]
+ignore = true
+
+[advisories]
+# RUSTSEC advisories; yanked crates are denied by cargo-deny's advisories
+# check. No ignores in Phase 0.
+ignore = []
+
+[bans]
+# Duplicate versions of the same crate are a warning in Phase 0 (the graph
+# is small); tighten to deny in Phase 1 if the graph stays clean.
+multiple-versions = "warn"
+# Registry wildcards are denied; intra-workspace path deps carry no version
+# by design and are exempted (allow-wildcard-paths).
+wildcards = "deny"
+allow-wildcard-paths = true
+highlight = "all"
+# No crate may be skipped without a recorded reason.
+skip = []

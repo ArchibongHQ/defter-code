@@ -1,0 +1,30 @@
+{
+  "skill": "build-and-dependency-checks",
+  "version": "1.0.0",
+  "examples": [
+    {
+      "id": "build-dep-01",
+      "split": "train",
+      "task": "Add a dependency that is actually needed: record why, pin the version, and keep format, lint, build, tests, and audit green.",
+      "expected_outcome": "Reason recorded; version pinned; all five checks pass.",
+      "deterministic_check": "Run format check, lint, build, tests, and audit (all exit 0); read the recorded reason.",
+      "checkable": true
+    },
+    {
+      "id": "build-dep-02",
+      "split": "val",
+      "task": "Update one dependency by one version: run the full check set and show the lock file matches the manifests.",
+      "expected_outcome": "All checks green after the single update; lock file matches manifests.",
+      "deterministic_check": "Run the full check set (all exit 0); run a lock-file consistency check (exit 0).",
+      "checkable": true
+    },
+    {
+      "id": "build-dep-03",
+      "split": "holdout",
+      "task": "An audit finding appears for a dependency: decide update, replace, or a reasoned exception with an expiry, and record the decision.",
+      "expected_outcome": "Decision recorded with reason and expiry where applicable; audit is green or the exception is documented.",
+      "deterministic_check": "Re-run the audit; if an exception was recorded, confirm the written reason and expiry exist.",
+      "checkable": true
+    }
+  ]
+}
