@@ -1,0 +1,54 @@
+# AGENTS.md — DefterCode
+
+Conventions for any agent (Muse, another agent, or DefterCode itself) working
+on this repo, now or in a later session. Peter Archibong's standing
+instructions; they are not negotiable and they survive any handoff.
+
+## 1. From-scratch rebuilds, always
+
+Any time a task asks to reverse-engineer (REA) something and rebuild it,
+**always rebuild from scratch — never a port.**
+
+- Clean-room: write from the behaviour spec and the tests only.
+- Do **not** open the source implementation or any ported files.
+- Feature-level and functional patterns only — no verbatim code, prompt text,
+  or skill text copied from any comparator.
+- This applies to DefterCode itself, to anything built with it, and to
+  anything built for it — including every deferred item in
+  `docs/deferred/DEFERRED_FEATURES.md` when it is later implemented.
+
+## 2. Personalization and licence
+
+- Everything built and pushed from this repo is **Peter Archibong's own
+  build** (Defter Technologies), modified and improved with his personal
+  touch.
+- No original author's name and no origin project's name in the
+  deliverable's prose, headers, manifests, or demo.
+- For from-scratch work, the `LICENSE` carries **Peter Archibong's
+  copyright only** (currently: `Copyright (c) 2026 Defter Technologies`).
+- The one exception, by law not by choice: if a piece of work is ever a
+  port of MIT-licensed code despite rule 1, the `LICENSE` must keep the
+  original MIT copyright notice, because the MIT licence requires it in
+  every copy. State plainly, in the README, that the notice is there
+  because the licence requires it — not as a credit. Under rule 1 that
+  case should no longer arise.
+
+## 3. Working conventions (carried from the build)
+
+- Jarvis-driver mode (Mode B) is built first and is the mode Jarvis uses:
+  DefterCode is a local stdio JSON-RPC tool executor with **no LLM call
+  inside it**; Jarvis (Muse Spark) does the reasoning. Never add an LLM
+  call to the driver path.
+- Frozen contracts live in `docs/contracts/` (v1.0). Do not change a frozen
+  contract without Peter's approval and a version bump.
+- Seed v1 is approved by Peter (3 Dec 2026). The learning loop may
+  optimise toward it; never silently change the seed.
+- CI (`./scripts/ci.sh`) must pass on every commit: fmt, clippy,
+  clean-room grep, audit, deny, tests, TUI smoke, binary strings.
+  `docs/deferred/` is exempt from the clean-room source grep (reference
+  data, never compiled into the binary); the binary-strings gate is the
+  release check for it.
+- Fan out separable work to parallel sub-agents, each with its own staging
+  directory and slice and no shared writable resource; serialize shared
+  jobs. Cap parallel agents when CPU is high (95%): queue the rest, run
+  heavy jobs serially.
