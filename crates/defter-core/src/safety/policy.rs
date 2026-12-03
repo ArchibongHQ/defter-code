@@ -761,6 +761,309 @@ fn truncate(text: &str, max_chars: usize) -> String {
     }
 }
 
+// --- Session-scoped approvals (slice 1.1b, settled decision 2) ----
+
+/// Error from storing a session approval: the pattern was a literal
+/// command (approvals are stored as patterns, never literal commands)
+/// or it still contains a secret-shaped value after scrubbing.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ApprovalError {
+    /// The pattern is a literal command, not a pattern (no glob
+    /// wildcard, more than a bare tool word). Rejected, not saved.
+    LiteralCommand(String),
+    /// The pattern still contains a secret-shaped value after
+    /// scrubbing (e.g. a bare high-entropy token the scrubber cannot
+    /// attribute to a labelled field). Rejected, not saved.
+    SecretShaped(String),
+}
+
+impl fmt::Display for ApprovalError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            ApprovalError::LiteralCommand(p) => write!(
+                f,
+                "session approval rejected: pattern is a literal command, not a pattern: {p}"
+            ),
+            ApprovalError::SecretShaped(p) => write!(
+                f,
+                "session approval rejected: pattern still contains a secret-shaped value: {p}"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for ApprovalError {}
+
+/// One stored session approval: a scrubbed glob pattern for one
+/// tool, living for one session only.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ApprovedPattern {
+    pub tool: String,
+    /// Scrubbed glob pattern (secret-shaped values replaced).
+    pub pattern: String,
+    /// Seconds since the Unix epoch, when the approval was stored.
+    pub created_at_secs: u64,
+}
+
+/// Session-scoped approval storage ("don't ask again", one session
+/// in v1 — settled decision 2).
+///
+/// Approvals are stored as **scrubbed patterns, never literal
+/// commands**: `approve` scrubs secret-shaped values before saving,
+/// rejects a rule that still contains one, and rejects a literal
+/// command (a pattern must contain a glob wildcard, be a bare tool
+/// word, or end in `/`). Approvals live in memory, keyed by session
+/// id, and expire at session end ([`SessionApprovals::expire_session`]).
+/// The caller records each grant in the session store ledger (see
+/// [`approval_ledger_detail`]) so the grant is auditable after the
+/// session ends; the ledger is a record, never the enforcement
+/// source — enforcement reads this in-memory map only.
+#[derive(Debug, Default)]
+pub struct SessionApprovals {
+    by_session: HashMap<String, Vec<ApprovedPattern>>,
+}
+
+fn now_secs() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
+/// Does `text` contain a secret-shaped value? Labelled secrets
+/// (`password=…`, `api_key=…`, `token=…`, `secret=…`), bearer tokens,
+/// key-shaped prefixes (`sk-`, `AKIA`, `ghp_`/`gho_`,
+/// `github_pat_`, `xox?-`), a private-key block, or a bare
+/// high-entropy token (≥ 32 chars of letters/digits/`-`/`_` with
+/// both letters and digits). Values after `=`/`:` are inspected as
+/// well as bare tokens, so `KEY=sk-…` is caught.
+pub fn contains_secret_shaped_value(text: &str) -> bool {
+    let lower = text.to_lowercase();
+    // A label with a redacted (or empty) value is NOT a secret: the
+    // scrubber writes `password=[redacted]`, and that must not be
+    // flagged afterwards, or no scrubbed rule could ever be saved.
+    if labelled_secret_present(&lower, "bearer ") || labelled_secret_present(&lower, "bearer:") {
+        return true;
+    }
+    for label in [
+        "password=",
+        "passwd=",
+        "api_key=",
+        "apikey=",
+        "secret=",
+        "token=",
+    ] {
+        if labelled_secret_present(&lower, label) {
+            return true;
+        }
+    }
+    if text.contains("-----BEGIN") && text.contains("PRIVATE KEY-----") {
+        return true;
+    }
+    text.split_whitespace()
+        .any(|token| token.split(['=', ':', ',', ';']).any(part_is_secret_shaped))
+}
+
+/// Is there a `label` in `lower` followed by a real (non-redacted,
+/// non-empty) value? `password=[redacted]` and a bare `password=`
+/// are not secrets.
+fn labelled_secret_present(lower: &str, label: &str) -> bool {
+    let mut rest = lower;
+    while let Some(idx) = rest.find(label) {
+        let after = &rest[idx + label.len()..];
+        let value: String = after
+            .trim_start()
+            .chars()
+            .take_while(|c| !c.is_whitespace())
+            .collect();
+        if !value.is_empty() && value != "[redacted]" {
+            return true;
+        }
+        rest = after;
+    }
+    false
+}
+
+/// Is one `=`/`:`-separated value part secret-shaped?
+fn part_is_secret_shaped(part: &str) -> bool {
+    let part = part.trim_matches(|c: char| !c.is_ascii_alphanumeric() && c != '-' && c != '_');
+    part.starts_with("sk-")
+        || part.starts_with("AKIA")
+        || part.starts_with("ghp_")
+        || part.starts_with("gho_")
+        || part.starts_with("github_pat_")
+        || part.starts_with("xoxb-")
+        || part.starts_with("xoxp-")
+        || part.starts_with("xoxa-")
+        || part.starts_with("xoxr-")
+        || part.starts_with("xoxs-")
+        || (part.len() >= 32
+            && part
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+            && part.chars().any(|c| c.is_ascii_digit())
+            && part.chars().any(|c| c.is_ascii_alphabetic()))
+}
+
+/// Scrub secret-shaped values from `text`, replacing each with
+/// `[redacted]`. Only *labelled* secrets are scrubbed (a `key=value`
+/// value, a `Bearer` token, a key-prefixed token): a bare
+/// high-entropy token with no label is left in place, so
+/// [`contains_secret_shaped_value`] still flags it afterwards and
+/// the caller rejects the rule instead of saving a silently
+/// weakened pattern.
+pub fn scrub_secret_shaped(text: &str) -> String {
+    let mut out = String::new();
+    for token in text.split_whitespace() {
+        let scrubbed = scrub_one_token(token);
+        if !out.is_empty() {
+            out.push(' ');
+        }
+        out.push_str(&scrubbed);
+    }
+    out
+}
+
+fn scrub_one_token(token: &str) -> String {
+    // Labelled assignment: keep the label, redact the value.
+    for label in [
+        "password=",
+        "passwd=",
+        "api_key=",
+        "apikey=",
+        "secret=",
+        "token=",
+    ] {
+        if let Some(idx) = token.to_lowercase().find(label) {
+            let (head, _) = token.split_at(idx + label.len());
+            return format!("{head}[redacted]");
+        }
+    }
+    if token.to_lowercase().starts_with("bearer ") {
+        return "Bearer [redacted]".to_string();
+    }
+    // Generic KEY=value: redact the value when it is secret-shaped.
+    if let Some(eq) = token.find('=') {
+        let (head, value) = token.split_at(eq + 1);
+        if part_is_secret_shaped(value) {
+            return format!("{head}[redacted]");
+        }
+    }
+    // Key-prefixed bare token: redact the whole token. A bare
+    // high-entropy token with no prefix is deliberately NOT scrubbed
+    // here: it cannot be attributed to a labelled field, so the
+    // detector still flags it afterwards and the caller rejects the
+    // rule instead of saving a silently weakened pattern.
+    let bare = token.trim_matches(|c: char| !c.is_ascii_alphanumeric() && c != '-' && c != '_');
+    if bare.starts_with("sk-")
+        || bare.starts_with("AKIA")
+        || bare.starts_with("ghp_")
+        || bare.starts_with("gho_")
+        || bare.starts_with("github_pat_")
+        || bare.starts_with("xoxb-")
+        || bare.starts_with("xoxp-")
+        || bare.starts_with("xoxa-")
+        || bare.starts_with("xoxr-")
+        || bare.starts_with("xoxs-")
+    {
+        return token.replace(bare, "[redacted]");
+    }
+    token.to_string()
+}
+
+/// Is `pattern` a pattern (not a literal command)? A pattern
+/// contains a glob wildcard (`*` or `?`), is a single bare word, or
+/// ends in `/` (a directory prefix). Anything else — a multi-word
+/// command with no wildcard — is a literal command and must be
+/// rejected, not saved.
+pub fn is_approval_pattern(pattern: &str) -> bool {
+    let pattern = pattern.trim();
+    if pattern.contains('*') || pattern.contains('?') {
+        return true;
+    }
+    if pattern.ends_with('/') {
+        return true;
+    }
+    !pattern.contains(char::is_whitespace)
+}
+
+/// Ledger detail (JSON) for recording one session-approval grant in
+/// the session store. The pattern recorded here is the scrubbed one;
+/// no secret ever reaches the ledger.
+pub fn approval_ledger_detail(session_id: &str, tool: &str, pattern: &str) -> String {
+    let scrubbed = scrub_secret_shaped(pattern);
+    format!(
+        "{{\"kind\":\"session_approval\",\"session_id\":\"{session_id}\",\"tool\":\"{tool}\",\"pattern\":\"{scrubbed}\"}}"
+    )
+}
+
+impl SessionApprovals {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Store an approval for `session_id`: `tool` may run without
+    /// asking again this session when its match string matches
+    /// `pattern`. The pattern is scrubbed before saving; a pattern
+    /// that still contains a secret-shaped value, or that is a
+    /// literal command, is rejected (never saved).
+    pub fn approve(
+        &mut self,
+        session_id: &str,
+        tool: &str,
+        pattern: &str,
+    ) -> Result<(), ApprovalError> {
+        if tool != "*" && !KNOWN_TOOLS.contains(&tool) {
+            return Err(ApprovalError::LiteralCommand(format!(
+                "unknown tool '{tool}'"
+            )));
+        }
+        let scrubbed = scrub_secret_shaped(pattern);
+        if contains_secret_shaped_value(&scrubbed) {
+            return Err(ApprovalError::SecretShaped(scrubbed));
+        }
+        if !is_approval_pattern(&scrubbed) {
+            return Err(ApprovalError::LiteralCommand(scrubbed));
+        }
+        let entry = ApprovedPattern {
+            tool: tool.to_string(),
+            pattern: scrubbed,
+            created_at_secs: now_secs(),
+        };
+        self.by_session
+            .entry(session_id.to_string())
+            .or_default()
+            .push(entry);
+        Ok(())
+    }
+
+    /// Does a stored approval for `session_id` cover `tool` with
+    /// this match string? The match string is the same one the
+    /// policy matcher uses (see [`match_string`]).
+    pub fn is_approved(&self, session_id: &str, tool: &str, match_str: &str) -> bool {
+        let Some(patterns) = self.by_session.get(session_id) else {
+            return false;
+        };
+        patterns
+            .iter()
+            .any(|p| (p.tool == "*" || p.tool == tool) && glob_match(&p.pattern, match_str, true))
+    }
+
+    /// How many approvals are stored for `session_id`.
+    pub fn approval_count(&self, session_id: &str) -> usize {
+        self.by_session
+            .get(session_id)
+            .map(|v| v.len())
+            .unwrap_or(0)
+    }
+
+    /// Expire every approval for `session_id` (called at session
+    /// end; approvals live one session only).
+    pub fn expire_session(&mut self, session_id: &str) {
+        self.by_session.remove(session_id);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1141,5 +1444,80 @@ mod tests {
             "https://x"
         );
         assert_eq!(match_string("question", &json!({"text": "hi"})), "");
+    }
+
+    #[test]
+    fn session_approval_pattern_covers_match_and_expires() {
+        let mut approvals = SessionApprovals::new();
+        approvals
+            .approve("sess-1", "bash", "cargo test *")
+            .expect("glob pattern approves");
+        assert!(approvals.is_approved("sess-1", "bash", "cargo test --lib"));
+        assert!(!approvals.is_approved("sess-1", "bash", "cargo build"));
+        // Session-scoped: another session is not covered.
+        assert!(!approvals.is_approved("sess-2", "bash", "cargo test --lib"));
+        assert_eq!(approvals.approval_count("sess-1"), 1);
+        // Expire at session end.
+        approvals.expire_session("sess-1");
+        assert_eq!(approvals.approval_count("sess-1"), 0);
+        assert!(!approvals.is_approved("sess-1", "bash", "cargo test --lib"));
+    }
+
+    #[test]
+    fn session_approval_rejects_literal_commands() {
+        let mut approvals = SessionApprovals::new();
+        let err = approvals
+            .approve("sess-1", "bash", "rm -rf /tmp/foo")
+            .expect_err("a literal command is not a pattern");
+        assert!(matches!(err, ApprovalError::LiteralCommand(_)));
+        assert_eq!(approvals.approval_count("sess-1"), 0);
+        // A bare tool word is a pattern; a directory prefix is one.
+        approvals
+            .approve("sess-1", "bash", "ls")
+            .expect("bare word");
+        approvals
+            .approve("sess-1", "read", "src/")
+            .expect("directory prefix");
+        assert_eq!(approvals.approval_count("sess-1"), 2);
+    }
+
+    #[test]
+    fn session_approval_scrubs_labelled_secrets_and_rejects_bare_ones() {
+        // Labelled secret: scrubbed before saving, pattern kept.
+        let mut approvals = SessionApprovals::new();
+        approvals
+            .approve("sess-1", "bash", "curl * password=hunter2")
+            .expect("labelled secret is scrubbed, then saved");
+        let stored = &approvals.by_session["sess-1"][0];
+        assert!(stored.pattern.contains("password=[redacted]"));
+        assert!(!stored.pattern.contains("hunter2"));
+        assert!(!contains_secret_shaped_value(&stored.pattern));
+        // Bare high-entropy token with no label and no `=`: the
+        // scrubber cannot attribute it, so the rule is rejected, not
+        // saved (the pattern itself is a valid glob — the secret is
+        // the only reason it fails).
+        let mut approvals = SessionApprovals::new();
+        let err = approvals
+            .approve(
+                "sess-1",
+                "bash",
+                "cargo test * abcdef0123456789abcdef0123456789",
+            )
+            .expect_err("bare secret-shaped value must be rejected");
+        assert!(matches!(err, ApprovalError::SecretShaped(_)));
+        assert_eq!(approvals.approval_count("sess-1"), 0);
+        // A KEY=sk-… value IS scrubbable: the value is redacted and
+        // the (valid glob) pattern is saved.
+        approvals
+            .approve("sess-1", "bash", "export KEY=sk-abc123def456 *")
+            .expect("KEY= secret is scrubbed, then saved");
+        let stored = &approvals.by_session["sess-1"][0];
+        assert!(stored.pattern.contains("KEY=[redacted]"));
+        assert!(!stored.pattern.contains("sk-abc123def456"));
+        assert!(!contains_secret_shaped_value(&stored.pattern));
+        // The ledger detail never carries the secret.
+        let detail = approval_ledger_detail("sess-1", "bash", "curl * password=hunter2");
+        assert!(detail.contains("password=[redacted]"));
+        assert!(!detail.contains("hunter2"));
     }
 }
