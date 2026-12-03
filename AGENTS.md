@@ -75,9 +75,21 @@ REA steps on these five comparators.
 
 - Muse has no downloadable artefact, so the approval is not applicable
   to it in practice; T3 is covered by its own track.
+- **Muse Code added 3 Dec 2026 ~21:47 WAT (Peter's Q8 answer: YES).**
+  The five become **six: Claude Code, Muse, Codex, OpenCode, T3, and
+  Muse Code** (Meta's terminal coding agent, native `muse` binary,
+  latest observed 1.4.25, ~469 MB). The same approval-by-default covers
+  dissecting a Muse Code binary: running/installing downloaded artefacts,
+  Ghidra decompile, and `rea analyze-javascript-application` are approved
+  for it, where not previously done. Distinction: Muse the runtime has no
+  downloadable artefact and remains not applicable in practice; Muse Code
+  the product is covered. A Muse Code binary dissection is permitted but
+  NOT yet scheduled — queue it as a future REA track (download from
+  official Meta sources only, version/checksum recorded); do not start it
+  inside Phase 1 without triaging it against the current backlog.
 - The one boundary this does NOT override: **no prompt/code/skill text
   copied verbatim** — features and functional patterns only, clean-room,
   from-scratch always (§1 above). Learning what a comparator does is
   approved; copying what it says or how it is written is not.
-- For any comparator NOT in the five, the old rule still holds: withheld
+- For any comparator NOT in the six, the old rule still holds: withheld
   REA steps need Peter's explicit go-ahead in plain words first.
