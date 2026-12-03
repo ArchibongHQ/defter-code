@@ -4,19 +4,26 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish = false
-description = "DefterCode full-screen TUI (thin binary over defter-core) — Phase 0 empty TUI"
+description = "DefterCode full-screen TUI (thin binary over defter-core) — Phase 1 slice 1.2"
 
 [[bin]]
 name = "defter-tui"
 path = "src/main.rs"
 
-# Phase 0: ratatui + crossterm + clap + anyhow only. defter-core / tracing
-# are wired in by Phase 1 slice 1.2 when the TUI gains real state.
+# Slice 1.2: ratatui + crossterm + ropey editor + similar diffs, one
+# tokio mpsc channel feeding a single render thread. No LLM call here;
+# defter-core is wired in at integration (slice 1.1 events are stubbed
+# in src/events.rs until then).
 [dependencies]
 ratatui.workspace = true
 crossterm.workspace = true
 anyhow.workspace = true
 clap.workspace = true
+ropey = "1.6"
+similar = "2.7"
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "time", "sync"] }
+serde_json.workspace = true
+libc = "0.2"
 
 [dev-dependencies]
 ratatui.workspace = true
