@@ -1,7 +1,7 @@
-# Seed artefact v1 — Guard 1 (NOT APPROVED)
+# Seed artefact v1 — Guard 1 (APPROVED)
 
-> **Status: DRAFT for review. NOT APPROVED until Peter says so explicitly.**
-> **This seed is NOT approved. The learning loop must not optimise toward it, and no skill in it is trusted for live use, until Peter approves it (plan decision 3). Every cover page in this seed carries this notice.**
+> **Status: APPROVED by Peter Archibong, 3 December 2026 ~14:53 WAT (widget tap "Approve seed v1").**
+> **This seed is approved. The learning loop may optimise toward it, and its skills are trusted for live use, from this approval onward (plan decision 3).**
 
 ## What this seed is
 The versioned, human-approved artefact the loop optimises toward — so it must be right before the loop runs. It contains: the initial bundled skill set (10 skills), the initial eval dataset (3 examples per skill), the rubric, the held-out set definition, and the baseline program. Version **1.0.0**. Date: **3 December 2026**.
