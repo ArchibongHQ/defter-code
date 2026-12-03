@@ -27,6 +27,11 @@ extraction passes made 3 December 2026 from the programme's own research files
 - `deftercode-t3-rea-2026-12-03/T3_REA.md` (§5 feature-import list, 28 ranked
   + 7 rejected; §6 gate recommendations) — folded in 3 December 2026.
   Extract IDs `T3-01`…`T3-28` (ranks) and `T3-R1`…`T3-R7` (rejections).
+- `deftercode-bloat-audit-2026-12-03/BLOAT_AND_COVERAGE.md` (§5 DefterCode
+  lessons, §6 coverage tables, §7 new-feature list, §8 still-uncovered items)
+  + per-comparator reports `codex/`, `opencode/`, `claude/` — folded in
+  3 December 2026. Extract IDs `BA-X-N1`… (Codex), `BA-O-N1`… (OpenCode),
+  `BA-C-N1`… (Claude).
 
 Each entry keeps its extract ID(s) so the claim can be traced back to the source
 file and section. Where the sources give no design, the entry says so explicitly
@@ -996,6 +1001,7 @@ rules apply.
 - **Handoff notes.** Already done: nothing. Read first: Rust research §6.1,
   plan §3.1/§3.5. Open questions: the natural-language schedule parser's
   exact syntax — decide at build time.
+  **Design question (bloat audit, OpenCode N23, 3 Dec 2026):** the automation tool is a design question inside this slice, not a straight build — what does automation mean as a tool versus as a scheduled job, and which slice owns it: (a) scheduled agent runs, (b) triggered workflows, or (c) something else? The audit found only a medium-confidence signal (a tool and embedded docs named for "automation"); trigger model, schedule shape, and whether automations are user-defined scripts or agent runs are all unshown. Answer when this slice is planned. At minimum, an automation must never run without Peter's explicit schedule/trigger, and never bypass the permission policy. Extract `BA-O-23`.
 - **Status:** deferred — Phase 2, with/after DF-2.05.
 
 ### DF-2.14 — Per-session memory notes (session-scoped notes, distinct from the capped memory files)
@@ -1687,6 +1693,768 @@ rules apply.
   first: `T3_REA.md` §5 Rank 2.
 - **Status:** deferred — Phase 2.
 
+
+### DF-2.38 — Protocol code generation (typed client bindings + JSON Schema from the binary)
+- **Source:** Codex bloat + completeness audit, 3 Dec 2026
+  (`codex/CODEX_BLOAT_AND_COVERAGE.md` §2.5, item N1; consolidated
+  in `BLOAT_AND_COVERAGE.md` §7.2). Extract `BA-X-N1`.
+- **What it does.** Plain: generate the client code and the protocol
+  schema straight from the DefterCode binary itself, so the client
+  and the protocol can never drift apart. Technical: a tool that emits
+  typed client bindings for the driver protocol and a JSON Schema
+  bundle describing the protocol, derived from the binary's own
+  protocol definition, with an option to include experimental
+  methods/fields and an optional formatter path for the generated
+  output.
+- **Why deferred:** Phase 2 — depends on the driver protocol being
+  settled (Phase 1) and on the frozen-contract tooling maturing;
+  generation tooling is not needed to run the Phase 1 core.
+- **When scheduled:** Phase 2.
+- **Implementation details.** *Where it fits:* defter-driver protocol
+  tooling (frozen-contract tooling). *Build order:* (1) freeze the
+  protocol definition as the single source of truth; (2) emit JSON
+  Schema from it; (3) emit typed client bindings from the same
+  definition; (4) add the experimental-inclusion option and the
+  formatter hook. *Dependencies / crates:* schema-emission + codegen
+  in DefterCode's own terms; no whole subsystem stack — prefer the
+  smallest generator that fits, per the dependency-budget lesson from
+  the audit. *Config surface:* output path, experimental-inclusion
+  flag, optional formatter path. *Tests + acceptance:* generated
+  bindings compile against the live protocol; generated schema
+  validates a real session transcript; regenerating after a protocol
+  change produces a diff (lockstep by construction). *Must NOT
+  break:* frozen contracts in `docs/contracts/` (v1.0) — generation
+  reads the contract, never rewrites it without Peter's approval and
+  a version bump.
+- **Handoff notes.** Already done: nothing (new tooling). Read first:
+  the audit report §2.5 N1. Gaps: the audit does not specify the
+  target language(s) for the bindings or the formatter interface —
+  the builder chooses DefterCode's own at build time.
+- **Status:** deferred — Phase 2.
+
+### DF-2.39 — Stdio proxy to the control socket
+- **Source:** Codex bloat + completeness audit, 3 Dec 2026
+  (`codex/CODEX_BLOAT_AND_COVERAGE.md` §2.5, item N2; consolidated
+  in `BLOAT_AND_COVERAGE.md` §7.2). Extract `BA-X-N2`.
+- **What it does.** Plain: let a plain-stdio client talk to the
+  running daemon without speaking the daemon's transport — raw stdio
+  bytes are proxied to the daemon's control socket. Technical: a
+  proxy command that forwards stdio byte-for-byte to the local
+  daemon's control socket (and back), so stdio-only clients can drive
+  a daemon that otherwise expects its own transport.
+- **Why deferred:** Phase 2 — needs the daemon substrate, which is
+  optional local-only and not part of the Phase 1 core.
+- **When scheduled:** Phase 2.
+- **Implementation details.** *Where it fits:* daemon transport
+  (optional local-only). *Build order:* (1) local daemon control
+  socket (see DF-2.40); (2) stdio proxy on top of it. *Dependencies /
+  crates:* stdlib I/O only; no new dependency. *Config surface:*
+  socket path; no new config key beyond the daemon's own. *Tests +
+  acceptance:* a stdio client drives a live local daemon end to end
+  through the proxy; the proxy exits cleanly when either side closes.
+  *Must NOT break:* the daemon decision — optional, local-only,
+  never mandatory, never remote, never on by default.
+- **Handoff notes.** Already done: nothing (depends on DF-2.40).
+  Read first: the audit report §2.5 N2.
+- **Status:** deferred — Phase 2.
+
+### DF-2.40 — Daemon lifecycle management (start / restart / stop / update, remote-control enable/disable, version as JSON)
+- **Source:** Codex bloat + completeness audit, 3 Dec 2026
+  (`codex/CODEX_BLOAT_AND_COVERAGE.md` §2.5, item N3; consolidated
+  in `BLOAT_AND_COVERAGE.md` §7.2). Extract `BA-X-N3`.
+- **What it does.** Plain: operate the local daemon from the CLI —
+  install it durably, start / restart / stop it, update it, switch
+  remote control on or off for future starts and for the running
+  daemon, and print the local CLI and running-daemon versions as JSON.
+  Technical: durable local daemon management for local-driven use
+  (bootstrap/install, start, restart, stop, update with a
+  non-interactive yes flag, enable/disable remote control, version
+  reporting as JSON). Prior coverage (browsing/attaching to sessions
+  on the daemon) is already in Phase 2; *operating* the daemon is the
+  new part.
+- **Why deferred:** Phase 2 — the daemon substrate itself is optional
+  local-only and outside the Phase 1 core; lifecycle operations come
+  after the daemon exists.
+- **When scheduled:** Phase 2.
+- **Implementation details.** *Where it fits:* daemon (optional
+  local-only). *Build order:* (1) daemon bootstrap/install +
+  start/stop; (2) restart + version-as-JSON; (3) update;
+  (4) remote-control enable/disable. *Dependencies / crates:* process
+  management + local package update in DefterCode's own terms; no
+  remote machinery. *Config surface:* daemon install location,
+  remote-control default (off). *Tests + acceptance:* each lifecycle
+  operation works against a local daemon and leaves no orphaned
+  process; version output is valid JSON with both versions; update
+  with the yes flag needs no interaction. *Must NOT break:* the daemon
+  decision — optional, local-only, never mandatory, never remote,
+  never on by default; the Phase 1 binary-size target (daemon stays
+  out of the core binary or behind a feature gate — one binary, one
+  job).
+- **Handoff notes.** Already done: nothing (new operations; session
+  browsing/attach already covered in Phase 2). Read first: the audit
+  report §2.5 N3. Gaps: the audit does not specify where daemon
+  updates come from (package source/channel) — the builder defines
+  DefterCode's own update source at build time, with Peter's decision.
+- **Status:** deferred — Phase 2.
+
+### DF-2.41 — Frozen skills snapshot (reproducible runs without the network)
+- **Source:** Codex bloat + completeness audit, 3 Dec 2026
+  (`codex/CODEX_BLOAT_AND_COVERAGE.md` §2.5, item N5; consolidated
+  in `BLOAT_AND_COVERAGE.md` §7.2). Extract `BA-X-N5`.
+- **What it does.** Plain: load a frozen set of skills from a JSON
+  snapshot file instead of a live skills service, so a run is
+  reproducible without the network. Technical: a snapshot file
+  (JSON) holding a fixed skills set that the runner loads in place of
+  the live skills source; the run then depends only on the file, not
+  on network availability or on the service's current state.
+- **Why deferred:** Phase 2 — the skills system itself is Phase 2
+  work; the snapshot form is a reproducibility layer on top of it.
+  The snapshot-over-live pattern matches DefterCode's frozen-prompt
+  rule.
+- **When scheduled:** Phase 2.
+- **Implementation details.** *Where it fits:* skills. *Build
+  order:* (1) skills loading (Phase 2); (2) snapshot file format +
+  loader; (3) snapshot-over-live selection. *Dependencies / crates:*
+  JSON parsing from the existing stack; no new dependency. *Config
+  surface:* snapshot file path. *Tests + acceptance:* a run from a
+  snapshot is byte-identical in skills loaded to the same snapshot
+  loaded again, with the network unavailable; a snapshot taken from a
+  live load reproduces that load. *Must NOT break:* the frozen-prompt
+  rule; the seed (Seed v1 is approved — the loop optimises toward it,
+  never silently changes it).
+- **Handoff notes.** Already done: nothing (new form). Read first:
+  the audit report §2.5 N5.
+- **Status:** deferred — Phase 2.
+
+### DF-2.42 — Thread-source classification (provenance on every thread)
+- **Source:** Codex bloat + completeness audit, 3 Dec 2026
+  (`codex/CODEX_BLOAT_AND_COVERAGE.md` §2.5, item N8; consolidated
+  in `BLOAT_AND_COVERAGE.md` §7.2). Extract `BA-X-N8`.
+- **What it does.** Plain: record where every thread came from, so
+  later triage can tell a Jarvis-driven thread from an interactive one
+  or a resumed one. Technical: a source label recorded on every newly
+  created or forked thread and carried in the session record
+  (provenance field on the thread: origin of the thread).
+- **Why deferred:** Phase 2 — needs the session store to carry the
+  field; provenance is a triage aid, not part of the Phase 1 core.
+- **When scheduled:** Phase 2.
+- **Implementation details.** *Where it fits:* sessions/store.
+  *Build order:* (1) add the source field to the thread/session
+  record; (2) set it at creation and at fork; (3) surface it in
+  session listing/triage. *Dependencies / crates:* session store
+  only; no new dependency. *Config surface:* none. *Tests +
+  acceptance:* every new and forked thread carries a source label;
+  resumed threads keep theirs; the label is visible in session
+  listing. *Must NOT break:* the session-store schema (migrate, don't
+  silently rewrite); SQLite sessions (Phase 1).
+- **Handoff notes.** Already done: nothing (new field). Read first:
+  the audit report §2.5 N8. Gaps: the audit gives examples of source
+  values (Jarvis-driven vs interactive vs resumed) but no closed
+  vocabulary — the builder defines DefterCode's own source labels at
+  build time.
+- **Status:** deferred — Phase 2.
+
+### DF-2.43 — Execution-policy rule files (policy-as-files with explicit ignore)
+- **Source:** Codex bloat + completeness audit, 3 Dec 2026
+  (`codex/CODEX_BLOAT_AND_COVERAGE.md` §2.5, item N9; consolidated
+  in `BLOAT_AND_COVERAGE.md` §7.2). Extract `BA-X-N9`.
+- **What it does.** Plain: let the policy engine read rule files —
+  separate from instruction files and from the main config — with a
+  flag to ignore them for a run. Technical: user-level and
+  project-level execution-policy rule files that the policy engine
+  reads as policy-as-files; a per-run flag ignores them explicitly.
+  The form is new even though policy-as-data already covers the
+  substance.
+- **Why deferred:** Phase 2 — the policy engine is Phase 1; the
+  rule-file form is a Phase 2 extension of how policy is supplied.
+- **When scheduled:** Phase 2.
+- **Implementation details.** *Where it fits:* policy. *Build order:*
+  (1) rule-file format + loader (user, then project, with clear
+  precedence); (2) the explicit ignore flag. *Dependencies / crates:*
+  existing config/policy parsing; no new dependency. *Config surface:*
+  rule-file paths (user + project); the ignore flag. *Tests +
+  acceptance:* a rule in the file is enforced; the ignore flag
+  disables exactly the rule files and nothing else; precedence
+  (project over user, or as specified) is documented and tested.
+  *Must NOT break:* the fail-closed rule; the permission policy; the
+  one global model-agnostic prompt.
+- **Handoff notes.** Already done: policy-as-data (Phase 1
+  substance). Read first: the audit report §2.5 N9. Gaps: the audit
+  does not specify the rule-file format or the precedence between
+  user and project files — the builder defines both in DefterCode's
+  own terms at build time.
+- **Status:** deferred — Phase 2.
+
+### DF-2.44 — MCP server OAuth (streamable-HTTP + bearer + OAuth registration strategies)
+- **Source:** Codex bloat + completeness audit, 3 Dec 2026
+  (`codex/CODEX_BLOAT_AND_COVERAGE.md` §2.5, item N10; consolidated
+  in `BLOAT_AND_COVERAGE.md` §7.2). Extract `BA-X-N10`.
+- **What it does.** Plain: connect DefterCode to an MCP server over
+  HTTP (not just as a local command), with bearer-token auth and
+  proper OAuth login. Technical: add a streamable-HTTP MCP server by
+  URL (alongside the stdio-command form) with a bearer-token env var;
+  optional OAuth client id/secret, client-registration strategy
+  (automatic / client-metadata / dynamic registration) and resource
+  parameter; login with a no-browser mode, explicit scopes, and the
+  same registration strategy. Prior coverage named the management
+  commands only; transport choice + OAuth is the new depth.
+- **Why deferred:** Phase 2 — the MCP client is Phase 1; HTTP
+  transport and OAuth are the Phase 2 depth on top of it.
+- **When scheduled:** Phase 2.
+- **Implementation details.** *Where it fits:* MCP client. *Build
+  order:* (1) streamable-HTTP transport alongside stdio; (2) bearer
+  token via env var; (3) OAuth login (no-browser mode, scopes,
+  registration strategies). *Dependencies / crates:* HTTP client +
+  OAuth flow from the smallest crates that fit, per the
+  dependency-budget lesson — no whole cloud/OAuth SDK stack.
+  *Config surface:* server URL, bearer-token env var name, OAuth
+  client id/secret, registration strategy, resource parameter, login
+  scopes. *Tests + acceptance:* an HTTP MCP server connects and
+  serves tools; bearer auth is sent from the env var (never from a
+  flag or a logged value); OAuth login works in no-browser mode with
+  explicit scopes. *Must NOT break:* the MCP client contract; the
+  credential rule — secrets live in env vars / the vault, never in
+  flags, logs, or the binary.
+- **Handoff notes.** Already done: MCP management commands (Phase 1
+  client). Read first: the audit report §2.5 N10. Gaps: the audit
+  names the registration strategies but does not define their
+  behaviour in detail — the builder specifies DefterCode's own OAuth
+  behaviour at build time.
+- **Status:** deferred — Phase 2.
+
+### DF-2.45 — Debug depth (bundled model catalog, scripted poke at a live daemon)
+- **Source:** Codex bloat + completeness audit, 3 Dec 2026
+  (`codex/CODEX_BLOAT_AND_COVERAGE.md` §2.5, item N14; consolidated
+  in `BLOAT_AND_COVERAGE.md` §7.2). Extract `BA-X-N14`.
+- **What it does.** Plain: two deeper debug aids — inspect the model
+  catalog from the bundled copy (no key, no network), and send a raw
+  test message into a running server from the debug tooling. Technical:
+  render the model catalog with a bundled-only option; send a raw
+  message into a running app server from the debug tooling (a scripted
+  poke at a live daemon, for diagnostics, not a session).
+- **Why deferred:** Phase 2 — debug introspection is Phase 2 work;
+  these are the deeper cuts of it, after the basic debug surface.
+- **When scheduled:** Phase 2.
+- **Implementation details.** *Where it fits:* debug/diagnostics.
+  *Build order:* (1) bundled-only catalog rendering; (2) the scripted
+  poke against a live local daemon. *Dependencies / crates:* existing
+  debug stack; no new dependency. *Config surface:* bundled-only flag
+  for the catalog; target daemon for the poke. *Tests + acceptance:*
+  the catalog renders with no key and no network; the poke reaches a
+  live daemon and returns its response without creating a session or
+  a thread. *Must NOT break:* the daemon decision — local-only, and
+  the poke is a diagnostic, never a back door into session control;
+  the model-catalog source of truth.
+- **Handoff notes.** Already done: nothing (new depth). Read first:
+  the audit report §2.5 N14. Gaps: the audit does not specify the
+  message format for the scripted poke — the builder defines
+  DefterCode's own diagnostic message shape at build time.
+- **Status:** deferred — Phase 2.
+
+### DF-2.46 — Sandbox state as data (serialisable, auditable state, not flags)
+- **Source:** Codex bloat + completeness audit, 3 Dec 2026
+  (`codex/CODEX_BLOAT_AND_COVERAGE.md` §2.5, item N15; consolidated
+  in `BLOAT_AND_COVERAGE.md` §7.2). Extract `BA-X-N15`.
+- **What it does.** Plain: describe the whole sandbox as one piece
+  of data — a serialisable, auditable state — instead of a bag of
+  flags. Technical: pass a complete sandbox state as opaque JSON;
+  add readable roots to that state; disable network inside it; apply
+  a named permission profile from the config stack; include managed
+  (admin) requirements when resolving a profile. The state is data,
+  so it can be saved, inspected, and replayed.
+- **Why deferred:** Phase 2 — the Phase 1 sandbox is best-effort with
+  modes; the state-as-data form is the Phase 2 hardening of it.
+- **When scheduled:** Phase 2.
+- **Implementation details.** *Where it fits:* policy/sandbox.
+  *Build order:* (1) sandbox-state data shape (JSON) + loader;
+  (2) readable-roots and network-disable inside the state;
+  (3) named permission profiles from the config stack, with managed
+  requirements included at resolve time. *Dependencies / crates:*
+  JSON + existing sandbox/policy stack; no new dependency. *Config
+  surface:* sandbox-state JSON input; named permission profiles in
+  config. *Tests + acceptance:* a saved state replays to the same
+  sandbox; network-disable inside the state is enforced; a profile
+  resolves identically from the file and from the state. *Must NOT
+  break:* the fail-closed rule; the sandbox model (best-effort in
+  Phase 1, hardened here — never weaker); the permission policy.
+- **Handoff notes.** Already done: sandbox modes (Phase 1).
+  Read first: the audit report §2.5 N15. Gaps: the audit does not
+  specify the JSON schema for the state — the builder defines
+  DefterCode's own schema at build time.
+- **Status:** deferred — Phase 2.
+
+### DF-2.47 — Daemon foreground mode (no background process left behind)
+- **Source:** Codex bloat + completeness audit, 3 Dec 2026
+  (`codex/CODEX_BLOAT_AND_COVERAGE.md` §2.5, item N18; consolidated
+  in `BLOAT_AND_COVERAGE.md` §7.2). Extract `BA-X-N18`.
+- **What it does.** Plain: run the server in the foreground until
+  interrupted, instead of managing a background daemon — nothing is
+  left running behind after it stops. Technical: an embedded
+  server run in the foreground (until interrupted) as the debug/CI
+  spelling of the daemon; no background process is left behind.
+- **Why deferred:** Phase 2 — the daemon substrate is optional
+  local-only; the foreground spelling is the CI/debug form of it.
+- **When scheduled:** Phase 2.
+- **Implementation details.** *Where it fits:* daemon (optional
+  local-only). *Build order:* (1) foreground server run; (2) clean
+  shutdown on interrupt. *Dependencies / crates:* existing server
+  stack; no new dependency. *Config surface:* one foreground flag; no
+  new config key. *Tests + acceptance:* the foreground run serves
+  until interrupted, then exits with no daemon process remaining
+  (assert by process listing in CI); interrupt handling is clean.
+  *Must NOT break:* the daemon decision — optional, local-only,
+  never mandatory, never remote, never on by default.
+- **Handoff notes.** Already done: nothing (new mode; pairs with
+  DF-2.40 lifecycle management). Read first: the audit report §2.5
+  N18.
+- **Status:** deferred — Phase 2.
+
+### DF-2.48 — Hook trust model (persisted trust, loud bypass flag)
+- **Source:** Codex bloat + completeness audit, 3 Dec 2026
+  (`codex/CODEX_BLOAT_AND_COVERAGE.md` §2.5, item N19; consolidated
+  in `BLOAT_AND_COVERAGE.md` §7.2). Extract `BA-X-N19`.
+- **What it does.** Plain: hooks only run when their source is
+  trusted — and trust is remembered, not re-asked every run — with a
+  loud, explicit bypass for automation that already vets hook sources.
+  Technical: hooks run only with persisted trust (trust recorded per
+  hook source); a run may bypass the trust requirement with an
+  explicitly-named, grep-visible flag for automation that already vets
+  hook sources. The bypass is loud, never silent.
+- **Why deferred:** Phase 2 — deepens DF-2.08 (hooks); the hooks
+  module itself is Phase 2, and the trust layer sits on top of it.
+- **When scheduled:** Phase 2.
+- **Implementation details.** *Where it fits:* hooks (DF-2.08).
+  *Build order:* (1) hooks (DF-2.08); (2) persisted per-source trust
+  store; (3) the explicit bypass flag. *Dependencies / crates:*
+  trust store (local file, existing stack); no new dependency.
+  *Config surface:* trust store location; the bypass flag (name in
+  DefterCode's own terms, kept grep-visible and explicitly worded).
+  *Tests + acceptance:* an untrusted hook source does not run; a
+  trusted source runs without re-prompting; the bypass flag is
+  required (and visible in logs) to skip trust; no silent bypass
+  path exists. *Must NOT break:* DF-2.08 hooks; the fail-closed rule;
+  the bypass discipline (a bypass is never a default, never silent).
+- **Handoff notes.** Already done: nothing (depends on DF-2.08).
+  Read first: the audit report §2.5 N19 and DF-2.08.
+- **Status:** deferred — Phase 2.
+
+### DF-2.49 — Upstream-proxy routing for private IPs (exec-server)
+- **Source:** Codex bloat + completeness audit, 3 Dec 2026
+  (`codex/CODEX_BLOAT_AND_COVERAGE.md` §2.5, item N27; consolidated
+  in `BLOAT_AND_COVERAGE.md` §7.2). Extract `BA-X-N27`.
+- **What it does.** Plain: let permitted private-IP destinations go
+  through the configured upstream proxy instead of connecting
+  directly — loopback stays local. Technical: a flag allowing
+  permitted private-IP destinations to use the configured upstream
+  proxy; narrow, explicit, off by default; loopback destinations
+  remain local.
+- **Why deferred:** Phase 2 — exec-server network detail; the local
+  exec-server itself is Phase 2, and this routing option is a narrow
+  extension of it.
+- **When scheduled:** Phase 2.
+- **Implementation details.** *Where it fits:* exec-server/network.
+  *Build order:* (1) local exec-server (Phase 2); (2) the
+  upstream-proxy routing option, off by default. *Dependencies /
+  crates:* existing proxy/network stack; no new dependency. *Config
+  surface:* one off-by-default flag + the upstream proxy config it
+  uses. *Tests + acceptance:* with the flag off, private-IP
+  destinations do not use the proxy; with it on, permitted ones do
+  and loopback still stays local. *Must NOT break:* the local-first
+  rule (no remote by default); the daemon decision — optional,
+  local-only.
+- **Handoff notes.** Already done: nothing (new option). Read first:
+  the audit report §2.5 N27. Gaps: the audit does not define which
+  private-IP ranges count as "permitted" — the builder defines
+  DefterCode's own permitted set at build time.
+- **Status:** deferred — Phase 2.
+
+### DF-2.50 — Parent-bound exec-server lifecycle (server dies with its parent — no orphaned server when Jarvis stops)
+- **Source:** Codex bloat + completeness audit, 3 Dec 2026
+  (`codex/CODEX_BLOAT_AND_COVERAGE.md` §2.5, item N28; consolidated
+  in `BLOAT_AND_COVERAGE.md` §7.2). Extract `BA-X-N28`.
+- **What it does.** Plain: bind the exec-server's lifetime to its
+  parent process — when Jarvis stops, the server dies with it, so no
+  orphaned server is ever left running. Technical: read rotating
+  executor credentials from stdin and exit when the pipe closes; exit
+  when the parent-owned stdin pipe closes; use agent-identity auth
+  from an access token for registration. The pattern that matters is
+  the lifetime binding, not the credential transport.
+- **Why deferred:** Phase 2 — the local exec-server is Phase 2; the
+  parent-bound lifecycle is the safe-shutdown discipline on top of
+  it.
+- **When scheduled:** Phase 2.
+- **Implementation details.** *Where it fits:* exec-server (optional
+  local-only). *Build order:* (1) local exec-server (Phase 2);
+  (2) stdin-pipe lifetime binding + credential-from-stdin;
+  (3) agent-identity auth. *Dependencies / crates:* stdlib process
+  I/O; no new dependency. *Config surface:* none new (lifetime is a
+  behaviour, not a setting). *Tests + acceptance:* killing the parent
+  (closing stdin) terminates the server promptly; no orphaned server
+  remains after the parent exits (assert by process listing);
+  credentials arrive via stdin only, never via flags or logs. *Must
+  NOT break:* the daemon decision — optional, local-only; the
+  credential rule — secrets via stdin/env only, never printed.
+- **Handoff notes.** Already done: nothing (new lifecycle). Read
+  first: the audit report §2.5 N28. Gaps: the audit does not specify
+  the credential rotation format — the builder defines DefterCode's
+  own stdin credential shape at build time.
+- **Status:** deferred — Phase 2.
+
+### DF-2.51 — Credential switch + safe (redacted) export (BA-O-2)
+- **Source:** OpenCode bloat + completeness audit `OPENCODE_BLOAT_AND_COVERAGE.md` §2.4 N2. Extract `BA-O-2`.
+- **What it does.** Plain: Peter can hold more than one saved account per integration and switch which one is active, and can export a redacted inventory of his accounts — never the secrets themselves. Technical: per-integration multi-account store with an active-account pointer; an export command that emits account/integration names only, with secret values stripped; an import command that reads back an export the harness itself produced and registers the accounts it names.
+- **Why deferred:** Phase 2 — account switching is a small auth-layer addition once Phase 1 credential storage is settled; the safe export shape needs the Secure Vault flow to exist first so secrets have somewhere legitimate to move through. The raw secrets-export form found in the comparator (printing stored credentials including secrets as JSON) is REJECTED and is not part of this entry.
+- **When scheduled:** Phase 2.
+- **Implementation details.** *Where it fits:* `defter-core` auth/config. *Build order:* (1) multi-account store + switch; (2) redacted export; (3) import round-trip. *Dependencies/crates:* none new; Secure Vault flow for any secret movement. *Config surface:* active account per integration, persisted in config. *Tests + acceptance:* switching accounts changes which account the next call uses; an export contains zero secret values (asserted by a test that greps the output for secret-shaped values); an import round-trips accounts without ever printing a secret. *Must NOT break:* no secret value ever reaches stdout, a file, or a log; one global model-agnostic prompt; permission policy.
+- **Handoff notes.** Already done: nothing (Phase 1 credential storage is the prerequisite). Read first: audit §2.4 N2. Gaps: the audit does not specify the export file format beyond "JSON inventory" — the builder picks the schema at design time, keeping it redacted by construction.
+- **Status:** proposed — not approved.
+
+### DF-2.52 — Debug introspection: agents, config sources, heap snapshot, global paths (BA-O-3)
+- **Source:** OpenCode bloat + completeness audit `OPENCODE_BLOAT_AND_COVERAGE.md` §2.4 N3. Extract `BA-O-3`.
+- **What it does.** Plain: four read-only diagnostics that explain what the harness is doing without starting a session — which agents are registered, which config files produced the running config, a memory snapshot for a runaway-memory investigation, and where the harness keeps its data. Technical: a `debug` command group with four subcommands: list registered agents with resolved settings; list every configuration source in precedence order, naming the file behind each effective value; write a heap snapshot of the running process and print its path; print the global data/config/cache/state directories.
+- **Why deferred:** Phase 2 — cheap diagnostics that extend `defter doctor` (C18); they need the config layer and agent registry to be settled first.
+- **When scheduled:** Phase 2.
+- **Implementation details.** *Where it fits:* `defter-core` diagnostics / `defter doctor`. *Build order:* (1) global paths + agents listing; (2) config-sources listing; (3) heap snapshot. *Dependencies/crates:* Rust heap-profiling support for the snapshot subcommand only (chosen at design time; no new dependency for the listings). *Config surface:* none (read-only; snapshot directory overridable by flag). *Tests + acceptance:* each subcommand runs without starting a session; the config listing names the file behind every effective value in a test setup; the heap snapshot lands at the printed path. *Must NOT break:* never starts a session or sends a prompt; never prints a secret value; `defter doctor` behaviour unchanged.
+- **Handoff notes.** Audit's highest-value near-term item — cheap, extends `defter doctor`. Already done: `defter doctor` (Phase 1, C18) is the family this extends. Read first: audit §2.4 N3.
+- **Status:** proposed — not approved.
+
+### DF-2.53 — Session export / import with sanitisation (BA-O-4)
+- **Source:** OpenCode bloat + completeness audit `OPENCODE_BLOAT_AND_COVERAGE.md` §2.4 N4. Extract `BA-O-4`.
+- **What it does.** Plain: Peter can export a session as JSON (backup, moving it to another machine, handing a repro to a developer) and import session data back from a JSON file or a URL, with sensitive transcript and file data redacted before anything is written. Technical: session export with a sanitise option that redacts secret-shaped and sensitive values from transcript and file data; session import that validates the file before adopting it, targets a chosen directory, and never overwrites an existing session silently.
+- **Why deferred:** Phase 2 — builds on the Phase 1 session operations (O9/D1); the sanitise discipline is the point of the feature and needs the redaction rules settled first.
+- **When scheduled:** Phase 2.
+- **Implementation details.** *Where it fits:* `defter-core` sessions/store. *Build order:* (1) sanitised export; (2) import with validation. *Dependencies/crates:* none new. *Config surface:* none (flags only: sanitise on/off, target directory). *Tests + acceptance:* a sanitised export contains no secret-shaped value (test-grepped); an export/import round-trip reproduces the session's messages; importing a malformed file fails loudly without creating a session; importing over an existing session id is refused or explicitly confirmed, never silent. *Must NOT break:* session store integrity; fail-closed rule; no secret value in any exported file.
+- **Handoff notes.** Audit's highest-value near-term item — the sanitise discipline is the point. Already done: session operations O9/D1 (Phase 1). Read first: audit §2.4 N4.
+- **Status:** proposed — not approved.
+
+### DF-2.54 — Archived (hidden) sessions for scripted/CI runs, file attach, session title (BA-O-6)
+- **Source:** OpenCode bloat + completeness audit `OPENCODE_BLOAT_AND_COVERAGE.md` §2.4 N6. Extract `BA-O-6`.
+- **What it does.** Plain: a non-interactive run can be created archived — it runs and is stored, but stays out of session lists — so scripted or CI runs stop polluting Peter's list; the same run can attach a file to its opening message and set the session's title at launch. Technical: an `archived` flag on non-interactive runs (hidden from list output, retrievable by id); a file-attach option on the opening message; a title option set at launch; thinking blocks shown for the run.
+- **Why deferred:** Phase 2 — small; the archived flag is the valuable slice for evals and benchmarks, and it pairs with ephemeral runs (which leave no session at all) rather than duplicating them.
+- **When scheduled:** Phase 2.
+- **Implementation details.** *Where it fits:* `defter-core` sessions/runner. *Build order:* (1) archived flag + hidden-from-list; (2) file attach + title at launch. *Dependencies/crates:* none new. *Config surface:* none (per-run flags). *Tests + acceptance:* an archived run does not appear in the session list but is retrievable by id; the attached file is visible to the run; the title is the session's title. *Must NOT break:* session list semantics for normal sessions; driver protocol v1.0.
+- **Handoff notes.** Already done: non-interactive run (C1 headless/driver contract, Phase 1). Read first: audit §2.4 N6.
+- **Status:** proposed — not approved.
+
+### DF-2.55 — Session replay on resume, with a limit (BA-O-7)
+- **Source:** OpenCode bloat + completeness audit `OPENCODE_BLOAT_AND_COVERAGE.md` §2.4 N7. Extract `BA-O-7`.
+- **What it does.** Plain: when resuming a session in the minimal interface, the harness can restore the session's recent history into view — the newest N messages — or resume blind if replay is disabled. Technical: a replay option on resume that restores the newest N messages (limit configurable, default set at design time), plus a no-replay option that restores none.
+- **Why deferred:** Phase 2 — TUI/session polish; needs the session store and minimal UI settled first.
+- **When scheduled:** Phase 2.
+- **Implementation details.** *Where it fits:* `defter-core` sessions + minimal UI. *Build order:* single slice — replay flag + limit, then no-replay. *Dependencies/crates:* none new. *Config surface:* replay limit (flag; default chosen at design time — the comparator used 200). *Tests + acceptance:* resuming with replay shows exactly the last N messages; resuming without replay shows none; the limit is respected exactly. *Must NOT break:* resume semantics (O9/C11); minimal-UI behaviour otherwise unchanged.
+- **Handoff notes.** Already done: resume (O9/C11, Phase 1); minimal UI (O21/E6). Read first: audit §2.4 N7. Gaps: the audit records the comparator's default limit (200) only as observed behaviour — DefterCode's default is a design-time choice, not inherited.
+- **Status:** proposed — not approved.
+
+### DF-2.56 — Direct API invocation from the CLI + stdio serve mode (BA-O-9)
+- **Source:** OpenCode bloat + completeness audit `OPENCODE_BLOAT_AND_COVERAGE.md` §2.4 N9. Extract `BA-O-9`.
+- **What it does.** Plain: a CLI command that makes one request to the running server by operation id (or method + path), with body, headers, and path/query parameters — the scriptable front door to the typed protocol for Peter and for Jarvis driving the harness from a shell; alongside it, the server can be started in stdio mode, speaking the protocol over standard input/output instead of a port. Technical: a thin `api` CLI adapter over the typed protocol (E4/O19) that resolves an operation id, sends the request, and prints the response; a stdio transport option on `serve` that listens on no port.
+- **Why deferred:** Phase 2 — thin adapter, but it needs the typed protocol (E4/O19) to exist first.
+- **When scheduled:** Phase 2.
+- **Implementation details.** *Where it fits:* `defter` CLI + protocol. *Build order:* (1) direct-invocation command; (2) stdio serve mode. *Dependencies/crates:* none new. *Config surface:* none (per-invocation arguments). *Tests + acceptance:* a read-only operation returns the same result as the equivalent TUI action; stdio mode listens on no port; a bad operation id fails with the list of valid ones, not a hang. *Must NOT break:* typed protocol v1.0; Jarvis-driver mode (no LLM call inside the driver path); no port opened by stdio mode.
+- **Handoff notes.** Already done: typed protocol E4/O19 (Phase 1 family). Read first: audit §2.4 N9.
+- **Status:** proposed — not approved.
+
+### DF-2.57 — Background-service configuration via the CLI (BA-O-10)
+- **Source:** OpenCode bloat + completeness audit `OPENCODE_BLOAT_AND_COVERAGE.md` §2.4 N10. Extract `BA-O-10`.
+- **What it does.** Plain: when the optional daemon exists, its configuration can be read, set, and cleared from the command line without editing files by hand. Technical: `service get / set / unset` subcommands operating on background-service configuration keys, visible to the next daemon start.
+- **Why deferred:** Phase 2, conditional on the optional daemon existing — never a Phase 1 dependency (Peter's daemon decision, 3 Dec 2026 ~20:56 WAT: daemon is optional, local-only). If the daemon is never built, this entry has nothing to configure.
+- **When scheduled:** Phase 2, conditional on the optional daemon.
+- **Implementation details.** *Where it fits:* daemon/service config. *Build order:* after the optional daemon lands — (1) get; (2) set/unset. *Dependencies/crates:* none new. *Config surface:* the daemon's own configuration keys (defined by the daemon slice). *Tests + acceptance:* a set value is visible to the next daemon start; unsetting restores the default; nothing here works — or is needed — when the daemon is not in use. *Must NOT break:* daemon remains optional and local-only; no background process left behind by a config command.
+- **Handoff notes.** Already done: nothing (depends on the optional daemon). Read first: audit §2.4 N10. Gaps: the audit does not enumerate the daemon's configuration keys — those are defined by the daemon slice itself, not by this entry.
+- **Status:** proposed — not approved.
+
+### DF-2.58 — Self-update method choice + dry-run uninstall (BA-O-12)
+- **Source:** OpenCode bloat + completeness audit `OPENCODE_BLOAT_AND_COVERAGE.md` §2.4 N12. Extract `BA-O-12`.
+- **What it does.** Plain: self-update lets Peter pick the installation method and a target version, and uninstall offers a dry run that shows what would be removed without removing it. Technical: an update command taking a method choice (from the methods DefterCode ships — the comparator offered eight: curl, npm, pnpm, bun, yarn, a version-manager path, brew, winget) and a target version with or without a leading `v`; an uninstall command with a dry-run option and a force option that skips confirmations, keeping session data, configuration, and state.
+- **Why deferred:** Phase 2 — extends the self-update behaviour already specified (Codex X16), which did not specify method choice; packaging/distribution work that follows Phase 1.
+- **When scheduled:** Phase 2.
+- **Implementation details.** *Where it fits:* packaging/distribution. *Build order:* (1) method choice + target version on update; (2) dry-run + force on uninstall. *Dependencies/crates:* none new (uses the install methods DefterCode ships). *Config surface:* none (per-invocation options). *Tests + acceptance:* updating by an explicit method uses that method; dry-run uninstall removes nothing; uninstall keeps session data, configuration, and state. *Must NOT break:* installed binary integrity; release size gate (measured on the installed binary, per audit §3.6).
+- **Handoff notes.** Already done: self-update shape (Codex X16). Read first: audit §2.4 N12. Gaps: the eight methods listed are the comparator's menu, not DefterCode's — the builder picks which methods DefterCode actually ships at design time.
+- **Status:** proposed — not approved.
+
+### DF-2.59 — Configuration reload without restart + filesystem watcher feeding it (BA-O-13 + BA-O-19, merged)
+- **Source:** OpenCode bloat + completeness audit `OPENCODE_BLOAT_AND_COVERAGE.md` §2.4 N13 and N19 (merged — one entry, both IDs). Extract `BA-O-13`, `BA-O-19`.
+- **What it does.** Plain: Peter edits a config file and applies it without restarting a session — a reload command picks up the change and reports what changed — and a filesystem watcher notices the edit so the harness can offer (or perform) the reload instead of requiring a restart. Technical: a `reload` command that re-reads configuration (agents, permissions, models, plugins) into the running process, reports what changed, and on a broken config refuses the reload and keeps the last good config running; a native file watcher on config, plugin, skill, and instruction files that emits a change notification feeding the reload offer.
+- **Why deferred:** Phase 2 — needs the config layer settled; the watcher is the mechanism underneath reload, not a user-facing feature on its own, so the two are scheduled together.
+- **When scheduled:** Phase 2.
+- **Implementation details.** *Where it fits:* `defter-core` config (reload) + config/plugins watcher. *Build order:* (1) reload command with fail-safe; (2) watcher feeding the reload offer. *Dependencies/crates:* a filesystem-watch library for the watcher (small; the comparator's native watcher module was 0.51 MB — DefterCode's must be priced before approval). *Config surface:* watch set (which paths are watched); reload behaviour (offer vs perform — design-time choice). *Tests + acceptance:* editing a permission rule and reloading changes the next decision; a broken config file does not kill the session; the reload report names what changed; editing a config file produces a reload offer within seconds; the watcher never fires for files outside its watch set. *Must NOT break:* fail-closed rule; permission policy; last-good-config guarantee; one global model-agnostic prompt.
+- **Handoff notes.** Audit's near-term pick — small, high daily value once config editing is routine. Already done: nothing (config layer is the prerequisite). Read first: audit §2.4 N13 and N19.
+- **Status:** proposed — not approved.
+
+### DF-2.60 — Change-directory + file-diff tools (BA-O-20)
+- **Source:** OpenCode bloat + completeness audit `OPENCODE_BLOAT_AND_COVERAGE.md` §2.4 N20. Extract `BA-O-20`.
+- **What it does.** Plain: two small model-facing tools — one moves the agent's working directory within the directories Peter allowed, the other shows the difference between two versions of a file as a bounded, model-readable diff. Technical: a change-directory tool constrained to the allowed roots (refuses any directory outside them); a file-diff tool taking two file versions (or working tree vs snapshot) and returning a bounded diff per the output-bounding rule, with the full diff retrievable.
+- **Why deferred:** Phase 2 — small tools; change-directory pairs with extra working directories (DF-2.17) and both need the Phase 1 tool set settled first. Note: this file-diff tool *shows* a diff; it is distinct from diff-*apply*, which applies one.
+- **When scheduled:** Phase 2.
+- **Implementation details.** *Where it fits:* `defter-core` tools. *Build order:* (1) change-directory; (2) file-diff. *Dependencies/crates:* none new. *Config surface:* allowed roots (shared with DF-2.17). *Tests + acceptance:* changing directory outside the allowed roots is refused; a diff of a large file is bounded per the output-bounding rule, with the full diff retrievable. *Must NOT break:* allowed-roots enforcement; output bounding (O4); permission policy; driver protocol v1.0.
+- **Handoff notes.** Already done: Phase 1 tool set (the family these extend). Read first: audit §2.4 N20.
+- **Status:** proposed — not approved.
+
+### DF-2.61 — Session-interrupt as a model-callable tool (BA-O-21)
+- **Source:** OpenCode bloat + completeness audit `OPENCODE_BLOAT_AND_COVERAGE.md` §2.4 N21. Extract `BA-O-21`.
+- **What it does.** Plain: the agent (or a subagent) can interrupt a running session through a tool call, so a parent agent can stop a child session cleanly or an agent can stop its own runaway work. Technical: a session-interrupt tool taking a session id, stopping that session with its pending input preserved; the interruption is recorded as an interruption, never as a tool result.
+- **Why deferred:** Phase 2 — distinct from Peter interrupting from the TUI, and distinct from the interruption *semantics* in O1 (interruption is not a tool result); the tool surface itself is new and needs the session model settled first.
+- **When scheduled:** Phase 2.
+- **Implementation details.** *Where it fits:* `defter-core` sessions/tools. *Build order:* single slice — interrupt tool + recording. *Dependencies/crates:* none new. *Config surface:* none (tool call only; permission-gated like any tool). *Tests + acceptance:* interrupting a session stops it without deleting its pending input; the interruption is recorded as an interruption, never as a tool result. *Must NOT break:* O1 interruption semantics; permission policy; session store integrity.
+- **Handoff notes.** Already done: O1 interruption semantics (Phase 1). Read first: audit §2.4 N21.
+- **Status:** proposed — not approved.
+
+### DF-2.62 — External tool-server resources and events as tools (BA-O-22)
+- **Source:** OpenCode bloat + completeness audit `OPENCODE_BLOAT_AND_COVERAGE.md` §2.4 N22. Extract `BA-O-22`.
+- **What it does.** Plain: beyond calling tools from attached external tool servers, the harness also exposes those servers' readable data items (resources) and server-pushed notifications (events) as model-facing tools — so the model can read a server's data and react to its events, not just call its tools. Technical: resource-read and event-subscription tools in the MCP pool, namespaced per server; resource reads go through the same permission policy as a tool call; a server that drops reconnects without restarting the harness (O12 resilience).
+- **Why deferred:** Phase 2 — extends the external-tool-server support (O12/D3), which specifies tools only; resources and events are the new slice.
+- **When scheduled:** Phase 2.
+- **Implementation details.** *Where it fits:* `defter-core` MCP pool. *Build order:* (1) resources as tools; (2) events as tools. *Dependencies/crates:* none new (builds on the O12/D3 MCP client). *Config surface:* per-server resource/event exposure (design-time choice: on by default or opt-in per server). *Tests + acceptance:* a resource read goes through the same permission policy as a tool call; a server that drops reconnects without restarting the harness. *Must NOT break:* O12 resilience; permission policy; driver protocol v1.0.
+- **Handoff notes.** Already done: external-tool-server tools (O12/D3, Phase 1 family). Read first: audit §2.4 N22. Gaps: the audit names the surface (resources, events) but not the event-stream shape or the resource addressing scheme — both are design-time decisions for the builder.
+- **Status:** proposed — not approved.
+
+### DF-2.63 — Live-update event taxonomy (`*.updated` events) (BA-O-24)
+- **Source:** OpenCode bloat + completeness audit `OPENCODE_BLOAT_AND_COVERAGE.md` §2.4 N24. Extract `BA-O-24`.
+- **What it does.** Plain: when a model, agent, skill, integration, or plugin changes, the server emits a typed update event on the event feed, so long-lived clients refresh what they show without polling and one-shot clients know to re-read the list. Technical: a `*.updated` event per registry kind (model/agent/skill/integration/plugin) on the event feed (O6/C25); the event-side companion to non-blocking plugin loading (O14), which says lists may be partial on a cold start — these events are how clients learn the lists became complete.
+- **Why deferred:** Phase 2 — extends the event feed (O6/C25) and plugin loading (O14); needs those registries settled first.
+- **When scheduled:** Phase 2.
+- **Implementation details.** *Where it fits:* `defter-core` events/protocol. *Build order:* single slice — emit on registry change, per kind. *Dependencies/crates:* none new. *Config surface:* none. *Tests + acceptance:* changing an agent emits its update event; a client that missed the cold-start list converges to the complete list after the events. *Must NOT break:* event feed semantics (O6/C25); driver protocol v1.0; no polling regressions.
+- **Handoff notes.** Already done: event feed O6/C25; non-blocking plugin loading O14. Read first: audit §2.4 N24. Gaps: the audit cites the event names from source research rather than an observed list — the exact event set is confirmed at design time against DefterCode's own registries.
+- **Status:** proposed — not approved.
+
+---
+## §3 — Phase 3
+
+### DF-2.64 — Teleport sessions (resume a session handed off from elsewhere)
+- **Source:** Claude bloat + completeness audit 3 Dec 2026
+  (`CLAUDE_BLOAT_AND_COVERAGE.md` §5, N1; §3.3 flag census). Extract `BA-C-N1`.
+- **What it does.** Plain: Peter resumes a session that was handed
+  off live from another machine or context — a "teleported" session —
+  by naming it, optionally by id. Technical: resume of a live
+  hand-off, not of stored history. Distinct from PR-linked resume and
+  handoff resume (F14): teleport is the live hand-off of a running
+  session, not a stored-history lookup. The resumed session arrives in
+  the current terminal with its full history.
+- **Why deferred:** Phase 2 — builds on the Phase 1 session store and
+  the Phase 2 session operations; the hand-off transport does not
+  exist yet.
+- **When scheduled:** Phase 2.
+- **Implementation details.** *Where it fits:* `defter-core`
+  sessions. *Build order:* (1) teleport hand-off record (name/id);
+  (2) resume path in the current terminal; (3) unknown-id error.
+  *Dependencies/crates:* none named in the audit — choose at build
+  time, pin and record. *Config surface:* none. *Tests + acceptance:*
+  a teleported session resumes with its full history; an unknown
+  teleport id reports no such session. *Must NOT break:* session
+  identity (one session, one id); the permission policy; no session
+  data leaves Peter's box without his say-so.
+- **Handoff notes.** Already done: nothing. Read first: audit §5 N1.
+  Open question for the Phase 2 coordinator: if teleport turns out to
+  be the same mechanism as handoff resume (F14/D10), merge the two
+  and drop this row — the flag exists separately in the reference, so
+  it is recorded separately here.
+- **Status:** deferred — Phase 2.
+
+### DF-2.65 — Auto-mode configuration (inspect / reset)
+- **Source:** Claude bloat + completeness audit 3 Dec 2026
+  (`CLAUDE_BLOAT_AND_COVERAGE.md` §5, N2; §3.4 subcommand census).
+  Extract `BA-C-N2`.
+- **What it does.** Plain: DefterCode keeps an "auto mode"
+  configuration — the rules under which the agent adjusts its own
+  approval behaviour automatically — and Peter can inspect it and
+  reset it to defaults from a command. Technical: a command with two
+  operations, inspect (print the effective auto-mode rules) and reset
+  (restore defaults and say what changed). This is configuration
+  management, not the auto permission mode itself (F4) — the two must
+  not be conflated.
+- **Why deferred:** Phase 2 — configuration management on top of the
+  Phase 1 permission modes; the auto-mode rules themselves are a
+  Phase 1/2 permission-design matter.
+- **When scheduled:** Phase 2.
+- **Implementation details.** *Where it fits:* `defter-core`
+  permissions/config. *Build order:* (1) inspect (print effective
+  rules); (2) reset to defaults with a what-changed report.
+  *Dependencies/crates:* none new. *Config surface:* the auto-mode
+  rules themselves (shape to be fixed when the permission design
+  lands); reset restores the shipped defaults. *Tests + acceptance:*
+  inspect prints the effective auto-mode rules; reset restores
+  defaults and says what changed. *Must NOT break:* fail-closed rule;
+  the permission policy; reset must never silently widen approvals.
+- **Handoff notes.** Already done: nothing. Read first: audit §5 N2.
+  Do not conflate with the auto permission mode (F4).
+- **Status:** deferred — Phase 2.
+
+### DF-2.66 — Setting-source selection (which setting layers load)
+- **Source:** Claude bloat + completeness audit 3 Dec 2026
+  (`CLAUDE_BLOAT_AND_COVERAGE.md` §5, N5; §3.3 flag census). Extract `BA-C-N5`.
+- **What it does.** Plain: Peter chooses, per launch, which setting
+  sources apply (user, project, local) — instead of always loading
+  all of them. Technical: a launch-time comma-separated source list;
+  the session runs under exactly those sources. Distinct from the
+  `-c` overrides (C21), which *add* values; this row *selects* layers.
+- **Why deferred:** Phase 2 — builds on the Phase 1 config loading
+  (config sources must exist and be layered before they can be
+  selected).
+- **When scheduled:** Phase 2.
+- **Implementation details.** *Where it fits:* `defter-core` config.
+  *Build order:* (1) per-launch source list on the launch path;
+  (2) layer filtering before the session starts. *Dependencies/crates:*
+  none new. *Config surface:* the launch-time source list (user /
+  project / local); no new file surface. *Tests + acceptance:*
+  launching with only "project" ignores user and local settings
+  demonstrably — a setting present only in the user file has no
+  effect. *Must NOT break:* config precedence where sources are
+  selected; the fail-closed rule; no setting source is silently
+  dropped without the launch choice saying so.
+- **Handoff notes.** Already done: nothing. Read first: audit §5 N5.
+  Distinct from C21's `-c` overrides (add values vs select layers).
+- **Status:** deferred — Phase 2.
+
+### DF-2.67 — Launch-time system-prompt override
+- **Source:** Claude bloat + completeness audit 3 Dec 2026
+  (`CLAUDE_BLOAT_AND_COVERAGE.md` §5, N7; §3.3 flag census; §6.3
+  tension note). Extract `BA-C-N7`.
+- **What it does.** Plain: Peter can replace the session's system
+  prompt, or append text to it, from the command line at launch.
+  Technical: a launch-time override (full replacement text, or
+  appended text) that takes effect for the session; appended text is
+  present in the prompt the model sees.
+- **Why deferred:** Phase 2 — and subject to a hard precondition.
+  ⚠️ **TENSION, stated prominently:** this cuts against the
+  frozen-stable-prompt invariant (Tier 1 stable, byte-identical,
+  hashed, versioned — slice 1.1b / `docs/phase1/PROMPT.md`). A silent
+  prompt mutation would break the measurement regime (DF-2.02 /
+  DF-2.18), which cannot trust its own prompt versions if the prompt
+  can change without a version change. **This must NOT be implemented
+  without the prompt-version gate first:** if built, the override must
+  be recorded as a prompt *version change* in the session log (new
+  hash, new version), never as a silent mutation. The Phase 1
+  coordinator must decide this explicitly before building.
+- **When scheduled:** Phase 2 — after the prompt measurement regime
+  exists, so the override is measurable; and only after the
+  prompt-version gate lands.
+- **Implementation details.** *Where it fits:* `defter-core` prompt
+  builder. *Build order:* (1) prompt-version gate (override recorded
+  as a new prompt version with a new hash in the session log — a gate
+  failure if a silent mutation is possible); (2) launch-time override
+  (replace / append); (3) session-log version entry. *Dependencies/crates:*
+  none new. *Config surface:* launch-time prompt text / append text
+  only; no persisted override. *Tests + acceptance:* the override
+  takes effect for the session; the appended text is present in the
+  prompt the model sees; the session log records a new prompt version
+  with a new hash; a silent mutation fails the gate. *Must NOT break:*
+  the frozen-stable-prompt invariant (Tier 1 byte-identical, hashed,
+  versioned); prompt measurement (DF-2.02 / DF-2.18); one global
+  model-agnostic prompt — the override is a versioned change to that
+  prompt, not a second prompt.
+- **Handoff notes.** Already done: nothing. Read first: audit §5 N7,
+  §6.3, §7 gate 5 (prompt-version gate); `docs/phase1/PROMPT.md`;
+  PROMPT_COMPARE §3. ⚠️ **Do not implement without the
+  prompt-version gate.** The coordinator's explicit decision is
+  required before this leaves deferred status.
+- **Status:** deferred — Phase 2.
+
+### DF-2.68 — Bundled first-party MCP servers (GitHub, Office 365)
+- **Source:** Claude bloat + completeness audit 3 Dec 2026
+  (`CLAUDE_BLOAT_AND_COVERAGE.md` §5, N10; §3.8 bundled-MCP
+  inventory). Extract `BA-C-N10`.
+- **What it does.** Plain: DefterCode ships two ready-to-use tool
+  servers of its own — one exposing repository operations (issues,
+  pull requests, files, search) and one exposing office operations
+  (mail, calendar, documents, with a document-extraction helper).
+  Peter enables one by name; no separate install. Technical: thin
+  servers over DefterCode's existing MCP client (D3); each server's
+  tools become available in the session through that client.
+  Credentials come via vault/env, never in files.
+- **Why deferred:** Phase 2 (GitHub first — Peter's code lives there)
+  / Phase 3 (Office 365 — only if Peter asks). Builds on the MCP
+  client (D3); the shipped servers are not in any prior list — the
+  MCP *client* is covered, the servers are not.
+- **When scheduled:** Phase 2 (GitHub server); Phase 3 (Office 365
+  server, only if Peter asks).
+- **Implementation details.** *Where it fits:* a new
+  `defter-mcp-servers` crate (thin servers over `defter-core`'s MCP
+  client), or vendored as separate small binaries — decide at build
+  time. **Never inside the core binary** — the reference ships its
+  repository server as a ~25 MB binary inside the app bundle, which
+  is exactly the bloat pattern the audit warns about (§2, §5 gate 3:
+  no second application inside the product). *Build order:* (1) GitHub
+  server (repository operations); (2) Office 365 server, only if Peter
+  asks. *Dependencies/crates:* the MCP client (D3) + the two servers'
+  own thin dependencies, pinned and recorded; each server's
+  dependencies are priced with it, not hidden inside the core.
+  *Config surface:* enable-by-name per server; credentials via Secure
+  Vault / env only, never in files. *Tests + acceptance:* each server
+  lists its tools, answers a real call, and refuses without
+  credentials; disabling it removes its tools. *Must NOT break:* the
+  15 MB size gate (servers are separate, optional downloads, never
+  core weight); the MCP client contract (D3); secret hygiene (no
+  credential in files, logs, or the binary).
+- **Handoff notes.** Already done: MCP client (D3) exists as the
+  transport; no bundled server exists. Read first: audit §5 N10,
+  §2.3/§2.5 (the duplication cost of the reference's shipped server).
+  Gaps: the audit inventories the reference servers by size only
+  (names + sizes, contents never read); DefterCode's server tool sets
+  are to be designed from Peter's actual needs, not from the
+  reference's tool list.
+- **Status:** deferred — Phase 2.
+
+### DF-2.69 — Stall sampler (responsiveness watchdog worker)
+- **Source:** Claude bloat + completeness audit 3 Dec 2026
+  (`CLAUDE_BLOAT_AND_COVERAGE.md` §5, N16; §3.6 worker inventory).
+  Extract `BA-C-N16`.
+- **What it does.** Plain: a named background worker samples the
+  agent loop for stalls — long pauses with no progress — and reports
+  them as a diagnostic signal, not as an interruption. Technical: a
+  worker in the named-worker pattern (F19), never in the agent loop;
+  sampling interval from config; stall reports go to the session log
+  / doctor output, naming the duration.
+- **Why deferred:** Phase 2 — observability on top of the Phase 1
+  agent loop; needs the named-worker pattern (F19) it belongs to.
+- **When scheduled:** Phase 2.
+- **Implementation details.** *Where it fits:* `defter-core`
+  observability (a named worker in the F19 pattern). *Build order:*
+  (1) sampler worker + interval config; (2) stall reports in the
+  session log / doctor output. *Dependencies/crates:* none new.
+  *Config surface:* sampling interval. *Tests + acceptance:* a
+  deliberately stalled loop produces a stall report naming the
+  duration; a healthy loop produces none; killing the worker restarts
+  it and the session continues (F19 gate). *Must NOT break:* the agent
+  loop (the sampler observes, never interrupts); the worker pattern —
+  heavy work never in the agent loop; a crash restarts the worker,
+  not the session.
+- **Handoff notes.** Already done: nothing (worker pattern F19 is the
+  shape it follows). Read first: audit §5 N16, §3.6.
+- **Status:** deferred — Phase 2.
+
+### DF-2.70 — Background file index (search worker)
+- **Source:** Claude bloat + completeness audit 3 Dec 2026
+  (`CLAUDE_BLOAT_AND_COVERAGE.md` §5, N17; §3.6 worker inventory).
+  Extract `BA-C-N17`.
+- **What it does.** Plain: a named background worker maintains an
+  index of the project's files so search is instant and never blocks
+  the agent loop; the index updates as files change. Technical: the
+  workerised, incremental form of the Phase 1 derived index (FTS5 +
+  tantivy) — indexed search results, refreshed on file change, over
+  the working directories plus `--add-dir` roots (DF-2.17).
+- **Why deferred:** Phase 2 — builds on the Phase 1 search tool
+  family and the derived index; the workerised, incremental form is
+  the Phase 2 step.
+- **When scheduled:** Phase 2.
+- **Implementation details.** *Where it fits:* `defter-core` search.
+  *Build order:* (1) index worker over the Phase 1 derived index;
+  (2) incremental updates on file change; (3) `--add-dir` roots.
+  *Dependencies/crates:* the Phase 1 index (FTS5 + tantivy); no new
+  dependency named in the audit. *Config surface:* working-directory
+  roots (via `--add-dir`); index location. *Tests + acceptance:*
+  searching a large project returns from the index without running a
+  fresh scan in the agent loop; killing the worker restarts it and the
+  session continues (F19 gate). *Must NOT break:* the agent loop (no
+  fresh scan in it); the worker pattern (F19); search correctness —
+  the index must never return stale results as current.
+- **Handoff notes.** Already done: Phase 1 search tools + derived
+  index (the base this workerises). Read first: audit §5 N17, §3.6.
+- **Status:** deferred — Phase 2.
+
+---
+
+## §3 — Phase 3
+
 ---
 
 ## §3 — Phase 3 (voice + desktop)
@@ -2301,6 +3069,428 @@ rules apply.
   1.1b). Read first: `T3_REA.md` §5 Rank 28.
 - **Status:** deferred — Phase 3 (triggers); marking Phase 2 (DF-2.36).
 
+
+### DF-3.20 — Marketplace Git mechanics (local/Git marketplace, ref + sparse checkout, upgrade)
+- **Source:** Codex bloat + completeness audit, 3 Dec 2026
+  (`codex/CODEX_BLOAT_AND_COVERAGE.md` §2.5, item N11; consolidated
+  in `BLOAT_AND_COVERAGE.md` §7.3). Extract `BA-X-N11`.
+- **What it does.** Plain: add a plugin marketplace from a local
+  path or a Git repository, pin it to a ref, check out only the paths
+  needed, and refresh it later. Technical: add a local or Git
+  marketplace with a ref and a sparse-checkout path; refresh
+  configured Git marketplace snapshots (upgrade). The command shape is
+  the import; the remote marketplace itself stays out (Phase 3
+  file-based extensions only).
+- **Why deferred:** Phase 3 — plugins/extensions are Phase 3, and
+  only file-based if Peter asks; Git marketplace mechanics are the
+  depth on top of that.
+- **When scheduled:** Phase 3.
+- **Implementation details.** *Where it fits:* plugins/extensions.
+  *Build order:* (1) file-based extensions (Phase 3, if Peter asks);
+  (2) local marketplace add; (3) Git marketplace add (ref + sparse
+  checkout); (4) upgrade/refresh. *Dependencies / crates:* Git
+  access — prefer the system Git over a re-implemented Git stack, per
+  the audit's dependency-budget lesson (no pure-Rust Git
+  re-implementation in the binary). *Config surface:* marketplace
+  list (source, ref, sparse path). *Tests + acceptance:* a local
+  marketplace adds and lists; a Git marketplace checks out only the
+  sparse path at the pinned ref; upgrade refreshes the snapshot to
+  the ref's current state. *Must NOT break:* the Phase 3 rule —
+  file-based extensions only if Peter asks; no remote marketplace
+  (the remote form stays out); the ≤15 MB discipline (no Git stack
+  compiled in).
+- **Handoff notes.** Already done: nothing (depends on Phase 3
+  extensions). Read first: the audit report §2.5 N11 and DF-5.05
+  (plugin marketplace — file-based only if Peter asks).
+- **Status:** deferred — Phase 3.
+
+### DF-3.21 — Plugin list filters (available-only, by marketplace)
+- **Source:** Codex bloat + completeness audit, 3 Dec 2026
+  (`codex/CODEX_BLOAT_AND_COVERAGE.md` §2.5, item N12; consolidated
+  in `BLOAT_AND_COVERAGE.md` §7.3). Extract `BA-X-N12`.
+- **What it does.** Plain: narrow the plugin list — show only
+  plugins that are available but not yet installed, and filter the
+  list by marketplace. Technical: list filters on the plugin list
+  (available-only; by marketplace). Small and user-facing; pairs with
+  DF-3.20.
+- **Why deferred:** Phase 3 — plugins/extensions are Phase 3; list
+  filters are the small depth on top of the marketplace mechanics.
+- **When scheduled:** Phase 3.
+- **Implementation details.** *Where it fits:* plugins/extensions.
+  *Build order:* (1) plugin list (Phase 3); (2) available-only
+  filter; (3) by-marketplace filter. *Dependencies / crates:* none
+  new. *Config surface:* none new (flags only). *Tests +
+  acceptance:* available-only lists exactly the not-yet-installed
+  plugins; by-marketplace lists exactly that marketplace's plugins;
+  the unfiltered list is unchanged. *Must NOT break:* the Phase 3
+  rule — file-based extensions only if Peter asks.
+- **Handoff notes.** Already done: nothing (depends on DF-3.20 /
+  Phase 3 extensions). Read first: the audit report §2.5 N12.
+- **Status:** deferred — Phase 3.
+
+### DF-3.22 — Remote machines: add / list / remove / update a worker (BA-O-1)
+- **Source:** OpenCode bloat + completeness audit `OPENCODE_BLOAT_AND_COVERAGE.md` §2.4 N1. Extract `BA-O-1`.
+- **What it does.** Plain: Peter can register a second machine with the harness, list registered machines, remove them, and push worker updates to them. Technical: a one-time join string printed from the new machine registers it; the machine list shows identity, online state, and worker version; removal stops the machine receiving work; worker update targets all machines or one, to a named version, optionally forcing past running commands/port forwards and waiting until each machine reconnects on the new version.
+- **Why deferred:** Phase 3, conditional on Peter asking — this is a bigger ask than the optional local-only daemon (Peter's decision, 3 Dec 2026 ~20:56 WAT, covers local-only; remote machines cross that line). The transport cost must also be priced before approval: the comparator's shipped transport for this is a 20 MB peer-to-peer networking library (audit §1.6) — any DefterCode version must price its transport first, per the per-library budget lesson (any native dependency over ~2 MB needs a written justification, audit §3.6).
+- **When scheduled:** Phase 3, conditional on Peter asking.
+- **Implementation details.** *Where it fits:* `defter-gateway` remote-execution substrate (D13/D14 family). *Build order:* (1) add/list/remove; (2) worker update with wait-for-reconnect. *Dependencies/crates:* transport library chosen at design time, with a written justification if over ~2 MB. *Config surface:* registered machines; per-machine worker version; update policy (all vs one). *Tests + acceptance:* a new machine joins with the one-time string and appears in the list; removing it stops it receiving work; a worker update lands and the machine reconnects on the new version, or the wait reports failure. *Must NOT break:* local-only default — no machine is reachable from outside Peter's network unless he explicitly asks; permission policy; no orphaned worker after removal.
+- **Handoff notes.** Already done: nothing (remote execution substrate D13/D14 is the family; the daemon decision is the gate). Read first: audit §2.4 N1 and §1.6 (transport cost).
+- **Status:** proposed — not approved.
+
+### DF-3.23 — Tool-reliability statistics: per-tool success/failure (BA-O-5)
+- **Source:** OpenCode bloat + completeness audit `OPENCODE_BLOAT_AND_COVERAGE.md` §2.4 N5. Extract `BA-O-5`.
+- **What it does.** Plain: alongside usage totals (tokens, cost, per-model), the statistics command breaks down reliability per tool — how often each tool succeeded, failed, or was interrupted — so Peter learns which tool is flaky, not just which model is expensive. Technical: a per-tool reliability cut of the usage records, with row limits, JSON output, and day/year/lifetime/project filters; the output contains no prompt text or file contents.
+- **Why deferred:** Phase 3 — extends usage tracking (O25/E10); the reliability cut is the new slice and follows after usage tracking proves out.
+- **When scheduled:** Phase 3.
+- **Implementation details.** *Where it fits:* `defter-core` usage/stats. *Build order:* single slice — per-tool counts on top of existing usage records. *Dependencies/crates:* none new. *Config surface:* none (filters/limits are per-invocation flags). *Tests + acceptance:* every tool call contributes to its tool's counts; the output contains no prompt text or file contents; JSON output parses and matches the table. *Must NOT break:* usage tracking (O25/E10) behaviour; no prompt or file contents in any stats output.
+- **Handoff notes.** Already done: usage tracking O25/E10 (Phase 1 family). Read first: audit §2.4 N5. Gaps: the audit does not pin the exact reliability fields beyond success/failure/interrupted — the builder confirms the field set at design time.
+- **Status:** proposed — not approved.
+
+### DF-3.24 — Plugin update checking (BA-O-11)
+- **Source:** OpenCode bloat + completeness audit `OPENCODE_BLOAT_AND_COVERAGE.md` §2.4 N11. Extract `BA-O-11`.
+- **What it does.** Plain: the plugin manager can check installed package plugins for available updates and update them, separately from installing or removing. Technical: a check command that reports available updates without changing anything; an update command that updates only the named plugin and reports what changed; a plugin with no update reports "up to date".
+- **Why deferred:** Phase 3 — extends plugin management (O14/E13); update-checking is the new slice and follows after install/remove prove out.
+- **When scheduled:** Phase 3.
+- **Implementation details.** *Where it fits:* plugins. *Build order:* (1) check (read-only); (2) update. *Dependencies/crates:* none new. *Config surface:* none (per-invocation; update source is the plugin's own package origin). *Tests + acceptance:* check reports updates without changing anything; update changes only the named plugin; a plugin with no update reports "up to date". *Must NOT break:* plugin loading (O14) behaviour; no silent installs — checking never installs.
+- **Handoff notes.** Already done: plugin management O14/E13 (install/remove/list). Read first: audit §2.4 N11.
+- **Status:** proposed — not approved.
+
+### DF-3.25 — Command wizard mode (BA-O-14)
+- **Source:** OpenCode bloat + completeness audit `OPENCODE_BLOAT_AND_COVERAGE.md` §2.4 N14. Extract `BA-O-14`.
+- **What it does.** Plain: a global flag that starts a command in a guided, step-by-step mode — asking for each value instead of requiring all flags up front — for the commands Peter runs rarely (pairing, machine setup, auth). Technical: a wizard wrapper over the CLI that gathers every value the flag form takes interactively and produces the same result as the flag form, running no side effect before its final confirmation.
+- **Why deferred:** Phase 3 — polish; cheap, but only after the commands it guides exist.
+- **When scheduled:** Phase 3.
+- **Implementation details.** *Where it fits:* `defter` CLI. *Build order:* single slice — wizard wrapper, applied first to the rarely-run commands (pairing, machine setup, auth). *Dependencies/crates:* none new. *Config surface:* none (per-invocation flag). *Tests + acceptance:* every value the flag form takes can be supplied through the wizard; the wizard never runs a side effect before its final confirmation. *Must NOT break:* flag-form behaviour unchanged; no side effect without confirmation.
+- **Handoff notes.** Already done: nothing (depends on the guided commands existing). Read first: audit §2.4 N14.
+- **Status:** proposed — not approved.
+
+### DF-3.26 — Web terminal: terminal emulator inside the browser client (BA-O-15)
+- **Source:** OpenCode bloat + completeness audit `OPENCODE_BLOAT_AND_COVERAGE.md` §2.4 N15. Extract `BA-O-15`.
+- **What it does.** Plain: the browser client embeds a terminal emulator, so Peter can run a shell in the same browser tab as the session — the web counterpart of the persistent terminal the CLI already has. Technical: a browser-embedded terminal session backed by the same persistent-terminal capability as the CLI, rendered in the browser tab; every shell command goes through the same permission policy as the CLI shell tool.
+- **Why deferred:** Phase 3, conditional on DF-4.01 (web UI) ever being built — no web UI, no web terminal. Cost note (audit §1.5 / synthesis §7.5 item 3): any web UI must be a separate download, never embedded in the core binary, and document skills must be priced with their ~17.5 MB WASM+fonts cost — the web-terminal slice is priced inside that web-UI envelope, not on top of the core binary.
+- **When scheduled:** Phase 3, conditional on DF-4.01.
+- **Implementation details.** *Where it fits:* web UI / PTY. *Build order:* after DF-4.01 lands — (1) terminal session in the browser tab; (2) permission-policy parity with the CLI shell tool. *Dependencies/crates:* terminal-emulator module for the browser (chosen at design time; the comparator's was ~326 KB — DefterCode's must be priced before approval). *Config surface:* none new (inherits the shell tool's permission policy). *Tests + acceptance:* a shell started in the browser survives the session; it goes through the same permission policy as the CLI shell tool. *Must NOT break:* permission policy; core binary size gate (web UI is a separate download, never embedded); fail-closed rule.
+- **Handoff notes.** Already done: persistent terminal capability in the CLI (the counterpart this mirrors). Read first: audit §2.4 N15 and §1.5 (inner web archive).
+- **Status:** proposed — not approved.
+
+### DF-3.27 — Progressive-web-app shape for the web client (BA-O-17)
+- **Source:** OpenCode bloat + completeness audit `OPENCODE_BLOAT_AND_COVERAGE.md` §2.4 N17. Extract `BA-O-17`.
+- **What it does.** Plain: the web client can be installed as an app on a phone or desktop and work with a cached shell. Technical: a service worker, a web manifest, and install icons shipped with the web client, so a browser visit offers installation; the service worker never serves a stale session view as if it were live.
+- **Why deferred:** Phase 3, conditional on DF-4.01 (web UI) — DF-4.01 covers serving the workspace in a browser tab, not installability; this is the installability slice on top of it. Cost note (audit §1.5 / synthesis §7.5 item 3): any web UI must be a separate download, never embedded in the core binary — this slice rides inside that separate download.
+- **When scheduled:** Phase 3, conditional on DF-4.01.
+- **Implementation details.** *Where it fits:* web UI. *Build order:* after DF-4.01 lands — (1) manifest + install icons; (2) service worker with the stale-view guard. *Dependencies/crates:* none new. *Config surface:* none (install is a browser-side offer). *Tests + acceptance:* the client installs from the browser; the service worker never serves a stale session view as if it were live. *Must NOT break:* core binary size gate (web UI is a separate download); session-view freshness; driver protocol v1.0.
+- **Handoff notes.** Already done: nothing (depends on DF-4.01). Read first: audit §2.4 N17 and §1.5 (service worker + manifest evidence).
+- **Status:** proposed — not approved.
+
+---
+
+## §6 — Rejected
+
+### DF-3.28 — CLI-to-desktop handoff (open the session in the desktop app)
+- **Source:** Claude bloat + completeness audit 3 Dec 2026
+  (`CLAUDE_BLOAT_AND_COVERAGE.md` §5, N3; §3.3 flag census). Extract `BA-C-N3`.
+- **What it does.** Plain: from the terminal, Peter can open the
+  current session in the DefterCode desktop app instead of the
+  terminal — same session, same history, new surface. Technical: a
+  CLI flag that hands the session id to the desktop; works with
+  resume/continue to pick the session. The desktop shows the same
+  session history as the terminal, and edits in one surface are
+  visible in the other (shared store).
+- **Why deferred:** Phase 3 — needs the desktop shell (DF-3.04) to
+  exist first; there is nothing to hand off to until then.
+- **When scheduled:** Phase 3, with DF-3.04.
+- **Implementation details.** *Where it fits:* Phase 3 desktop
+  (Tauri, DF-3.04) + a CLI flag that hands the session id to it.
+  *Build order:* (1) DF-3.04 desktop shell + shared session store;
+  (2) handoff flag; (3) cross-surface visibility. *Dependencies/crates:*
+  none named in the audit — desktop shell only. *Config surface:*
+  none. *Tests + acceptance:* the desktop shows the same session
+  history as the terminal; edits in one surface are visible in the
+  other. *Must NOT break:* session identity (one session, one id);
+  the shared store as the single source of truth; the desktop shell
+  must not become a second session store.
+- **Handoff notes.** Already done: nothing (depends on DF-3.04).
+  Read first: audit §5 N3.
+- **Status:** deferred — Phase 3.
+
+### DF-3.29 — IDE auto-connect
+- **Source:** Claude bloat + completeness audit 3 Dec 2026
+  (`CLAUDE_BLOAT_AND_COVERAGE.md` §5, N4; §3.3 flag census). Extract `BA-C-N4`.
+- **What it does.** Plain: on startup, DefterCode automatically
+  connects to Peter's IDE when exactly one valid IDE is available, so
+  the agent and the editor share context. Technical: auto-detection
+  with a strict rule — one IDE open means connect without prompting;
+  zero or two means start unconnected and say so. This row is the
+  concrete auto-connect behaviour; DF-5.07 (ACP client / editor
+  integration) is the protocol it sits on.
+- **Why deferred:** Phase 3 — needs the editor-integration protocol
+  (DF-5.07) and the Phase 3 client surface; auto-connect without a
+  protocol to connect over is nothing.
+- **When scheduled:** Phase 3.
+- **Implementation details.** *Where it fits:* Phase 3 clients
+  (nearest neighbour: DF-5.07 ACP client / editor integration).
+  *Build order:* (1) DF-5.07 protocol; (2) auto-detect + connect rule;
+  (3) unconnected-with-reason path. *Dependencies/crates:* none named
+  in the audit — protocol first. *Config surface:* auto-connect
+  on/off (default to be decided at design time); no IDE credentials
+  in files. *Tests + acceptance:* with one IDE open, the session
+  connects without prompting; with zero or two, it starts unconnected
+  and says so. *Must NOT break:* the fail-closed rule (never connect
+  to an ambiguous IDE); the editor protocol (DF-5.07) as the only
+  connection path; no silent connection.
+- **Handoff notes.** Already done: nothing (depends on DF-5.07).
+  Read first: audit §5 N4.
+- **Status:** deferred — Phase 3.
+
+### DF-3.30 — Notebook-edit tool
+- **Source:** Claude bloat + completeness audit 3 Dec 2026
+  (`CLAUDE_BLOAT_AND_COVERAGE.md` §5, N8; §3.1 tool census). Extract `BA-C-N8`.
+- **What it does.** Plain: a tool that edits notebook documents
+  (cell-based: code cells, text cells, outputs) instead of treating
+  them as flat text — insert, replace, and delete cells, and run a
+  cell. Technical: a new `defter-core` tool taking a notebook path +
+  cell operations, returning the edited notebook at cell level; running
+  a cell records its output in place. Notebooks are a distinct
+  document model, not a text edit — the tool must understand cells.
+- **Why deferred:** Phase 3 — after the Phase 1 tool set proves out;
+  notebooks are a distinct document model and a new tool surface, not
+  a Phase 1 edit variant.
+- **When scheduled:** Phase 3.
+- **Implementation details.** *Where it fits:* `defter-core` tools
+  (new tool, same tool-definition discipline: description ≤500 chars,
+  schema, behavioural test). *Build order:* (1) notebook cell model
+  (read/parse); (2) insert/replace/delete cells; (3) run-a-cell with
+  output recorded in place. *Dependencies/crates:* none named in the
+  audit — choose at build time, pin and record; a notebook-format
+  library must be priced with the tool, not hidden. *Config surface:*
+  none. *Tests + acceptance:* editing one cell leaves all other cells
+  byte-identical; running a cell records its output in place.
+  *Must NOT break:* the tool-definition discipline; the permission
+  policy (running a cell is execution, gated like any other run);
+  flat-text tools must not be used to mangle notebooks.
+- **Handoff notes.** Already done: nothing (Phase 1 read/write/edit
+  tools are flat-text). Read first: audit §5 N8, §3.1.
+- **Status:** deferred — Phase 3.
+
+### DF-3.31 — Design skills as original content (frontend-design, design-system draft)
+- **Source:** Claude bloat + completeness audit 3 Dec 2026
+  (`CLAUDE_BLOAT_AND_COVERAGE.md` §5, N9; §3.8 bundled-skill
+  inventory — names + sizes only, contents never read). Extract `BA-C-N9`.
+- **What it does.** Plain: two skill files DefterCode writes itself,
+  in its own words, for Peter — one that guides front-end design work
+  (layout, components, visual judgement) and one that guides drafting
+  a design system (tokens, components, usage rules). Technical: they
+  are *content*, not code, loaded like any other skill (`skills/`,
+  not compiled into the binary), and applied when Peter asks for
+  design work.
+- **Why deferred:** Phase 3, only if Peter asks — design work is not
+  Peter's Phase 1 coding use, and there is no Phase 1 need for design
+  guidance.
+- **When scheduled:** Phase 3, only if Peter asks.
+- **Implementation details.** *Where it fits:* `skills/` content
+  (not compiled into the binary). *Build order:* (1) front-end design
+  skill, written from scratch in DefterCode's own wordings; (2) design
+  system draft skill, likewise. *Dependencies/crates:* none.
+  *Config surface:* none (skills load by name). *Tests + acceptance:*
+  each skill loads by name, stays within the skill size cap, and
+  produces design output consistent with its own guidance.
+  *Must NOT break:* the clean-room rule — **the skills must be
+  written from scratch in DefterCode's own wordings; no skill text is
+  copied from any reference** (the audit read names + sizes only, and
+  the contents were never read); the skill size cap; skills stay
+  content, never compiled into the binary.
+- **Handoff notes.** Already done: nothing. Read first: audit §5 N9.
+  Document skills stay under DF-5.09 / R5; these two are the design
+  half the prior lists never named.
+- **Status:** deferred — Phase 3.
+
+### DF-3.32 — Embedded code editor with workers (desktop)
+- **Source:** Claude bloat + completeness audit 3 Dec 2026
+  (`CLAUDE_BLOAT_AND_COVERAGE.md` §5, N11; §3.6 worker inventory;
+  §3.7 window inventory). Extract `BA-C-N11`.
+- **What it does.** Plain: the Phase 3 desktop embeds a code editor
+  (editing, language-aware highlighting, JSON language support) whose
+  heavy work runs in named workers — editor worker, JSON worker,
+  regex/tokeniser workers — never in the UI thread. Technical: open a
+  file to view/edit; the buffer lives in the UI while the workers do
+  the heavy work; killing an editor worker restarts it without losing
+  the buffer.
+- **Why deferred:** Phase 3 — needs the desktop shell (DF-3.04); the
+  editor is a desktop surface, not core.
+- **When scheduled:** Phase 3, with DF-3.04.
+- **Implementation details.** *Where it fits:* Phase 3 desktop
+  (Tauri, DF-3.04). *Build order:* (1) editor surface in the desktop;
+  (2) named workers (editor, JSON, regex/tokeniser) in the F19
+  pattern; (3) worker-restart-without-buffer-loss. *Dependencies/crates:*
+  none named in the audit — choose at build time, pin and record, and
+  price the editor's weight with the feature. *Config surface:* none
+  named. *Tests + acceptance:* opening a large file does not block
+  the UI; killing an editor worker restarts it without losing the
+  buffer. *Must NOT break:* the size discipline — **DefterCode's
+  editor must be scoped to the editor alone, not a second web app**
+  (the reference ships its editor inside a 224 MB web shell; that
+  shape is rejected by the audit's no-second-application gate);
+  the worker pattern (F19); the desktop shell (DF-3.04) as the only
+  window host.
+- **Handoff notes.** Already done: nothing (depends on DF-3.04).
+  Read first: audit §5 N11, §3.6. DF-3.36 (syntax-highlight worker)
+  is part of this editor, listed separately because the reference
+  ships it as a distinct worker pair.
+- **Status:** deferred — Phase 3.
+
+### DF-3.33 — Find-in-page (desktop shell)
+- **Source:** Claude bloat + completeness audit 3 Dec 2026
+  (`CLAUDE_BLOAT_AND_COVERAGE.md` §5, N13; §3.7 window inventory).
+  Extract `BA-C-N13`.
+- **What it does.** Plain: in the desktop app, Peter can search for
+  text inside the currently displayed page/panel and jump between
+  matches. Technical: a search string in, match positions out,
+  navigable (next/previous moves between them).
+- **Why deferred:** Phase 3 — needs the desktop shell (DF-3.04); a
+  small feature, but there is no desktop page to search until the
+  desktop exists.
+- **When scheduled:** Phase 3, with DF-3.04.
+- **Implementation details.** *Where it fits:* Phase 3 desktop shell
+  (DF-3.04). *Build order:* (1) find input on the current page/panel;
+  (2) match navigation (next/previous). *Dependencies/crates:* none.
+  *Config surface:* none. *Tests + acceptance:* a search finds all
+  visible matches; next/previous moves between them. *Must NOT break:*
+  the size discipline — the reference dedicates a 2.3 MB renderer to
+  this; DefterCode's should be a fraction of that; the desktop shell
+  as the only window host.
+- **Handoff notes.** Already done: nothing (depends on DF-3.04).
+  Read first: audit §5 N13. The regex-find worker in the reference
+  is this feature's engine, not a separate feature.
+- **Status:** deferred — Phase 3.
+
+### DF-3.34 — Companion quick window + device-pairing flow (desktop)
+- **Source:** Claude bloat + completeness audit 3 Dec 2026
+  (`CLAUDE_BLOAT_AND_COVERAGE.md` §5, N14; §3.7 window inventory).
+  Extract `BA-C-N14`.
+- **What it does.** Plain: a small companion window for quick access
+  (ask a short question without opening the full app), plus a
+  device-pairing flow that links a second device/screen to the desktop
+  by a short code (pinning). Technical: quick question in, quick
+  answer out, without opening the main window; pairing with the
+  correct code links the device, and with a wrong code refuses.
+- **Why deferred:** Phase 3 — needs the desktop shell (DF-3.04); the
+  pairing flow is also unverified (see Handoff notes), so it cannot
+  be designed yet.
+- **When scheduled:** Phase 3, with DF-3.04 — after runtime
+  verification of the pairing flow (see below).
+- **Implementation details.** *Where it fits:* Phase 3 desktop
+  (DF-3.04). *Build order:* (1) runtime verification of the pairing
+  flow (live run — see Handoff notes); (2) quick window; (3) pairing
+  flow as verified. *Dependencies/crates:* none named in the audit.
+  *Config surface:* pairing code entry; no device credentials stored
+  in files. *Tests + acceptance:* the quick window answers without
+  opening the main window; pairing with the correct code links the
+  device and with a wrong code refuses. *Must NOT break:* the
+  fail-closed rule (a wrong code never links); the desktop shell as
+  the only window host; no device is linked without Peter's explicit
+  pairing action.
+- **Handoff notes.** Already done: nothing. Read first: audit §5 N14,
+  §3.7. ⚠️ **Gaps / inference flag:** this row is **inferred from
+  file names plus IPC message-name stems (pairing prompt, pin
+  submission) — the behaviour was not observed running** (the desktop
+  was unpacked, never installed or run). The pairing flow needs
+  **runtime verification before design**: if the Phase 3 coordinator
+  finds the pairing flow is something else (e.g. account pairing, not
+  device pairing), rewrite this row from the corrected understanding;
+  **do not build the inferred version blind.**
+- **Status:** deferred — Phase 3.
+
+### DF-3.35 — Desktop settings window
+- **Source:** Claude bloat + completeness audit 3 Dec 2026
+  (`CLAUDE_BLOAT_AND_COVERAGE.md` §5, N15; §3.7 window inventory).
+  Extract `BA-C-N15`.
+- **What it does.** Plain: a dedicated window in the desktop app for
+  viewing and changing DefterCode's settings (config template),
+  rather than editing config files by hand. Technical: setting changes
+  in the window are validated and written to the same config file the
+  CLI reads; an invalid value is refused with the reason named.
+- **Why deferred:** Phase 3 — needs the desktop shell (DF-3.04) and
+  the Phase 1/2 config files it edits.
+- **When scheduled:** Phase 3, with DF-3.04.
+- **Implementation details.** *Where it fits:* Phase 3 desktop
+  (DF-3.04). *Build order:* (1) DF-3.04 desktop shell; (2) settings
+  window bound to the CLI config file; (3) validation + refusal
+  reasons. *Dependencies/crates:* none named in the audit.
+  *Config surface:* the window edits the existing config file — it
+  adds no new config surface of its own. *Tests + acceptance:* a
+  change made in the window takes effect and is written to the same
+  config file the CLI reads; an invalid value is refused with the
+  reason named. *Must NOT break:* config-file authority (one file,
+  two surfaces — window and CLI must never diverge); the fail-closed
+  rule (an invalid value never lands).
+- **Handoff notes.** Already done: nothing (depends on DF-3.04 and
+  the config files). Read first: audit §5 N15.
+- **Status:** deferred — Phase 3.
+
+### DF-3.36 — Syntax-highlight worker (desktop editor)
+- **Source:** Claude bloat + completeness audit 3 Dec 2026
+  (`CLAUDE_BLOAT_AND_COVERAGE.md` §5, N18; §3.6 worker inventory).
+  Extract `BA-C-N18`.
+- **What it does.** Plain: syntax highlighting for the embedded
+  editor runs in its own worker (with a fast path for large files),
+  so highlighting a large file never blocks editing. Technical: file
+  text + language in, highlighted ranges out; the worker restarts
+  cleanly if killed. Part of DF-3.32's editor; listed separately
+  because the reference ships it as a distinct worker pair — the
+  split is the finding.
+- **Why deferred:** Phase 3 — part of the desktop editor (DF-3.32);
+  it lands with the editor, not before it.
+- **When scheduled:** Phase 3, with DF-3.32.
+- **Implementation details.** *Where it fits:* Phase 3 desktop
+  (part of DF-3.32's editor). *Build order:* with DF-3.32 — worker
+  first, then the fast path for large files. *Dependencies/crates:*
+  none named in the audit; a highlighting engine / fast path is
+  chosen at build time, pinned and recorded, and priced with the
+  feature. *Config surface:* none named. *Tests + acceptance:*
+  highlighting a 10k-line file leaves typing responsive; the worker
+  restarts cleanly if killed. *Must NOT break:* the worker pattern
+  (F19); the editor buffer (a worker restart never loses it); the
+  size discipline — the reference's highlight worker pair is ~1.6 MB
+  inside a 224 MB shell; DefterCode's is scoped to highlighting
+  alone.
+- **Handoff notes.** Already done: nothing (depends on DF-3.32).
+  Read first: audit §5 N18, §3.6.
+- **Status:** deferred — Phase 3.
+
+### DF-3.37 — Preview-refusal / policy worker (desktop)
+- **Source:** Claude bloat + completeness audit 3 Dec 2026
+  (`CLAUDE_BLOAT_AND_COVERAGE.md` §5, N19; §3.6 worker inventory).
+  Extract `BA-C-N19`.
+- **What it does.** Plain: decisions about whether a preview may be
+  shown (policy / refusal) run in their own worker, separate from the
+  UI thread and from the renderer — so a refused preview is a policy
+  verdict, not a render failure, and the verdict is logged.
+  Technical: preview request in, allow / refuse-with-reason out; a
+  refused preview renders a refusal notice naming the policy reason,
+  never a blank panel; the verdict appears in the log.
+- **Why deferred:** Phase 3 — needs the desktop shell (DF-3.04) and
+  its preview surface; a policy worker with no preview to judge is
+  nothing.
+- **When scheduled:** Phase 3, with DF-3.04.
+- **Implementation details.** *Where it fits:* Phase 3 desktop
+  (DF-3.04). *Build order:* (1) preview surface in the desktop;
+  (2) policy worker (allow / refuse-with-reason); (3) refusal notice
+  + log verdict. *Dependencies/crates:* none named in the audit.
+  *Config surface:* the preview policy rules (shape to be fixed when
+  the desktop preview is designed). *Tests + acceptance:* a refused
+  preview renders a refusal notice naming the policy reason, never a
+  blank panel; the verdict appears in the log. *Must NOT break:* the
+  permission / policy surface (a refusal is a policy decision, logged
+  as one); the worker pattern (F19); a refused preview must never
+  look like a crash or a blank failure.
+- **Handoff notes.** Already done: nothing (depends on DF-3.04).
+  Read first: audit §5 N19, §3.6.
+- **Status:** deferred — Phase 3.
+
+---
+
+## §6 — Rejected
+
 ---
 
 ## §4 — Phase 2/3 boundary
@@ -2327,7 +3517,13 @@ rules apply.
 - **Why deferred:** it is a gateway/desktop-adjacent surface, not core; the
   sources name it as part of the gateway stack (Rust research §6.1), not as
   a Phase 1 item. The full web-app-in-the-repo shape is explicitly dropped
-  (OpenCode research §5 Drop #1).
+  (OpenCode research §5 Drop #1). **Bloat-audit scoping (3 Dec 2026, audit
+  §3.3/§7.5 item 3):** any web UI is a **separate download, never embedded
+  in the core binary** — the reference ships a second whole web app
+  (26 MB: office-document WASM, fonts, web JS) inside its CLI binary, which
+  every CLI user downloads whether or not they ever open a browser. Price
+  this item together with DF-5.09 (document skills), with the asset cost
+  stated (fonts + document renderers ~17.5 MB in the reference).
 - **When scheduled:** Phase 2/3 boundary — with the gateway (DF-2.05,
   Phase 2) as the server, and the desktop workspace (DF-3.04, Phase 3) as
   the UI it serves. No separate slice number in the plan; schedule it with
@@ -2651,7 +3847,10 @@ memory. None of them is a commitment.
 - **Handoff notes.** Already done: Phase 1 MCP *client* (allowlist). Read
   first: plan §2.5, Rust research §2.4. Open questions: whether MCP-server
   interop is wanted at all, given the driver protocol already covers Jarvis
-  driving DefterCode — ask Peter before designing.
+  driving DefterCode — ask Peter before designing. **Scope correction
+  (bloat audit §6.1, 3 Dec 2026):** Codex evidence for MCP is client-side
+  only — this entry rests on the OpenCode track (OpenCode research
+  §2.5/§4), not on Codex.
 - **Status:** proposed — unscheduled (no phase; needs a design + Peter's ask).
 
 ### DF-5.07 — ACP client / editor integration beyond the driver (Zed etc.)
@@ -2741,7 +3940,12 @@ memory. None of them is a commitment.
   the sources; the REA §7 entry is the only design input.
 - **Why deferred:** unscheduled / not planned. It is outside the coding
   brief ("edit code, run shell, search the web"), and no source scopes it
-  for any phase.
+  for any phase. **Bloat-audit scoping (3 Dec 2026, audit §3.3/§7.5 item
+  3):** price this item together with DF-4.01 (web UI), with the asset
+  cost stated — the reference's office-document WASM (docx/xlsx/pptx
+  edit+parse) plus fonts cost ~17.5 MB inside its CLI binary. If built,
+  the document renderers are a separate optional download, never embedded
+  in the core binary.
 - **When scheduled:** unscheduled — not planned (no phase assigned).
 - **Implementation details.**
   - *Where it fits:* `defter-core` — `tools/` registry (document tools) or
@@ -2866,6 +4070,7 @@ rejected.
   no upstream service as a runtime dependency; no phone-home.
 - **Handoff notes.** The local `axum` server (DF-2.05/DF-4.01) is not a
   hosted console — do not conflate them. Read first: plan §1.2.
+  **Bloat-audit note (Codex N13, 3 Dec 2026):** cloud best-of-N + pagination stays rejected with this entry — the cloud itself is already rejected, and this depth is rejected with it. The *pattern* only — best-of-N sampling plus pagination — is noted for the local review flow, never as a cloud feature: if a future local review flow ever wants several attempts and a choice among them, that is a local-review design question to raise with Peter, not a cloud capability to build. Do not build any cloud exec, cloud list, cloud apply, or cloud diff surface on the back of this note. Extract `BA-X-N13`.
 - **Status:** **REJECTED** — non-goal. Reason: hosted console/billing/
   accounts/cloud sync contradict the "one binary, one box, I own it" brief.
 
@@ -2956,6 +4161,7 @@ rejected.
   the replacement: one generic provider, base URL + key + model, no
   per-vendor code. Read first: OpenCode research §6, plan §1.3. Open
   questions: none.
+  **Naming note (bloat audit, 3 Dec 2026):** the `gateway` / `setup-token` subcommands are the CLI face of this vendor-gateway rejection (`setup-token` is its auth mechanic) — recorded here so the surface is findable by that name.
 - **Status:** **REJECTED** — never. Reason: vendor gateway / free-model
   training terms / share-to-CDN / update channel / runtime model catalog /
   Sentry-telemetry all violate the no-phone-home, no-vendor-dependency
@@ -3312,6 +4518,201 @@ rejected.
 - **When scheduled:** never, unless Peter asks with new evidence.
 - **Implementation details.** None — do not build.
 - **Handoff notes.** Read first: `T3_REA.md` §5 R7.
+- **Status:** **REJECTED**.
+
+
+### DF-6.21 — Remote code-mode host — REJECTED (local-first)
+- **Source:** Codex bloat + completeness audit, 3 Dec 2026
+  (`codex/CODEX_BLOAT_AND_COVERAGE.md` §2.5, item N6; consolidated
+  in `BLOAT_AND_COVERAGE.md` §7.4). Extract `BA-X-N6`.
+- **What it does.** Plain: connect to a remote host to run the
+  coding mode there instead of starting a local one. Technical: a
+  remote host option for the code mode, replacing the local host with
+  a remote one.
+- **Why deferred:** REJECTED — a remote execution dependency.
+  DefterCode is local-first; the local host is the product. A remote
+  host would make the core workflow depend on a machine Peter does
+  not control, and on a network path that can fail, be observed, or
+  be billed. There is no local-first form of this feature to salvage:
+  the local host already is the feature.
+- **When scheduled:** Never, unless re-opened (see Status).
+- **Implementation details.** *Where it fits:* nowhere — do not
+  build. *Build order:* n/a. *Dependencies / crates:* n/a. *Config
+  surface:* none — do not add a remote-host option. *Tests +
+  acceptance:* n/a (rejection test: no remote-host path exists in the
+  CLI or config). *Must NOT break:* the local-first rule.
+- **Handoff notes.** Read first: the audit report §2.5 N6. This
+  rejection is a decision, not a postponement.
+- **Status:** rejected.
+
+### DF-6.22 — Cyber access program — REJECTED (vendor tiers)
+- **Source:** Codex bloat + completeness audit, 3 Dec 2026
+  (`codex/CODEX_BLOAT_AND_COVERAGE.md` §2.5, item N7; consolidated
+  in `BLOAT_AND_COVERAGE.md` §7.4). Extract `BA-X-N7`.
+- **What it does.** Plain: a vendor-specific access program with
+  named tiers (standard / two provider-only tiers) that gates
+  capability. Technical: a program flag selecting a vendor access
+  tier for the run.
+- **Why deferred:** REJECTED — vendor-specific program tiers. The
+  tiers belong to one vendor's access program; DefterCode has no
+  equivalent and no vendor program to join. Importing the tiers would
+  import a vendor's gating model into a tool whose access model is
+  Peter's own keys and vault, not a vendor's tiers.
+- **When scheduled:** Never, unless re-opened (see Status).
+- **Implementation details.** *Where it fits:* nowhere — do not
+  build. *Build order:* n/a. *Dependencies / crates:* n/a. *Config
+  surface:* none — do not add a program-tier option. *Tests +
+  acceptance:* n/a (rejection test: no vendor-tier path exists in
+  the CLI or config). *Must NOT break:* the own-key / vault auth
+  model.
+- **Handoff notes.** Read first: the audit report §2.5 N7. This
+  rejection is a decision, not a postponement.
+- **Status:** rejected.
+
+### DF-6.23 — Exec-server remote registration — REJECTED (cloud/AWS machinery)
+- **Source:** Codex bloat + completeness audit, 3 Dec 2026
+  (`codex/CODEX_BLOAT_AND_COVERAGE.md` §2.5, item N29; consolidated
+  in `BLOAT_AND_COVERAGE.md` §7.4). Extract `BA-X-N29`.
+- **What it does.** Plain: register the exec-server with a remote
+  environment — remote transport, environment id, a name, and
+  cloud-provider signing (profile / region / service) — so a remote
+  controller can reach it. Technical: remote registration machinery
+  for the exec-server (remote flag, remote-transport choice, an
+  environment id, a server name, and cloud-provider request signing
+  with profile, region, and service).
+- **Why deferred:** REJECTED — cloud-registration machinery, out of
+  scope for a local-first harness. The local stdio/WebSocket
+  exec-server pattern is the only part carried (see DF-2.49 and
+  DF-2.50); the remote registration around it is a cloud product's
+  control plane, not a DefterCode feature. Building it would import
+  a cloud SDK's signing and registration surface into the binary —
+  the exact bloat the audit warns against.
+- **When scheduled:** Never, unless re-opened (see Status).
+- **Implementation details.** *Where it fits:* nowhere — do not
+  build. *Build order:* n/a. *Dependencies / crates:* n/a — in
+  particular, no cloud-provider SDK. *Config surface:* none — do not
+  add remote-registration options. *Tests + acceptance:* n/a
+  (rejection test: no remote-registration path exists in the CLI or
+  config). *Must NOT break:* the local-first rule; the daemon
+  decision — optional, local-only, never remote; the dependency
+  budget (no cloud SDK).
+- **Handoff notes.** Read first: the audit report §2.5 N29. The
+  local exec-server pattern it attaches to is covered by DF-2.49
+  (upstream-proxy routing) and DF-2.50 (parent-bound lifecycle). This
+  rejection is a decision, not a postponement.
+- **Status:** rejected.
+
+### DF-6.24 — Pairing through a remote tunnel as default (BA-O-8) — REJECTED
+- **Source:** OpenCode bloat + completeness audit `OPENCODE_BLOAT_AND_COVERAGE.md` §2.4 N8. Extract `BA-O-8`.
+- **What it does.** Plain: the one-time pairing link issued through a remote tunnel address, so a browser or app outside the local network can reach the session — which exposes the server to the internet. Technical: a remote-tunnel pairing option; the shipped form asks for explicit confirmation when that exposure is enabled for the first time.
+- **Why deferred:** REJECTED as a default and as a shipped form — internet exposure of Peter's harness is not acceptable by default. Local pairing is already covered elsewhere (O26/E11, local pair, opt-in only); the tunnel is the new, riskier slice. Re-opening needs new evidence plus Peter's explicit decision. If ever built, it would be never-a-default, never silent, with the confirmation naming the exposure in plain words, and the listener closed when serving stops.
+- **When scheduled:** Never, unless re-opened by new evidence + Peter's explicit decision.
+- **Implementation details.** *Where it fits:* `defter-gateway` (if ever built). *Build order:* n/a — rejected. *Dependencies/crates:* n/a. *Config surface:* n/a — no remote link exists by default. *Tests + acceptance:* (if ever re-opened) by default no remote link exists; enabling it requires an explicit action naming the exposure; stopping serving closes it. *Must NOT break:* local-only default; no silent internet exposure, ever.
+- **Handoff notes.** Rejection is a decision, recorded so the item is not re-proposed without new evidence + Peter's explicit decision. Read first: audit §2.4 N8.
+- **Status:** rejected.
+
+### DF-6.25 — In-client image processing (BA-O-18) — REJECTED
+- **Source:** OpenCode bloat + completeness audit `OPENCODE_BLOAT_AND_COVERAGE.md` §2.4 N18. Extract `BA-O-18`.
+- **What it does.** Plain: an image-processing library inside the client to manipulate images (resize/crop/filter) — presumably for image attachments and rendered artifacts. Technical: a client-side image library (the comparator's was a 1.88 MB WASM module) offering resize/crop/filter operations.
+- **Why deferred:** REJECTED as a standalone feature — media tooling, and the programme has already rejected media-generation tools (DF-6.09) and image/video generation as agent tools. Image *processing for display* is a smaller thing than image *generation*, but it is still not "edit code, run shell, search the web". Re-opening needs new evidence plus Peter's explicit decision. If the desktop app (DF-3.04/3.06, rich rendered output) ever needs image display, revisit it there with a measured cost, not as an agent tool.
+- **When scheduled:** Never, unless re-opened by new evidence + Peter's explicit decision.
+- **Implementation details.** *Where it fits:* none — rejected. *Build order:* n/a — rejected. *Dependencies/crates:* n/a (the comparator's 1.88 MB WASM module is the cost reference, not a chosen dependency). *Config surface:* n/a. *Tests + acceptance:* n/a — rejected. *Must NOT break:* n/a.
+- **Handoff notes.** Rejection is a decision, recorded so the item is not re-proposed without new evidence + Peter's explicit decision. Read first: audit §2.4 N18.
+- **Status:** rejected.
+
+### DF-6.26 — Managed (MDM) configuration layer (BA-O-25) — REJECTED
+- **Source:** OpenCode bloat + completeness audit `OPENCODE_BLOAT_AND_COVERAGE.md` §2.4 N25. Extract `BA-O-25`. Also evidenced by the Claude audit (`CLAUDE_BLOAT_AND_COVERAGE.md` §3.7 `managedConfigSchemas`; §7.4 R2 family). Extract `BA-C-R2a`.
+- **What it does.** Plain: configuration supplied by a device-management layer (managed preferences / device-management profile) that sits above global config in precedence — an enterprise feature for centrally-managed machines. Technical: a managed config source layered above global config in the precedence chain (managed → global → project → custom).
+- **Why deferred:** REJECTED — DefterCode is Peter's own single-user build; there is no fleet to manage, and a managed layer that can override Peter's own config is the wrong precedence for him. Re-opening needs new evidence plus Peter's explicit decision.
+- **When scheduled:** Never, unless re-opened by new evidence + Peter's explicit decision.
+- **Implementation details.** *Where it fits:* none — rejected. *Build order:* n/a — rejected. *Dependencies/crates:* n/a. *Config surface:* n/a — Peter's own config stays the top of the precedence chain. *Tests + acceptance:* n/a — rejected. *Must NOT break:* Peter's config precedence; single-user scope.
+- **Handoff notes.** Rejection is a decision, recorded so the item is not re-proposed without new evidence + Peter's explicit decision. Read first: audit §2.4 N25 (OpenCode) and Claude audit §3.7 (same feature — merged into this one entry 3 Dec 2026 rather than kept as two rejections).
+- **Status:** rejected.
+
+### DF-6.27 — Chrome MCP (browser-control tool server) — REJECTED
+- **Source:** Claude bloat + completeness audit 3 Dec 2026
+  (`CLAUDE_BLOAT_AND_COVERAGE.md` §3.8 bundled MCPs; §7.4
+  already-rejected surfaces re-confirmed, R3 family). Extract `BA-C-R3a`.
+- **What it was.** A tool server that lets the agent drive a browser
+  (open pages, click, read the rendered page) through the MCP
+  protocol — browser control as a first-party shipped server.
+- **Why rejected:** browser control is a second product inside the
+  harness (a browser-driving surface with its own trust boundary —
+  the agent acting as Peter in a signed-in browser), out of scope for
+  "edit code, run shell, search the web". Web access in DefterCode
+  stays with the user-configured fetch/search tools (E9/O24), not a
+  shipped browser driver. Re-confirmed by the bloat audit, 3 Dec 2026.
+- **When scheduled:** never, unless Peter asks with new evidence.
+- **Implementation details.** None — do not build.
+- **Handoff notes.** Read first: audit §3.8. Not the same as DF-6.16
+  (built-in browser panel / simulators, T3 R3) — this is the
+  browser-control *tool server* form, recorded separately so it
+  cannot be re-proposed as "just an MCP server". The local
+  fetch/search tools (E9/O24) are unaffected.
+- **Status:** **REJECTED**.
+
+### DF-6.28 — Computer-use MCP (screen-control tool server) — REJECTED
+- **Source:** Claude bloat + completeness audit 3 Dec 2026
+  (`CLAUDE_BLOAT_AND_COVERAGE.md` §3.8 bundled MCPs; §7.4
+  already-rejected surfaces re-confirmed, R3 family). Extract `BA-C-R3b`.
+- **What it was.** A tool server that lets the agent drive the screen
+  (screenshot, mouse, keyboard) through the MCP protocol — screen
+  control delivered as a shipped server rather than a built-in tool.
+- **Why rejected:** screen control through an external tool server is
+  the widest trust boundary in the audit — the agent acting as Peter
+  on his whole desktop, via a server boundary the permission policy
+  does not own. A second product inside the harness, out of scope.
+  Re-confirmed by the bloat audit, 3 Dec 2026.
+- **When scheduled:** never, unless Peter asks with new evidence.
+- **Implementation details.** None — do not build.
+- **Handoff notes.** Read first: audit §3.8. Do not conflate with
+  DF-5.08 (computer-use as a narrow built-in tool, proposed —
+  unscheduled, revisit only if Peter asks): this entry rejects the
+  *MCP-server delivery form* only. DF-5.08's tool form keeps its own
+  status; if Peter ever asks for computer-use, it is designed as a
+  tool under the permission policy, never shipped as this server.
+- **Status:** **REJECTED**.
+
+### DF-6.29 — Computer-use teach window (desktop) — REJECTED
+- **Source:** Claude bloat + completeness audit 3 Dec 2026
+  (`CLAUDE_BLOAT_AND_COVERAGE.md` §3.7 window inventory; §7.4
+  already-rejected surfaces re-confirmed, R3 family). Extract `BA-C-R3c`.
+- **What it was.** A desktop window for teaching the agent how to use
+  the computer (demonstrating screen actions for it to repeat) —
+  the training surface for computer-use.
+- **Why rejected:** it exists only to serve computer-use, which is
+  rejected in its shipped forms (DF-6.28); a teaching window for a
+  rejected capability is itself out of scope, and it would bake
+  screen-recording of Peter's desktop into the product. Re-confirmed
+  by the bloat audit, 3 Dec 2026.
+- **When scheduled:** never, unless Peter asks with new evidence.
+- **Implementation details.** None — do not build.
+- **Handoff notes.** Read first: audit §3.7. Falls with DF-6.28; if
+  computer-use is ever re-opened with new evidence, this window is
+  re-decided with it, not separately.
+- **Status:** **REJECTED**.
+
+### DF-6.30 — Cloud variant of `ultrareview` (cloud-hosted multi-agent review) — REJECTED
+- **Source:** Claude bloat + completeness audit 3 Dec 2026
+  (`CLAUDE_BLOAT_AND_COVERAGE.md` §3.4 subcommand census; §7.4
+  already-rejected surfaces re-confirmed, R1 cloud family). Extract `BA-C-R1a`.
+- **What it was.** A multi-agent code-review command run on a
+  vendor's cloud (reviewers spun up remotely, code and review traffic
+  leaving Peter's box) — the cloud-hosted form of a review command.
+- **Why rejected:** cloud-hosted execution contradicts the local-only
+  brief and the parent cloud rejection (DF-6.01 — hosted console /
+  cloud sync): Peter's code must not leave his box for a review, and
+  a review that needs a vendor account, billing, and a cloud service
+  is a second product, not a feature. The *local* multi-agent review
+  form is a different item (F22/E3 — local review, covered
+  elsewhere); only the cloud-hosted variant is rejected here.
+  Re-confirmed by the bloat audit, 3 Dec 2026.
+- **When scheduled:** never, unless Peter asks with new evidence.
+- **Implementation details.** None — do not build.
+- **Handoff notes.** Read first: audit §3.4. Parent rejection is
+  DF-6.01 (cloud); this entry names the specific surface so it cannot
+  be re-proposed as "just a review command". Do not conflate with the
+  local multi-agent review (F22/E3), which keeps its own status.
 - **Status:** **REJECTED**.
 
 ---
@@ -3947,6 +5348,186 @@ otherwise lose. Each one names its unblock condition.
   Read first: plan §9.2 decision 2.
 - **Status:** deferred — blocked on DF-7.19.
 
+
+### 7D — Bloat-audit Phase 1 candidates (triage pending)
+
+Five Phase 1 candidates from the bloat + completeness audit (3 Dec 2026, `BLOAT_AND_COVERAGE.md` §7.1). None is approved scope — they sit in the coordinator's triage with the REA follow-up's 25 Phase 1 additions and the T3 Code 3 (see PHASE1.md); the combined before-benchmark vs Phase 1.5 split awaits Peter's decision.
+
+### DF-7.21 — Startup validation without starting (Phase 1 follow-up)
+- **Source:** Codex bloat + completeness audit, 3 Dec 2026
+  (`codex/CODEX_BLOAT_AND_COVERAGE.md` §2.5, item N4; consolidated in
+  `BLOAT_AND_COVERAGE.md` §7.1). Extract `BA-X-N4`.
+- **What it does.** Plain: answer "would DefterCode start, and with
+  what?" without actually starting anything — check the configuration,
+  print the startup requirements as JSON, and never open a port or a
+  session. Technical: a validation pass over the resolved config that
+  reports the startup requirements (what the server would need: config
+  sources, identity info, sign-out state) as structured JSON and exits
+  before any listener, daemon, or session exists; plus client-identity
+  information supplied at startup and a sign-out-before-startup step.
+- **Why deferred:** Phase 1 follow-up — the Phase 1 core (TUI +
+  driver + MCP client + policy + sessions) lands first; this is a
+  small diagnostic on top of it, pending triage against the other
+  Phase 1 follow-ups.
+- **When scheduled:** Phase 1 follow-up — proposed, triage pending.
+- **Implementation details.** *Where it fits:* config/startup; feeds
+  `defter doctor`. *Build order:* (1) resolve config exactly as
+  startup would, without side effects; (2) emit the requirements
+  report as JSON; (3) wire the client-identity and
+  sign-out-before-startup steps into the same path. *Dependencies /
+  crates:* config stack only; no new dependency. *Config surface:*
+  none new — reads the existing config. *Tests + acceptance:* the
+  check passes on a good config and fails with a clear report on a bad
+  one; no port is opened and no session is created in either case
+  (assert by running with a closed port range / in CI). *Must NOT
+  break:* `defter doctor` output contract; startup itself (the check
+  must never start the server as a side effect).
+- **Handoff notes.** Already done: nothing (new surface). Read first:
+  the audit report §2.5 N4. Gaps: the audit names the capability
+  (validate + print requirements as JSON) but does not specify the
+  exact JSON fields — the builder defines the schema in DefterCode's
+  own terms at build time.
+- **Status:** proposed — triage pending (bloat audit, 3 Dec 2026), not approved scope.
+
+### DF-7.22 — Inline TUI mode (Phase 1 follow-up)
+- **Source:** Codex bloat + completeness audit, 3 Dec 2026
+  (`codex/CODEX_BLOAT_AND_COVERAGE.md` §2.5, item N17; consolidated
+  in `BLOAT_AND_COVERAGE.md` §7.1). Extract `BA-X-N17`.
+- **What it does.** Plain: run the terminal UI inline in the current
+  terminal instead of switching to the alternate screen, so terminal
+  scrollback history is preserved. Technical: a one-flag mode for the
+  TUI that renders inline (no alternate-screen enter/exit), aimed at
+  logs, transcripts, and piped workflows where the session output
+  must remain visible in scrollback after exit.
+- **Why deferred:** Phase 1 follow-up — the TUI itself is Phase 1
+  core; the inline rendering mode is a small variant on top of it,
+  pending triage.
+- **When scheduled:** Phase 1 follow-up — proposed, triage pending.
+- **Implementation details.** *Where it fits:* TUI (defter-core).
+  *Build order:* (1) add the inline-rendering path alongside the
+  alternate-screen path; (2) verify scrollback is preserved on exit.
+  *Dependencies / crates:* existing TUI stack only; no new
+  dependency. *Config surface:* one flag (name in DefterCode's own
+  terms at build time); no config-file key. *Tests + acceptance:*
+  inline mode renders and exits leaving the transcript in scrollback;
+  alternate-screen mode is unchanged. *Must NOT break:* the default
+  TUI behaviour; the TUI smoke test; the ≤15 MB Phase 1 binary target
+  (no new subsystem).
+- **Handoff notes.** Already done: nothing (new mode). Read first:
+  the audit report §2.5 N17.
+- **Status:** proposed — triage pending (bloat audit, 3 Dec 2026), not approved scope.
+
+### DF-7.23 — Read-only login status (Phase 1 follow-up)
+- **Source:** Codex bloat + completeness audit, 3 Dec 2026
+  (`codex/CODEX_BLOAT_AND_COVERAGE.md` §2.5, item N24; consolidated
+  in `BLOAT_AND_COVERAGE.md` §7.1). Extract `BA-X-N24`.
+- **What it does.** Plain: report whether stored credentials exist
+  and what kind they are, without starting a login flow and without
+  printing any credential. Technical: a read-only status check over
+  the credential store that answers "credentials present: yes/no, of
+  this kind" and nothing more — no login flow is started, no secret
+  material is printed, logged, or returned.
+- **Why deferred:** Phase 1 follow-up — a small, safe diagnostic
+  feeding `defter doctor`; the login *flow* itself stays rejected
+  (own-key / vault model), only the status *read* is proposed here.
+- **When scheduled:** Phase 1 follow-up — proposed, triage pending.
+- **Implementation details.** *Where it fits:* auth/doctor.
+  *Build order:* (1) read credential presence/kind from the store;
+  (2) render the status (human + JSON for `doctor`); (3) verify no
+  secret material can leak through the output path. *Dependencies /
+  crates:* credential-store access only; no new dependency. *Config
+  surface:* none new. *Tests + acceptance:* status reports
+  present/absent correctly for each credential kind; output contains
+  no credential material (gate test with a planted fake secret);
+  invoking it never starts a login flow. *Must NOT break:* the
+  credential store; the rejected-login-flow decision (this must not
+  become a login entry point by drift).
+- **Handoff notes.** Already done: nothing (new read). Read first:
+  the audit report §2.5 N24. Gaps: the audit does not enumerate the
+  credential kinds to report — the builder derives them from
+  DefterCode's own credential store at build time.
+- **Status:** proposed — triage pending (bloat audit, 3 Dec 2026), not approved scope.
+
+### DF-7.24 — Permission-prompt routing (host / none) for headless runs — proposed, triage pending
+- **Source:** Claude bloat + completeness audit 3 Dec 2026
+  (`CLAUDE_BLOAT_AND_COVERAGE.md` §5, N6; §3.3 flag census). Extract `BA-C-N6`.
+- **What it does.** Plain: when DefterCode runs headless (no terminal
+  for Peter to answer in), Peter chooses at launch who answers a
+  permission prompt that would otherwise block the run — the calling
+  host, or nobody. Technical: a launch-time routing choice with two
+  values. `host`: the prompt is passed out to the driver, which
+  answers it through its own prompt tool, and the answer is honoured.
+  `none`: anything that would prompt is denied automatically and the
+  run completes or fails without ever blocking on input. This is a
+  refinement of the permission-mode family (F4/C7), not a new
+  permission mode — the permission mode still decides everything else.
+- **Why deferred:** Phase 1 follow-up — triage pending (bloat audit,
+  3 Dec 2026). It refines the Phase 1 permission design, so it is
+  specified here rather than left to Phase 2, but it is not approved
+  scope and must be triaged against the Phase 1 backlog first.
+- **When scheduled:** Phase 1 follow-up; triage pending. Not scheduled
+  until the coordinator / Peter approves it.
+- **Implementation details.** *Where it fits:* `defter-core`
+  permissions + the driver contract (the driver is the host that
+  answers prompts). *Build order:* (1) routing choice on the headless
+  launch path; (2) `host` delivery of the prompt to the driver and
+  honoured answer; (3) `none` auto-deny path. *Dependencies/crates:*
+  none new — permission policy + driver protocol v1.0.
+  *Config surface:* launch-time routing choice only (`host` / `none`);
+  no new config file surface. *Tests + acceptance:* with `none`, a run
+  that would prompt completes or fails without blocking on input; with
+  `host`, the driver receives the prompt and its answer is honoured;
+  in both cases the permission mode's other decisions are unchanged.
+  *Must NOT break:* fail-closed rule; the permission policy; the
+  driver protocol v1.0 (read-only view where it applies); a `none`
+  denial must be a clean denial, never a silent skip of the guarded
+  action.
+- **Handoff notes.** Already done: nothing (permission modes F4/C7
+  exist; the routing choice does not). Read first: audit §5 N6 and
+  §3.3.
+- **Status:** proposed — triage pending (bloat audit, 3 Dec 2026), not approved scope.
+
+### DF-7.25 — Explicit consent prompt before local execution (desktop) — proposed, triage pending
+- **Source:** Claude bloat + completeness audit 3 Dec 2026
+  (`CLAUDE_BLOAT_AND_COVERAGE.md` §5, N12; §3.7 window inventory).
+  Extract `BA-C-N12`.
+- **What it does.** Plain: before the desktop app runs anything on
+  Peter's machine, it shows a small consent step naming what will run
+  and waits for an explicit yes. Technical: a dedicated desktop-shell
+  consent surface (its own small window + renderer), desktop-only —
+  the CLI equivalent is the existing permission prompt, so this row
+  covers only the desktop form. The pending local action is named;
+  the outcome (consent or refusal) is recorded; refusal blocks the
+  action and says so.
+- **Why deferred:** Phase 1 follow-up — triage pending (bloat audit,
+  3 Dec 2026). The *rule* (consent before local execution) belongs in
+  the Phase 1 permission design, which is why it is listed here, even
+  though the window itself ships with the Phase 3 desktop. It is not
+  approved scope.
+- **When scheduled:** Phase 1 (rule/spec) / Phase 3 (window build,
+  with DF-3.04). Triage pending.
+- **Implementation details.** *Where it fits:* Phase 3 desktop shell
+  (DF-3.04) — consent window; the rule itself lives in the Phase 1
+  permission design. *Build order:* (1) record the consent rule in the
+  permission design; (2) consent window with the desktop shell;
+  (3) refusal path. *Dependencies/crates:* none named — desktop shell
+  only. *Config surface:* none; consent is per-action, recorded in the
+  session log, not a setting. *Tests + acceptance:* no local execution
+  starts in the desktop without a recorded consent for that action;
+  refusal blocks the action and says so. *Must NOT break:* fail-closed
+  rule; permission policy; the desktop must never execute first and
+  ask afterwards.
+- **Handoff notes.** Already done: nothing (CLI permission prompt
+  exists; desktop consent window does not). Read first: audit §5 N12
+  and §3.7. Gaps: the audit evidences a dedicated consent window +
+  renderer in the reference bundle; DefterCode's own window shape is
+  to be designed with DF-3.04, not copied.
+- **Status:** proposed — triage pending (bloat audit, 3 Dec 2026), not approved scope.
+
+---
+
+## §2 — Phase 2
+
 ---
 
 ## §8 — G.O.A.T. items (not DefterCode — recorded here so the graph proposal is not lost)
@@ -4117,6 +5698,23 @@ it blocks and what must happen before the item can be scheduled.
    keyword-overlap heuristic, not the reflective mechanism (DF-2.04 — do not
    ship it).
 
+
+9. **Still-uncovered comparator surfaces (bloat + completeness audit §8, 3 Dec 2026).** The audit inventoried every *surface* (~4,900 items: commands, flags, tools, hooks, modules, files, channels, workers) and accounted for every *byte* (each size account closes to the binary size). It did NOT read every line of implementation code — that is infeasible on this VM and would recover *how* the code is written (which clean-room forbids copying), not *what features exist*. The table below names exactly what a deeper pass would still need. Do not claim coverage we do not have.
+    - **Codex model-facing tool surface** (the tools the agent invokes mid-run, their descriptions/schemas) — not visible from `--help`; lives in the tool registry. Cover with: a live run (login + model call — out of scope) or a targeted decompile on a bigger, quiet box (CLI dispatch table only, never whole-binary).
+    - **Codex full `config.toml` schema** — only keys visible via flags/`-c` examples covered. Cheap follow-up: `codex app-server --print-startup-config` (validates without starting).
+    - **Codex app-server protocol methods** — `generate-json-schema` exists but was not run (it writes files). Cover with: run it in a scratch dir on a quiet box.
+    - **Codex MCP/plugin runtime behaviour** — only the management CLI inventoried. Cover with: a live run with a test MCP server.
+    - **OpenCode 650/655 JS sources never REA-analysed** (only the 5 largest, structure-only) — 300 s per-source timeout; full-bundle analysis infeasible on this VM. Cover with: bigger/quiet box, or targeted analysis of named modules only.
+    - **OpenCode 636 bytecode files** — opaque to JS analysis by design. Cover with: Bun bytecode tooling (carve + disassemble) — new tooling, not a re-run.
+    - **OpenCode 2,674 inner web JS files** — inventoried by name/size only. Cover with: same as the JS sources above.
+    - **OpenCode JS own-code vs dependency split** — minified bundle, no module map, no source maps. Likely never measurable from the shipped binary; needs the source tree or source maps (not in the artefact).
+    - **Claude CLI `.bun` payload internal split** — payload not carved; REA cannot admit the 420 MB binary. Cover with: carve the Bun payload on a bigger box.
+    - **Claude full tool list beyond the 13 verified names** (public reports mention ~40), full slash-command list, 56 IPC channel names/payloads, 363 endpoint hosts, skill/MCP contents — only 18 of 1,250 app + 7,140 ion sources analysed; names/sizes only elsewhere. Cover with: targeted small-file analysis (proven feasible: 4/4 tiny files in <4 min) + a live run for runtime behaviour.
+    - **Claude Desktop runtime behaviour** (incl. N14 pairing flow, inferred from names) — Desktop unpacked, never installed or run. Cover with: a live run on a machine where installing it is approved.
+    - **T3** — covered by its own track (complete 3 Dec ~21:01 WAT; 28 features approved 21:07 WAT) — outside this audit's three comparators. **Muse** — no downloadable artefact exists; not applicable.
+    - **Number corrections from the same audit (§6.4):** OpenCode's shipped CLI has **18 distinct top-level subcommands (19 names)**, not 22 as the REA follow-up originally reported (corrected in `REA_FOLLOWUP.md` §2.1, 3 Dec 2026). The OpenCode extension census double-counted `opencode.bytecode` (61,952 B); the corrected extracted total is still **148,751,544 B / 1,373 files** (correction carried in the audit report itself, §3.1/§6.4).
+10. **Unverified candidate (Codex N25, bloat audit §7.4):** in-product feedback submission + external-agent migration — binary module names only, no CLI surface. Do NOT build on this signal alone. The migration half maps to D12 (import configuration from another coding agent) and needs no new item. The feedback half (send feedback from inside the tool) has no DefterCode equivalent: it needs its own probe (a live run, which the audit did not do) and its own decision from Peter before any entry is drafted. Extract `BA-X-N25`.
+
 ---
 
 ## Appendix — source map & counts
@@ -4124,14 +5722,14 @@ it blocks and what must happen before the item can be scheduled.
 | Section | Entries | Status mix |
 |---|---|---|
 | §1 Moved to Phase 1 | 4 (DF-1.01–1.04) | moved |
-| §2 Phase 2 | 37 (DF-2.01–2.37) | deferred 34, proposed 3 (DF-2.15, DF-2.16, DF-2.18) |
-| §3 Phase 3 | 19 (DF-3.01–3.19) | deferred 18, rejected-for-v1/Phase 2 + gated experiment 1 (DF-3.07) |
+| §2 Phase 2 | 70 (DF-2.01–2.70) | deferred 67, proposed 3 (DF-2.15, DF-2.16, DF-2.18) |
+| §3 Phase 3 | 37 (DF-3.01–3.37) | deferred 36, rejected-for-v1/Phase 2 + gated experiment 1 (DF-3.07) |
 | §4 Phase 2/3 boundary | 1 (DF-4.01) | deferred |
 | §5 Unscheduled / proposed | 11 (DF-5.01–5.11) | proposed 11 |
-| §6 Rejected | 20 (DF-6.01–6.20) | rejected 20 |
-| §7 Phase 1 follow-ups, limits & benchmarks | 20 (DF-7.01–7.20) | deferred 18 (incl. 3 blocked on Peter's key — DF-7.10, DF-7.19, DF-7.20 — and 1 blocked on go-ahead, DF-7.18), proposed 2 |
+| §6 Rejected | 30 (DF-6.01–6.30) | rejected 30 |
+| §7 Phase 1 follow-ups, limits & benchmarks | 25 (DF-7.01–7.25) | deferred 18 (incl. 3 blocked on Peter's key — DF-7.10, DF-7.19, DF-7.20 — and 1 blocked on go-ahead, DF-7.18), proposed 7 (incl. DF-7.21–7.25 — bloat-audit candidates, triage-pending, not approved scope) |
 | §8 G.O.A.T. (not DefterCode) | 3 (DF-8.01–8.03) | deferred 2, rejected 1 |
-| **Total** | **115** | |
+| **Total** | **181** | |
 
 Extract-ID cross-reference: `D-01`…`D-39` (plan/research) → DF-2.01–2.13,
 DF-3.01–3.05, DF-4.01, DF-5.01–5.06, DF-6.01–6.13 (D-35/D-36 → DF-5.06/
@@ -4144,7 +5742,7 @@ DF-2.18; `G-1`…`G-3` (graph) → DF-2.20, DF-2.21, DF-3.07, plus DF-2.22
 `C1`…`C11` (benchmarks/REA) → DF-7.15–7.18, §9 (C11 resolved); G.O.A.T.
 `D1`…`D3` → DF-8.01–8.03; `T3-01`…`T3-28` (T3 ranks) → DF-1.03, DF-1.04,
 DF-2.23–2.35, DF-2.36–2.37 (split halves of T3-28/T3-02), DF-3.08–3.19,
-DF-5.11; `T3-R1`…`T3-R7` (T3 rejections) → DF-6.14–6.20.
+DF-5.11; `T3-R1`…`T3-R7` (T3 rejections) → DF-6.14–6.20; `BA-X-N1`… (Codex) → DF-7.21–7.23, DF-2.38–2.50, DF-3.20–3.21, DF-6.21–6.23 (plus `BA-X-N13` → DF-6.01 note, `BA-X-N25` → §10 item 10); `BA-O-N1`… (OpenCode) → DF-2.51–2.63, DF-3.22–3.27, DF-6.24–6.26 (plus `BA-O-23` → DF-2.13 note); `BA-C-N1`… (Claude) → DF-7.24–7.25, DF-2.64–2.70, DF-3.28–3.37, DF-6.27–6.30.
 
 **Maintenance rule.** When an item lands, move its entry to the phase's
 own record (PHASE1.md / PHASE2.md / PHASE3.md) and leave a one-line pointer
