@@ -195,7 +195,8 @@ so nobody re-files them. §10 lists the gaps the sources do not give.
   brief at dispatch. Read first: `T3_REA.md` §5 Rank 1. Do not copy the
   upstream ref name — DefterCode's own namespace.
 - **Status:** **Moved to Phase 1** (slice 1.10, as an extension of
-  DF-1.02). Not deferred.
+  DF-1.02). Approved for implementation (Peter, 3 Dec 2026 ~21:07 WAT,
+  reply to the T3 REA report). Not deferred.
 
 ### DF-1.04 — Plan mode as interaction mode, separate from permission mode
 - **Source:** T3 Code REA `T3_REA.md` §5 (Rank 7); plan §5 Phase 1
@@ -219,7 +220,8 @@ so nobody re-files them. §10 lists the gaps the sources do not give.
 - **Handoff notes:** the Phase 1 coordinator folds this into the 1.9
   brief at dispatch. Read first: `T3_REA.md` §5 Rank 7.
 - **Status:** **Moved to Phase 1** (slice 1.9, as a design constraint on
-  DF-1.01). Not deferred.
+  DF-1.01). Approved for implementation (Peter, 3 Dec 2026 ~21:07 WAT,
+  reply to the T3 REA report). Not deferred.
 
 ---
 
@@ -231,6 +233,12 @@ Its exit criteria are in plan §5. Nothing in Phase 2 may start until Phase 1
 is done and its exit criteria are met; Phase 2 slices are listed in plan
 order (2.1 → 2.5) with the un-sliced items placed alongside the slice they
 belong to.
+
+**Approval note (Peter, 3 Dec 2026 ~21:07 WAT):** the T3 Code items in this
+section (DF-2.23–DF-2.37) are **approved for implementation in Phase 2**,
+phase-mapped as `T3_REA.md` §5 ranks them. All implementation from scratch
+in DefterCode's own wordings, personalized to Peter Archibong, clean-room
+rules apply.
 
 ### DF-2.01 — Background learning pass (the Hermes loop, adapted)
 - **Source:** Hermes research `RESEARCH_HERMES.md` (§1–§3, the loop in
@@ -1689,6 +1697,12 @@ Peter's go-ahead — it is not an automatic start. Two decisions are pending
 for Phase 3 (plan §9.2): decision 5 (desktop shell — Tauri vs iced) and
 decision 6 (voice TTS — provider API vs local Kokoro).
 
+**Approval note (Peter, 3 Dec 2026 ~21:07 WAT):** the T3 Code items in this
+section (DF-3.08–DF-3.19) are **approved for implementation in Phase 3**,
+phase-mapped as `T3_REA.md` §5 ranks them. All implementation from scratch
+in DefterCode's own wordings, personalized to Peter Archibong, clean-room
+rules apply.
+
 ### DF-3.01 — Voice: capture + VAD + speech-to-text (push-to-talk)
 - **Source:** Plan §5 Phase 3 slice 3.1, §9.1 (musl + whisper/ONNX
   friction), §9.2 decision 6; Rust research §0, §6.1; OpenCode research
@@ -2813,8 +2827,11 @@ memory. None of them is a commitment.
 - **Handoff notes.** Already done: checkpoints/rewind (Phase 1, slice
   1.10). Read first: `T3_REA.md` §5 Rank 2. Open questions: the
   coordinator's triage decision (Peter, pending).
-- **Status:** proposed — Phase 1.5 (per-turn + uncommitted); Phase 2
-  (commits + branch). Not approved scope yet.
+- **Status:** **approved for implementation in Phase 1** (Peter, 3 Dec
+  2026 ~21:07 WAT, reply to the T3 REA report); triaged to Phase 1.5
+  (per-turn + uncommitted) per the coordinator's combined-split proposal
+  — the before-benchmark vs Phase 1.5 split itself still awaits Peter's
+  decision. Commits + branch scopes are Phase 2 (DF-2.37).
 
 ---
 
@@ -2823,6 +2840,11 @@ memory. None of them is a commitment.
 A rejected entry is not a deferred feature — it is a decision. Re-opening
 one needs new evidence and a new explicit decision from Peter, not a quiet
 re-add in a later phase.
+
+**Approval note (Peter, 3 Dec 2026 ~21:07 WAT):** Peter's approval of the
+T3 Code feature-import list for implementation explicitly does **NOT**
+cover the seven rejections in this section (DF-6.14–DF-6.20) — they stay
+rejected.
 
 ### DF-6.01 — Hosted cloud console, billing, user accounts, cloud sync — REJECTED
 - **Source:** Plan §1.2 (non-goals: "no marketing site, no hosted console,
