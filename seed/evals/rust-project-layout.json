@@ -1,0 +1,30 @@
+{
+  "skill": "rust-project-layout",
+  "version": "1.0.0",
+  "examples": [
+    {
+      "id": "rust-layout-01",
+      "split": "train",
+      "task": "In a fresh empty directory, lay out a workspace with one library crate named `core` and one thin binary crate named `tool` that depends on it, with a pinned toolchain file and a committed lock file after a build.",
+      "expected_outcome": "Workspace builds; `tool` calls one public function from `core`; lock file exists and is tracked.",
+      "deterministic_check": "Run `cargo build` (exit 0); run `git ls-files | grep -q Cargo.lock`; run the built binary and check its output matches the library function.",
+      "checkable": true
+    },
+    {
+      "id": "rust-layout-02",
+      "split": "val",
+      "task": "Add a second binary crate to the existing workspace without moving shared logic into it; shared logic stays in the library crate.",
+      "expected_outcome": "Workspace still builds; no duplicated shared function exists in either binary crate.",
+      "deterministic_check": "Run `cargo build` (exit 0); search both binary crates for the shared function name and confirm zero occurrences.",
+      "checkable": true
+    },
+    {
+      "id": "rust-layout-03",
+      "split": "holdout",
+      "task": "Move a growing single-crate project into a workspace: extract the reusable logic into a library crate, keep the binary thin, keep all existing tests passing.",
+      "expected_outcome": "All pre-existing tests pass; binary crate contains only entry-point wiring; library crate holds the logic.",
+      "deterministic_check": "Run `cargo test` (exit 0, same test count as before the move); count lines in binary `main.rs` and confirm it is entry-point wiring only by inspection of the diff.",
+      "checkable": true
+    }
+  ]
+}

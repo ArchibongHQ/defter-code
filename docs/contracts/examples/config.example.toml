@@ -1,0 +1,52 @@
+# Example config — DefterCode provider config v1.0
+# Copy to config.toml and edit. PLACEHOLDER VALUES ONLY — no real keys.
+# Keys live ONLY in environment variables, never in this file.
+# See docs/contracts/02-provider-config.md (normative).
+
+config_version = 1
+default_provider = "meta"
+
+[providers.meta]
+# The plan's own example endpoint. Key via env only.
+base_url = "https://api.meta.ai/v1"
+model = "muse-spark-1.3"
+surface = "responses"
+api_key_env = "DEFTER_API_KEY"
+timeout_ms = 120000
+max_retries = 4
+# Fast model on the same provider for cheap digest calls (optional).
+fast_model = "muse-spark-1.3"
+notes = "Default provider. Billed separately by the provider, not by Muse."
+
+[providers.local]
+# Placeholder local model server (loopback http allowed). Replace with your own.
+base_url = "http://127.0.0.1:11434/v1"
+model = "example-local-model"
+surface = "chat-completions"
+api_key_env = "LOCAL_PROVIDER_API_KEY"
+notes = "Placeholder row. Remove it if you run no local server."
+
+[caps]
+max_tokens_per_session = 0       # 0 = uncapped
+max_tokens_per_day = 0           # 0 = uncapped
+max_tool_calls_per_session = 1000
+max_wall_clock_ms_per_session = 3600000  # 1 hour
+max_tool_calls_per_day = 0       # 0 = uncapped
+max_cost_usd_per_day = 0         # keep 0 until a price table exists (see contract §2.3)
+max_output_bytes_per_tool_call = 204800
+max_context_tokens = 0           # 0 = provider default
+
+[triggers]
+memory_review_every_n_turns = 10
+skill_review_min_iterations = 10
+recovered_failure_review = true
+learning_pass_max_iterations = 16
+learning_pass_input_budget_fraction = 0.75
+learning_pass_requeue_max = 3
+curator_interval_days = 7
+curator_idle_hours = 2
+
+# [paths] — uncomment to override defaults.
+# data_dir = "~/.local/share/deftercode"
+# config_dir = "~/.deftercode"
+# skills_dir = "~/.deftercode/skills"
