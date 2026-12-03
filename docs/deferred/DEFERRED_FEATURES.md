@@ -32,6 +32,11 @@ extraction passes made 3 December 2026 from the programme's own research files
   + per-comparator reports `codex/`, `opencode/`, `claude/` — folded in
   3 December 2026. Extract IDs `BA-X-N1`… (Codex), `BA-O-N1`… (OpenCode),
   `BA-C-N1`… (Claude).
+- `deftercode-rea-followup-2026-12-03/REA_FOLLOWUP.md` (§6 consolidated
+  import list: 25 Phase 1, 22 Phase 2, 14 Phase 3 items + 20 rejections;
+  §7 gates) + child reports `claude/`, `opencode/`, `codex/` — folded in
+  3 December 2026. Extract IDs `RF-C1`…`RF-C25`, `RF-D1`…`RF-D22`,
+  `RF-E1`…`RF-E14`, `RF-R-01`…`RF-R-20`.
 
 Each entry keeps its extract ID(s) so the claim can be traced back to the source
 file and section. Where the sources give no design, the entry says so explicitly
@@ -120,9 +125,9 @@ no phase assigned; needs a design and/or Peter's ask before scheduling.
 `Rejected` — recorded so nobody re-proposes it without new evidence; the
 reason is part of the entry. `Moved to Phase 1` — no longer deferred.
 
-**Counts.** 78 entries: §1 moved to Phase 1: 2 · §2 Phase 2: 22 · §3 Phase 3: 7 ·
-§4 Phase 2/3 boundary: 1 · §5 unscheduled / proposed: 10 · §6 rejected: 13 ·
-§7 Phase 1 follow-ups, limits & benchmark work: 20 · §8 G.O.A.T. (not
+**Counts.** 235 entries: §1 moved to Phase 1: 4 · §2 Phase 2: 90 · §3 Phase 3: 51 ·
+§4 Phase 2/3 boundary: 1 · §5 unscheduled / proposed: 11 · §6 rejected: 35 ·
+§7 Phase 1 follow-ups, limits & benchmark work: 40 · §8 G.O.A.T. (not
 DefterCode): 3. §9 records items already resolved or explicitly not deferred,
 so nobody re-files them. §10 lists the gaps the sources do not give.
 
@@ -2115,7 +2120,7 @@ rules apply.
 - **Why deferred:** Phase 2 — cheap diagnostics that extend `defter doctor` (C18); they need the config layer and agent registry to be settled first.
 - **When scheduled:** Phase 2.
 - **Implementation details.** *Where it fits:* `defter-core` diagnostics / `defter doctor`. *Build order:* (1) global paths + agents listing; (2) config-sources listing; (3) heap snapshot. *Dependencies/crates:* Rust heap-profiling support for the snapshot subcommand only (chosen at design time; no new dependency for the listings). *Config surface:* none (read-only; snapshot directory overridable by flag). *Tests + acceptance:* each subcommand runs without starting a session; the config listing names the file behind every effective value in a test setup; the heap snapshot lands at the printed path. *Must NOT break:* never starts a session or sends a prompt; never prints a secret value; `defter doctor` behaviour unchanged.
-- **Handoff notes.** Audit's highest-value near-term item — cheap, extends `defter doctor`. Already done: `defter doctor` (Phase 1, C18) is the family this extends. Read first: audit §2.4 N3.
+- **Handoff notes.** Audit's highest-value near-term item — cheap, extends `defter doctor`. C18 (`defter doctor`, §7) is the family this extends — it is NOT built yet; an earlier note saying it was already done was wrong, corrected 3 Dec 2026. Read first: audit §2.4 N3.
 - **Status:** proposed — not approved.
 
 ### DF-2.53 — Session export / import with sanitisation (BA-O-4)
@@ -2130,10 +2135,10 @@ rules apply.
 ### DF-2.54 — Archived (hidden) sessions for scripted/CI runs, file attach, session title (BA-O-6)
 - **Source:** OpenCode bloat + completeness audit `OPENCODE_BLOAT_AND_COVERAGE.md` §2.4 N6. Extract `BA-O-6`.
 - **What it does.** Plain: a non-interactive run can be created archived — it runs and is stored, but stays out of session lists — so scripted or CI runs stop polluting Peter's list; the same run can attach a file to its opening message and set the session's title at launch. Technical: an `archived` flag on non-interactive runs (hidden from list output, retrievable by id); a file-attach option on the opening message; a title option set at launch; thinking blocks shown for the run.
-- **Why deferred:** Phase 2 — small; the archived flag is the valuable slice for evals and benchmarks, and it pairs with ephemeral runs (which leave no session at all) rather than duplicating them.
+- **Why deferred:** Phase 2 — small; the archived flag is the valuable slice for evals and benchmarks, and it pairs with ephemeral runs (C23, §7 — not yet built; ephemeral runs leave no session at all) rather than duplicating them.
 - **When scheduled:** Phase 2.
 - **Implementation details.** *Where it fits:* `defter-core` sessions/runner. *Build order:* (1) archived flag + hidden-from-list; (2) file attach + title at launch. *Dependencies/crates:* none new. *Config surface:* none (per-run flags). *Tests + acceptance:* an archived run does not appear in the session list but is retrievable by id; the attached file is visible to the run; the title is the session's title. *Must NOT break:* session list semantics for normal sessions; driver protocol v1.0.
-- **Handoff notes.** Already done: non-interactive run (C1 headless/driver contract, Phase 1). Read first: audit §2.4 N6.
+- **Handoff notes.** Already done: the non-interactive run itself (`--print` / driver, Phase 1). C1 (headless streaming JSON event vocabulary, §7) is NOT built — an earlier note naming C1 as done was wrong, corrected 3 Dec 2026. Read first: audit §2.4 N6.
 - **Status:** proposed — not approved.
 
 ### DF-2.55 — Session replay on resume, with a limit (BA-O-7)
@@ -2142,7 +2147,7 @@ rules apply.
 - **Why deferred:** Phase 2 — TUI/session polish; needs the session store and minimal UI settled first.
 - **When scheduled:** Phase 2.
 - **Implementation details.** *Where it fits:* `defter-core` sessions + minimal UI. *Build order:* single slice — replay flag + limit, then no-replay. *Dependencies/crates:* none new. *Config surface:* replay limit (flag; default chosen at design time — the comparator used 200). *Tests + acceptance:* resuming with replay shows exactly the last N messages; resuming without replay shows none; the limit is respected exactly. *Must NOT break:* resume semantics (O9/C11); minimal-UI behaviour otherwise unchanged.
-- **Handoff notes.** Already done: resume (O9/C11, Phase 1); minimal UI (O21/E6). Read first: audit §2.4 N7. Gaps: the audit records the comparator's default limit (200) only as observed behaviour — DefterCode's default is a design-time choice, not inherited.
+- **Handoff notes.** Already done: resume (O9/C11, Phase 1). E6 (minimal UI, §3) is NOT built — an earlier note saying it was already done was wrong, corrected 3 Dec 2026. Read first: audit §2.4 N7. Gaps: the audit records the comparator's default limit (200) only as observed behaviour — DefterCode's default is a design-time choice, not inherited.
 - **Status:** proposed — not approved.
 
 ### DF-2.56 — Direct API invocation from the CLI + stdio serve mode (BA-O-9)
@@ -2151,7 +2156,7 @@ rules apply.
 - **Why deferred:** Phase 2 — thin adapter, but it needs the typed protocol (E4/O19) to exist first.
 - **When scheduled:** Phase 2.
 - **Implementation details.** *Where it fits:* `defter` CLI + protocol. *Build order:* (1) direct-invocation command; (2) stdio serve mode. *Dependencies/crates:* none new. *Config surface:* none (per-invocation arguments). *Tests + acceptance:* a read-only operation returns the same result as the equivalent TUI action; stdio mode listens on no port; a bad operation id fails with the list of valid ones, not a hang. *Must NOT break:* typed protocol v1.0; Jarvis-driver mode (no LLM call inside the driver path); no port opened by stdio mode.
-- **Handoff notes.** Already done: typed protocol E4/O19 (Phase 1 family). Read first: audit §2.4 N9.
+- **Handoff notes.** E4 (one typed protocol, many front-ends, §3) is NOT built as one protocol — the driver protocol exists but does not serve the TUI; an earlier note saying it was already done was wrong, corrected 3 Dec 2026. Read first: audit §2.4 N9.
 - **Status:** proposed — not approved.
 
 ### DF-2.57 — Background-service configuration via the CLI (BA-O-10)
@@ -2214,11 +2219,8 @@ rules apply.
 - **Why deferred:** Phase 2 — extends the event feed (O6/C25) and plugin loading (O14); needs those registries settled first.
 - **When scheduled:** Phase 2.
 - **Implementation details.** *Where it fits:* `defter-core` events/protocol. *Build order:* single slice — emit on registry change, per kind. *Dependencies/crates:* none new. *Config surface:* none. *Tests + acceptance:* changing an agent emits its update event; a client that missed the cold-start list converges to the complete list after the events. *Must NOT break:* event feed semantics (O6/C25); driver protocol v1.0; no polling regressions.
-- **Handoff notes.** Already done: event feed O6/C25; non-blocking plugin loading O14. Read first: audit §2.4 N24. Gaps: the audit cites the event names from source research rather than an observed list — the exact event set is confirmed at design time against DefterCode's own registries.
+- **Handoff notes.** Already done: the event feed in the loose sense (O6 — the loop emits events) and non-blocking plugin loading (O14). C25 (encode-once fan-out, §7) is NOT built — an earlier note naming C25 as done was wrong, corrected 3 Dec 2026. Read first: audit §2.4 N24. Gaps: the audit cites the event names from source research rather than an observed list — the exact event set is confirmed at design time against DefterCode's own registries.
 - **Status:** proposed — not approved.
-
----
-## §3 — Phase 3
 
 ### DF-2.64 — Teleport sessions (resume a session handed off from elsewhere)
 - **Source:** Claude bloat + completeness audit 3 Dec 2026
@@ -2450,10 +2452,186 @@ rules apply.
 - **Handoff notes.** Already done: Phase 1 search tools + derived
   index (the base this workerises). Read first: audit §5 N17, §3.6.
 - **Status:** deferred — Phase 2.
+### DF-2.71 — Session operations, snapshots, and session search (snapshot + durable-record half) (REA follow-up D1)
+- **Source:** REA follow-up `REA_FOLLOWUP.md` §6.2 (D1). Scope narrowed in this draft: the search half is DF-2.33 and resume/create is Phase 1 — this entry is the snapshot + durable session-record operations only.
+- **What it does.** Plain: sessions are durable records Peter can create, snapshot, and search — a snapshot freezes a session's state so it can be returned to later. Technical: a snapshot operation on a durable session record (state frozen with an id and timestamp, restorable); session records support create/resume/snapshot as operations on the store. Search across sessions is DF-2.33, not this entry.
+- **Why deferred:** Phase 2 — builds on the Phase 1 session store (C2/C11).
+- **When scheduled:** Phase 2.
+- **Implementation details.** *Where it fits:* `defter-core` sessions (store operations). *Build order:* (1) snapshot operation (freeze + id); (2) restore from a snapshot; (3) snapshot listing per session. *Dependencies/crates:* none new. *Config surface:* snapshot retention (count/age, defaults at design time). *Tests + acceptance:* snapshotting then changing the session, then restoring, returns the snapshotted state exactly; snapshots are listed per session; a snapshot never loses the conversation it froze. *Must NOT break:* checkpoint/rewind semantics (DF-1.02/DF-1.03 — a snapshot is a session-level freeze, not a checkpoint); the permission policy.
+- **Handoff notes.** Read first: follow-up §6.2 D1. Related: DF-2.33 (global search across sessions — the search half); DF-2.54/DF-2.55 (archived sessions, replay on resume); DF-1.02/DF-1.03 (checkpoints/rewind — adjacent, not the same). Gaps: the follow-up does not specify snapshot retention or whether a snapshot is a full copy — the builder decides at design time.
+- **Status:** deferred — Phase 2.
 
----
+### DF-2.72 — Hidden helper agents (REA follow-up D2)
+- **Source:** REA follow-up `REA_FOLLOWUP.md` §6.2 (D2).
+- **What it does.** Plain: three small agents run automatically in the background and are never shown as the main agent — one compacts the conversation, one titles the session, one writes summaries. Technical: helper agents (compaction, titling, summaries) invoked by the runner at defined points, running with the same model but a narrow instruction each; their work is recorded in the session record but they never appear as the acting agent in the conversation.
+- **Why deferred:** Phase 2 — needs the Phase 1 loop settled first; the helpers touch the session's own bookkeeping.
+- **When scheduled:** Phase 2.
+- **Implementation details.** *Where it fits:* `defter-core` runner (helper invocations) + session record. *Build order:* (1) titling helper; (2) summaries helper; (3) compaction helper (with C9). *Dependencies/crates:* none new. *Config surface:* enable/disable per helper (defaults on at design time). *Tests + acceptance:* a session gets a title without Peter asking; a summary is written and recorded; a helper's output never appears as a main-agent message; disabling a helper stops it. *Must NOT break:* one global model-agnostic prompt (helper instructions are narrow task prompts, never per-model variants); the frozen-prompt rule (helpers never rewrite Tier 1); terse by default (helper work is bookkeeping, not chat noise).
+- **Handoff notes.** Read first: follow-up §6.2 D2. Related: C9 (compaction — the compaction helper is the agent form of it); D11 (auto-compact controls). Gaps: the follow-up names the three helpers only by role — the builder defines each helper's trigger and instruction shape at design time, in Peter's words.
+- **Status:** deferred — Phase 2.
 
-## §3 — Phase 3
+### DF-2.73 — External-tool server pool (MCP) + management CLI (REA follow-up D3)
+- **Source:** REA follow-up `REA_FOLLOWUP.md` §6.2 (D3).
+- **What it does.** Plain: attach external tool servers over local transports, managed as a pool rather than ad-hoc, with a command to list, show, add, remove, log in to, and log out of them. Technical: a managed pool of external tool servers (local transports); the pool owns connection lifecycle and presents the servers' tools to the runner; a management CLI (`list` / `get` / `add` / `remove` / `login` / `logout`) operates on the pool. Phase 1 has the MCP *client* only; this entry is the pool + management around it.
+- **Why deferred:** Phase 2 — needs the Phase 1 MCP client and the config layer settled.
+- **When scheduled:** Phase 2.
+- **Implementation details.** *Where it fits:* `defter-core` external tools (pool) + CLI. *Build order:* (1) pool with local transports; (2) management CLI; (3) login/logout for servers that need it. *Dependencies/crates:* the MCP client stack from Phase 1; no new dependency named here. *Config surface:* pool entries (server name, transport, command/args); credentials via vault/env only, never in files. *Tests + acceptance:* adding a server makes its tools available to the runner; removing one takes them away; a dead server fails loudly and does not hang the session; no credential material ever lands in a file or log. *Must NOT break:* the permission policy (an external tool is gated exactly like a built-in one); the driver contract; the allowlist (Phase 1 MCP client is allowlisted — the pool never widens it silently).
+- **Handoff notes.** Read first: follow-up §6.2 D3. Related: DF-2.44 (MCP server OAuth — the auth half for servers that need it); DF-2.62 (external tool-server resources and events as tools — the tool-surface half); DF-5.06 (DefterCode as an MCP server — the opposite direction, not this entry). Gaps: the follow-up does not enumerate the local transports — the builder derives them from the Phase 1 client at design time.
+- **Status:** deferred — Phase 2.
+
+### DF-2.74 — Skill discovery, read-only (REA follow-up D4)
+- **Source:** REA follow-up `REA_FOLLOWUP.md` §6.2 (D4).
+- **What it does.** Plain: DefterCode finds skills — Markdown files — in the directories Peter configures, and reads them; it does not write skills yet. Technical: a discovery pass over configured skill directories, loading skill files (Markdown) into the skill index for the session; read-only in this phase (no writing, no editing, no creating skills).
+- **Why deferred:** Phase 2 — the skills system itself is Phase 2 work; discovery is the read half of it.
+- **When scheduled:** Phase 2.
+- **Implementation details.** *Where it fits:* `defter-core` skills (discovery + index). *Build order:* (1) configured directories; (2) discovery + index; (3) read-only enforcement (a write attempt is refused). *Dependencies/crates:* none new. *Config surface:* skill directories. *Tests + acceptance:* a skill file in a configured directory is found and usable in the session; a skill outside the directories is not; attempting to write a skill is refused. *Must NOT break:* the seed (Seed v1 is approved — discovery never silently changes it); the clean-room rule (DefterCode writes its own original skill files when Peter has a real need; nothing is imported as content).
+- **Handoff notes.** Read first: follow-up §6.2 D4. Related: DF-2.41 (frozen skills snapshot — a reproducibility layer on top of skills loading, not discovery); DF-3.31 (design skills as original content). Gaps: the follow-up does not specify the discovery order when two directories hold the same skill name — the builder defines precedence at design time.
+- **Status:** deferred — Phase 2.
+
+### DF-2.75 — Plugin hooks with non-blocking loading + session-only plugins (REA follow-up D5)
+- **Source:** REA follow-up `REA_FOLLOWUP.md` §6.2 (D5).
+- **What it does.** Plain: plugins subscribe to lifecycle hooks (events in the agent loop) and load without ever blocking the session; a plugin can also be loaded for one session only — from a directory, a zip, or a URL — and is gone in the next session. Technical: a hook subscription point in the loop lifecycle; plugin loading is asynchronous and never blocks first output; a session-only load takes a directory, zip, or URL and scopes the plugin to that session's lifetime.
+- **Why deferred:** Phase 2 — hooks were already Phase 2; the session-only load is new in this entry.
+- **When scheduled:** Phase 2.
+- **Implementation details.** *Where it fits:* `defter-core` plugins + loop lifecycle. *Build order:* (1) hook subscriptions; (2) non-blocking loading; (3) session-only load (directory, then zip, then URL). *Dependencies/crates:* none new named here (zip handling from the existing stack if present, else at design time). *Config surface:* plugin locations; session-only load is a per-session flag. *Tests + acceptance:* a slow plugin never delays the first output; a session-only plugin is active in its session and absent in the next; a hook fires on its lifecycle event. *Must NOT break:* the permission policy (a plugin that can modify session behaviour needs approval before it loads — plan §8.4 G-13); the driver contract; no network fetch at load time unless Peter asked (a URL load is explicit).
+- **Handoff notes.** Read first: follow-up §6.2 D5. Related: DF-2.08 (hooks — the hooks half of this entry, already Phase 2); DF-5.05 (plugin marketplace / extension registry — the registry half); plan §8.4 G-13/G-15 (plugin approval; hook error/time-box rules). Gaps: the follow-up does not specify the plugin format — the builder defines it at design time, from DefterCode's own behaviour spec, never copied.
+- **Status:** deferred — Phase 2.
+
+### DF-2.76 — Todo lists for multi-step tasks (REA follow-up D6)
+- **Source:** REA follow-up `REA_FOLLOWUP.md` §6.2 (D6).
+- **What it does.** Plain: for multi-step work the agent keeps a visible todo list — what is planned, what is done, what is next — so Peter can see progress without asking. Technical: a todo list owned by the session, updated by the agent as steps complete; shown on demand in the TUI and in the driver stream; a single-step task needs no list.
+- **Why deferred:** Phase 2 — a loop-UX addition on top of the Phase 1 loop.
+- **When scheduled:** Phase 2.
+- **Implementation details.** *Where it fits:* `defter-core` runner (todo state) + TUI/driver display. *Build order:* (1) todo state per session; (2) agent updates as steps complete; (3) display (TUI on demand, driver stream). *Dependencies/crates:* none new. *Config surface:* none. *Tests + acceptance:* a three-step task shows three items with states changing as work proceeds; a single-step task shows no list; the list survives a session resume. *Must NOT break:* terse by default (the list is on-demand, not chat noise); the driver contract (todo updates are events in the stream, not new verbs in Phase 1).
+- **Handoff notes.** Read first: follow-up §6.2 D6. Gaps: the follow-up does not specify the list's exact shape — the builder defines it at design time.
+- **Status:** deferred — Phase 2.
+
+### DF-2.77 — Ask-Peter tool + mid-turn messages (REA follow-up D7)
+- **Source:** REA follow-up `REA_FOLLOWUP.md` §6.2 (D7).
+- **What it does.** Plain: when the agent cannot decide safely on its own it asks Peter a question mid-run; the agent can also message Peter mid-turn without ending the turn; after each turn DefterCode may offer at most one predicted next prompt, never sent automatically. Technical: an ask tool the model can call when a decision needs Peter; a mid-turn message channel that does not end the turn; a next-prompt suggestion (at most one per turn) presented, never auto-sent.
+- **Why deferred:** Phase 2 — needs the Phase 1 loop and the permission/approval surfaces settled.
+- **When scheduled:** Phase 2.
+- **Implementation details.** *Where it fits:* `defter-core` tools (ask) + runner (mid-turn messages, suggestions) + driver/TUI display. *Build order:* (1) ask tool; (2) mid-turn messages; (3) one next-prompt suggestion per turn. *Dependencies/crates:* none new. *Config surface:* none (the suggestion is never auto-sent, by rule, not by config). *Tests + acceptance:* an ask pauses the run and presents Peter's question; his answer resumes the same turn; a mid-turn message does not end the turn; at most one suggestion appears per turn and nothing is ever auto-sent. *Must NOT break:* the permission policy (an ask is a pause that asks, not a refusal — repo `AGENTS.md` §4); the driver contract; terse by default.
+- **Handoff notes.** Read first: follow-up §6.2 D7. Related: DF-2.35 (delegated-task approvals surface inside the parent conversation — the approvals surface; this entry is the ask tool and the mid-turn channel). Gaps: the follow-up does not specify the ask tool's question format — the builder defines it at design time.
+- **Status:** deferred — Phase 2.
+
+### DF-2.78 — Instruction deltas (REA follow-up D8)
+- **Source:** REA follow-up `REA_FOLLOWUP.md` §6.2 (D8).
+- **What it does.** Plain: before each attempt that reaches the model, DefterCode records exactly what instructions changed since the last attempt — a reproducible delta, so any run can be replayed from its record. Technical: a per-attempt instruction delta, recorded in the session record before the model call, capturing the reproducible difference from the previous attempt's instructions.
+- **Why deferred:** Phase 2 — a reproducibility record on top of the Phase 1 loop.
+- **When scheduled:** Phase 2.
+- **Implementation details.** *Where it fits:* `defter-core` runner (pre-call) + session record. *Build order:* (1) delta capture before each model-reaching attempt; (2) storage in the session record; (3) replay-from-record. *Dependencies/crates:* none new. *Config surface:* none. *Tests + acceptance:* two attempts with different instructions have different recorded deltas; replaying from the record reproduces the instructions; a delta never contains a secret value. *Must NOT break:* the frozen-prompt rule (deltas record what changed; they never rewrite Tier 1); no secret value ever reaches the record, a file, or a log.
+- **Handoff notes.** Read first: follow-up §6.2 D8. Related: DF-2.18 (prompt measurement — measuring the prompt; this entry records its changes). Gaps: the follow-up does not specify the delta format — the builder defines it at design time.
+- **Status:** deferred — Phase 2.
+
+### DF-2.79 — PR-linked resume and handoff resume (REA follow-up D10)
+- **Source:** REA follow-up `REA_FOLLOWUP.md` §6.2 (D10).
+- **What it does.** Plain: resume the session linked to a pull request by its number or URL, and resume a session handed off from elsewhere by its handoff id. Technical: a resume-by-PR lookup (number or URL → the linked session) and a resume-by-handoff-id path; both restore the session exactly as a normal resume does.
+- **Why deferred:** Phase 2 — builds on the Phase 1 resume (C11) and the session store.
+- **When scheduled:** Phase 2.
+- **Implementation details.** *Where it fits:* `defter-core` sessions (resume lookups) + CLI. *Build order:* (1) resume by handoff id; (2) resume by PR number/URL. *Dependencies/crates:* none new. *Config surface:* none. *Tests + acceptance:* resuming by PR number restores the linked session; resuming by URL does the same; resuming by handoff id restores the handed-off session; an unknown PR or handoff id fails naming it. *Must NOT break:* resume semantics (a linked resume is a resume, not a new session); the permission policy.
+- **Handoff notes.** Read first: follow-up §6.2 D10. Related: DF-2.64 (teleport sessions — the handoff-resume half); DF-3.12 (PR Watch — polling CI on a PR, a different feature). Gaps: the follow-up does not specify how a session gets linked to a PR in the first place — the builder defines the linking step at design time.
+- **Status:** deferred — Phase 2.
+
+### DF-2.80 — Auto-compact controls, prompt snapshot, cache-friendly split (REA follow-up D11)
+- **Source:** REA follow-up `REA_FOLLOWUP.md` §6.2 (D11).
+- **What it does.** Plain: auto-compact runs automatically or when the context passes a token threshold; the session prompt is recorded once and reused verbatim until compaction (byte-identical on resume); per-machine sections can move into the first user message so the prompt stays cacheable across machines. Technical: an auto-compact mode (automatic or threshold-triggered); a prompt snapshot taken once per session and reused verbatim until compaction; a cache-friendly split that relocates per-machine sections into the first user message.
+- **Why deferred:** Phase 2 — the controls on top of the C9 compaction trigger.
+- **When scheduled:** Phase 2.
+- **Implementation details.** *Where it fits:* `defter-core` runner (compaction controls) + prompt builder (snapshot + split). *Build order:* (1) prompt snapshot (record once, reuse verbatim); (2) auto-compact modes; (3) cache-friendly split. *Dependencies/crates:* none new. *Config surface:* auto-compact mode + token threshold (defaults at design time). *Tests + acceptance:* resuming without compaction reuses the prompt byte-identically; auto-compact fires at the threshold and not before; the split keeps the prompt cacheable across machines. *Must NOT break:* the frozen-prompt rule (the snapshot is the frozen Tier 1 prompt, recorded, never rewritten); the one-global-prompt decision (the split moves sections, never creates per-model variants).
+- **Handoff notes.** Read first: follow-up §6.2 D11. Related: C9 (context estimation + overflow-triggered compaction — the trigger this entry controls); DF-6.12 (prompt-cache parity — rejected as a budget line; this entry is not that). Gaps: the follow-up does not specify the threshold default — the builder sets it from the first benchmark's measurement, not from a guess.
+- **Status:** deferred — Phase 2.
+
+### DF-2.81 — Import configuration, purge project data, respawn (REA follow-up D12)
+- **Source:** REA follow-up `REA_FOLLOWUP.md` §6.2 (D12).
+- **What it does.** Plain: import config from another coding agent (mapping the settings DefterCode knows, reporting the ones it does not); delete one project's local data after listing exactly what will be deleted; restart background sessions on the current version. Technical: a config importer with a known-settings map and an unmapped-settings report; a purge command that lists its targets before deleting; a respawn command restarting background sessions on the running version.
+- **Why deferred:** Phase 2 — needs the Phase 1 config layer and background sessions (C10) settled.
+- **When scheduled:** Phase 2.
+- **Implementation details.** *Where it fits:* `defter` CLI (import / purge / respawn) + config loader + sessions. *Build order:* (1) config import with unmapped report; (2) purge with pre-listing; (3) respawn. *Dependencies/crates:* none new. *Config surface:* the importer map (data, versioned). *Tests + acceptance:* importing maps known settings and reports unmapped ones by name; purge lists its targets and deletes only them; respawn restarts background sessions on the current version without losing their conversations. *Must NOT break:* the permission policy (purge deletes only after listing, and only the named project's data); the clean-room rule (the importer maps settings, never copies prompt/skill text); no secret value ever lands in an import report.
+- **Handoff notes.** Read first: follow-up §6.2 D12. Related: C10 (background sessions — what respawn restarts); DF-2.53 (session export/import — sessions, not config). Gaps: the follow-up does not name the other agents whose config is imported — the builder defines the supported sources at design time, from Peter's actual use.
+- **Status:** deferred — Phase 2.
+
+### DF-2.82 — Daemon + session browser (local-only, optional) (REA follow-up D13)
+- **Source:** REA follow-up `REA_FOLLOWUP.md` §6.2 (D13).
+- **What it does.** Plain: an optional local daemon owns sessions, with a command to browse them and attach a remote TUI over `ws://` / `wss://` / `unix://` with a bearer token from an environment variable. Technical: a shared local app-server daemon (optional, local-only, never on by default, never a dependency of the Phase 1 core loop); a session-browsing command; remote TUI attach over websocket/unix transports with env-var bearer-token auth.
+- **Why deferred:** Phase 2 — the optional substrate, after the core proves out. Peter decided 3 Dec 2026 ~20:56 WAT that the daemon is optional local-only — never mandatory, never remote, never on by default.
+- **When scheduled:** Phase 2.
+- **Implementation details.** *Where it fits:* a second thin binary (the daemon) + `defter-core` sessions. *Build order:* (1) local daemon owning sessions; (2) session browser command; (3) remote TUI attach (unix first, then websocket). *Dependencies/crates:* a websocket crate (chosen at design time); the Phase 1 stack otherwise. *Config surface:* daemon on/off (default off); bearer token via env var only, never in a file. *Tests + acceptance:* the core loop works with no daemon running; starting the daemon lists the same sessions; attach over a unix socket works with the env-var token and fails without it; nothing listens on a network port unless Peter asked. *Must NOT break:* one binary, one job (the daemon is a separate binary or feature-gated build, never silently compiled into the core — plan §8.3 B6); the permission policy; no credential material in files, logs, or chat.
+- **Handoff notes.** Read first: follow-up §6.2 D13 and §6.4 (the daemon tension, decided by Peter 3 Dec ~20:56 WAT). Related: DF-2.40 (daemon lifecycle management — start/restart/stop/update, remote-control enable/disable); DF-2.47 (daemon foreground mode); D14 (standalone exec-server — the remote-execution substrate); R-11 (the mandatory daemon is rejected — this entry is the allowed form only). Gaps: the follow-up does not specify the daemon's session-ownership protocol — the builder defines it at design time.
+- **Status:** deferred — Phase 2.
+
+### DF-2.83 — Standalone exec-server (REA follow-up D14)
+- **Source:** REA follow-up `REA_FOLLOWUP.md` §6.2 (D14).
+- **What it does.** Plain: a standalone WebSocket service that executes turns for callers, with a concurrency limit and an option to isolate each run in its own PID namespace. Technical: a WebSocket exec-server (separate from the daemon), capability-token or signed-JWT auth, a configurable concurrency limit, and an optional PID-namespace isolation mode; the remote-execution substrate gateways attach to.
+- **Why deferred:** Phase 2 — the remote-execution substrate, after the core proves out; local-only in this phase.
+- **When scheduled:** Phase 2.
+- **Implementation details.** *Where it fits:* a separate service binary embedding `defter-core`. *Build order:* (1) WebSocket turn execution; (2) capability-token / signed-JWT auth; (3) concurrency limit; (4) PID-namespace isolation option. *Dependencies/crates:* a websocket crate (chosen at design time); the Phase 1 stack otherwise. *Config surface:* listen address (localhost by default), concurrency limit, auth token source (env var only). *Tests + acceptance:* a turn executes over the socket and returns its result; an unauthenticated caller is refused; the concurrency limit is respected; with PID isolation, a run cannot see the host's other processes. *Must NOT break:* the permission policy (the server enforces it per call, never trusts the caller); no credential material in files, logs, or chat; the core loop never depends on the server.
+- **Handoff notes.** Read first: follow-up §6.2 D14. Related: DF-2.49 (upstream-proxy routing for the exec-server); DF-2.50 (parent-bound exec-server lifecycle — the server dies with its parent); D13 (daemon + session browser); DF-6.23 (exec-server remote registration — rejected; this entry is local-only). Gaps: the follow-up does not specify the turn protocol over the socket — the builder derives it from the typed protocol (E4) at design time.
+- **Status:** deferred — Phase 2.
+
+### DF-2.84 — Remote-control pairing (REA follow-up D15)
+- **Source:** REA follow-up `REA_FOLLOWUP.md` §6.2 (D15).
+- **What it does.** Plain: start and stop the daemon with remote control enabled, pairing a remote client with a short-lived manual pairing code Peter reads and types. Technical: daemon start/stop with a remote-control flag; pairing issues a short-lived manual code; the code expires after use or after a short window.
+- **Why deferred:** Phase 2 — pairs with the optional local-only daemon (D13); no daemon, no pairing.
+- **When scheduled:** Phase 2.
+- **Implementation details.** *Where it fits:* daemon (D13) + CLI. *Build order:* (1) remote-control start/stop; (2) short-lived pairing code issue/verify. *Dependencies/crates:* none new. *Config surface:* remote control on/off (default off); code lifetime (default at design time). *Tests + acceptance:* a pairing code works once and then expires; an expired code is refused; remote control stays off unless Peter enables it. *Must NOT break:* the permission policy; no credential material in files, logs, or chat; the daemon stays local-only (pairing never opens a remote relay — see DF-6.15, rejected).
+- **Handoff notes.** Read first: follow-up §6.2 D15. Related: DF-2.40 (daemon lifecycle management — remote-control enable/disable); DF-3.34 (companion quick window + device-pairing flow — the desktop pairing surface, a different feature); R-11 (mandatory daemon + password/pairing/port management — rejected; this entry is the optional, manual-code form only). Gaps: the follow-up does not specify the code's length or lifetime — the builder sets both at design time.
+- **Status:** deferred — Phase 2.
+
+### DF-2.85 — Feature-flag management CLI (REA follow-up D17)
+- **Source:** REA follow-up `REA_FOLLOWUP.md` §6.2 (D17).
+- **What it does.** Plain: list feature flags with their stage and effective state, and enable or disable a flag, writing the change to config. Technical: a `flags` CLI (`list` showing stage + effective state; `enable` / `disable` writing config). The flags themselves are Phase 1; this entry is the management surface.
+- **Why deferred:** Phase 2 — the flags exist in Phase 1; the CLI that manages them is a Phase 2 addition.
+- **When scheduled:** Phase 2.
+- **Implementation details.** *Where it fits:* `defter` CLI + config + flag registry. *Build order:* (1) `list` (stage + effective state); (2) `enable` / `disable` writing config. *Dependencies/crates:* none new. *Config surface:* the flags themselves. *Tests + acceptance:* `list` shows every flag with its stage and effective state; enabling then listing shows the change; a change persists across restarts; an unknown flag name fails naming it. *Must NOT break:* the feature-flag discipline (follow-up §7 gate 16 — new risky behaviour ships behind a flag, default on in local/dev, off in releases); the frozen contracts.
+- **Handoff notes.** Read first: follow-up §6.2 D17 and §7 gate 16 (feature-flag discipline). Gaps: the follow-up does not specify flag stages — the builder defines them at design time.
+- **Status:** deferred — Phase 2.
+
+### DF-2.86 — Debug introspection commands (REA follow-up D18)
+- **Source:** REA follow-up `REA_FOLLOWUP.md` §6.2 (D18).
+- **What it does.** Plain: two read-only debug commands — the raw model catalog as JSON, and the exact prompt input the model sees, as JSON. Technical: a model-catalog dump (raw, as JSON) and a prompt-input dump (the model-visible input for a session, as JSON); both read-only, neither starts a session or sends a prompt.
+- **Why deferred:** Phase 2 — diagnostics for the Phase 2 loop, on top of the Phase 1 model table and prompt builder.
+- **When scheduled:** Phase 2.
+- **Implementation details.** *Where it fits:* `defter` CLI (debug commands) + model table + prompt builder. *Build order:* (1) raw model catalog as JSON; (2) model-visible prompt input as JSON. *Dependencies/crates:* none new. *Config surface:* none (read-only). *Tests + acceptance:* the catalog dump matches the model table; the prompt-input dump matches what the runner would send; neither command starts a session or sends a prompt; neither prints a secret value. *Must NOT break:* never starts a session or sends a prompt; never prints a secret value; the frozen-prompt rule (a dump reads the prompt, never rewrites it).
+- **Handoff notes.** Read first: follow-up §6.2 D18. Related: DF-2.45 (debug depth — the bundled model catalog half is already there; this entry adds the prompt-input dump as a command); DF-2.52 (debug introspection listings — agents, config sources, heap snapshot, global paths; adjacent, not the same commands). Gaps: the follow-up does not specify the catalog's fields — the builder derives them from the model table at design time.
+- **Status:** deferred — Phase 2.
+
+### DF-2.87 — Live web-search tool flag (REA follow-up D19)
+- **Source:** REA follow-up `REA_FOLLOWUP.md` §6.2 (D19).
+- **What it does.** Plain: an opt-in flag that gives the model a live web-search tool. Technical: a search tool registered with the runner only when the flag is set; off by default; when on, the model may call it like any other tool, gated by the permission policy.
+- **Why deferred:** Phase 2 — an opt-in capability on top of the Phase 1 tool registry.
+- **When scheduled:** Phase 2.
+- **Implementation details.** *Where it fits:* `defter-core` tools (search tool, flag-gated) + CLI flag. *Build order:* (1) search tool behind the flag; (2) permission gating like any tool. *Dependencies/crates:* the search provider's client (chosen at design time; user-configured only). *Config surface:* the flag (off by default); the search provider (Peter configures it). *Tests + acceptance:* with the flag off the model has no search tool; with it on the tool works and its calls are logged; the tool never runs without Peter's configuration. *Must NOT break:* the permission policy; no baked endpoints (the search provider is configuration, never baked in); no telemetry.
+- **Handoff notes.** Read first: follow-up §6.2 D19. Related: E9 (web fetch and search, user-configured only — the Phase 3 tools; this entry is the Phase 2 flag). Gaps: the follow-up does not name a search provider — Peter configures one when the entry lands.
+- **Status:** deferred — Phase 2.
+
+### DF-2.88 — Legacy session migration with dry-run default (REA follow-up D20)
+- **Source:** REA follow-up `REA_FOLLOWUP.md` §6.2 (D20).
+- **What it does.** Plain: when the session store format ever changes, migrate old sessions — inspect first (dry run is the default), and only publish the migration with an explicit `--apply`, targeting one thread at a time, with a throughput cap. Technical: a migration command that reports what it would change (dry run, default), publishes only on explicit `--apply`, supports per-thread targeting, and caps throughput; the pattern (report before mutating, explicit publish flag) is the import.
+- **Why deferred:** Phase 2 — applies when the session store format ever changes; there is no migration to run until then.
+- **When scheduled:** Phase 2 (on the first store-format change).
+- **Implementation details.** *Where it fits:* `defter` CLI (migration command) + session store. *Build order:* (1) dry-run inspect; (2) `--apply` publish; (3) per-thread targeting; (4) throughput cap. *Dependencies/crates:* none new. *Config surface:* throughput cap (default at design time). *Tests + acceptance:* a dry run changes nothing and reports exactly what would change; `--apply` migrates and the migrated session resumes; per-thread targeting migrates only that thread; the cap is respected. *Must NOT break:* session-store durability (a failed migration leaves the original intact); the permission policy; a migration never silently rewrites history.
+- **Handoff notes.** Read first: follow-up §6.2 D20 and §7 gate 15 (session-store migration discipline — already sent to slice 1.8 per plan §8.4 G-14; the gate is covered, the feature is not). Related: DF-2.53 (session export/import — a different operation). Gaps: the follow-up does not specify the migration format — there is none until the first store-format change, by design.
+- **Status:** deferred — Phase 2.
+
+### DF-2.89 — Per-window IPC channel registry (desktop preparation) (REA follow-up D21)
+- **Source:** REA follow-up `REA_FOLLOWUP.md` §6.2 (D21).
+- **What it does.** Plain: every window in the future desktop app owns a registry of its message channels; every send is paired to a handler or logged as unpaired. Technical: a per-window channel registry (window → channels); a send without a handler is logged as an unpaired warning; the shape, not any channel, is the import — DefterCode defines its own channels when the desktop lands.
+- **Why deferred:** Phase 2 — preparation for the Phase 3 desktop; the shape is fixed now so the desktop does not invent it later.
+- **When scheduled:** Phase 2 (preparation); enforced in Phase 3 (follow-up §7 gate 11).
+- **Implementation details.** *Where it fits:* desktop shell design (DF-3.04) — the registry is specified here, built with the shell. *Build order:* (1) registry shape per window; (2) send/handler pairing + unpaired logging; (3) gate asserting every channel has an owner window (Phase 3). *Dependencies/crates:* none new (design-only in this phase). *Config surface:* none. *Tests + acceptance:* (Phase 3) every channel has an owner window; every send has a handler or a logged unpaired warning. *Must NOT break:* nothing yet (design-only in Phase 2).
+- **Handoff notes.** Read first: follow-up §6.2 D21 and §7 gate 11 (IPC-registry gate). Related: plan §8.3 B9 (IPC discipline rule — the gate form of this entry). Gaps: no channel names or payloads are specified here — DefterCode defines its own when the desktop lands; the follow-up's channel counts are reference measurements, not DefterCode's design.
+- **Status:** deferred — Phase 2.
+
+### DF-2.90 — Named single-purpose workers (REA follow-up D22)
+- **Source:** REA follow-up `REA_FOLLOWUP.md` §6.2 (D22).
+- **What it does.** Plain: heavy work runs in named workers — one worker per job — never in the agent loop; a worker crash restarts that worker, not the session. Technical: named worker processes/tasks (one per job: indexing, search, highlighting, terminal I/O, and the like); the agent loop never does heavy work directly; a worker crash is contained and the worker restarts without ending the session.
+- **Why deferred:** Phase 2 — the worker pattern, after the Phase 1 loop proves out.
+- **When scheduled:** Phase 2.
+- **Implementation details.** *Where it fits:* `defter-core` runner + worker registry. *Build order:* (1) worker registry (name → job); (2) heavy work routed out of the loop; (3) crash containment + restart. *Dependencies/crates:* none new (Tokio tasks from the Phase 1 stack). *Config surface:* none new. *Tests + acceptance:* killing a worker restarts it without ending the session; no heavy work runs in the agent loop (asserted by the worker-isolation gate, follow-up §7 gate 12); a worker crash is logged with its name. *Must NOT break:* the session (a worker crash never ends it); the permission policy (a worker's tools are gated like the loop's).
+- **Handoff notes.** Read first: follow-up §6.2 D22 and §7 gate 12 (worker-isolation gate). Related: DF-2.69 (stall sampler), DF-2.70 (background file index), DF-3.36 (syntax-highlight worker), DF-3.37 (preview-refusal worker) — specific workers; this entry is the general pattern they all follow. Gaps: the follow-up does not enumerate DefterCode's worker set — the builder derives it from the jobs that exist when the entry lands.
+- **Status:** deferred — Phase 2.
+
 
 ---
 
@@ -3182,10 +3360,6 @@ rules apply.
 - **Handoff notes.** Already done: nothing (depends on DF-4.01). Read first: audit §2.4 N17 and §1.5 (service worker + manifest evidence).
 - **Status:** proposed — not approved.
 
----
-
-## §6 — Rejected
-
 ### DF-3.28 — CLI-to-desktop handoff (open the session in the desktop app)
 - **Source:** Claude bloat + completeness audit 3 Dec 2026
   (`CLAUDE_BLOAT_AND_COVERAGE.md` §5, N3; §3.3 flag census). Extract `BA-C-N3`.
@@ -3486,10 +3660,132 @@ rules apply.
 - **Handoff notes.** Already done: nothing (depends on DF-3.04).
   Read first: audit §5 N19, §3.6.
 - **Status:** deferred — Phase 3.
+### DF-3.38 — Typed artifact contracts (REA follow-up E1)
+- **Source:** REA follow-up `REA_FOLLOWUP.md` §6.3 (E1).
+- **What it does.** Plain: rendered outputs in the desktop app are declared by a typed contract — schema version, key, title, description, capability list, payload — and the renderer refuses unknown keys and validates first. Technical: an artifact contract type (schema version, key, title, description, capabilities, payload); the renderer validates the payload against the contract before rendering and refuses any unknown key.
+- **Why deferred:** Phase 3 — needs the desktop shell (DF-3.04).
+- **When scheduled:** Phase 3, with DF-3.04.
+- **Implementation details.** *Where it fits:* desktop renderer (DF-3.04/DF-3.06). *Build order:* (1) contract type; (2) renderer validation; (3) unknown-key refusal. *Dependencies/crates:* none new (serde from the existing stack). *Config surface:* none. *Tests + acceptance:* a valid contract renders; an unknown key is refused with the key named; an invalid payload fails validation before any rendering. *Must NOT break:* the driver contract (artifact contracts are a renderer concern, never a driver verb).
+- **Handoff notes.** Read first: follow-up §6.3 E1. Related: DF-2.38 (protocol code generation — typed client bindings + JSON Schema from the binary; a different contract); DF-3.06 (rich rendered output — the renderer this entry constrains). Gaps: the follow-up does not enumerate DefterCode's artifact keys — the builder defines them at design time.
+- **Status:** deferred — Phase 3.
 
----
+### DF-3.39 — Screen-reader-friendly output (REA follow-up E2)
+- **Source:** REA follow-up `REA_FOLLOWUP.md` §6.3 (E2).
+- **What it does.** Plain: a rendering mode that emits flat text with no decorative borders or animations, so a screen reader reads it cleanly. Technical: a flat-text output mode (no borders, no animation, no decorative characters) available in the desktop app and the TUI; selected per session, not per message.
+- **Why deferred:** Phase 3 — a rendering mode for the desktop app (and the TUI, if cheap).
+- **When scheduled:** Phase 3.
+- **Implementation details.** *Where it fits:* desktop renderer + TUI output. *Build order:* (1) flat-text mode; (2) per-session selection. *Dependencies/crates:* none new. *Config surface:* output mode (default at design time). *Tests + acceptance:* in flat-text mode the output contains no decorative borders or animation markers; a screen reader receives the content in reading order. *Must NOT break:* terse by default (flat text is not verbose text — same content, fewer decorations).
+- **Handoff notes.** Read first: follow-up §6.3 E2. Gaps: the follow-up does not specify how flat-text mode is selected — the builder defines the flag/setting at design time.
+- **Status:** deferred — Phase 3.
 
-## §6 — Rejected
+### DF-3.40 — Local multi-agent code review (REA follow-up E3)
+- **Source:** REA follow-up `REA_FOLLOWUP.md` §6.3 (E3).
+- **What it does.** Plain: review the current branch (or a PR, or a base branch) using only local agents, with findings that cite file and line. Technical: a review entry point (branch / PR / base branch) that runs the review across local agents only — no remote service, no cloud — and reports findings with file and line citations.
+- **Why deferred:** Phase 3 — needs the local agent machinery (agent teams, DF-2.15) and the review surfaces (C19, DF-5.11) settled.
+- **When scheduled:** Phase 3.
+- **Implementation details.** *Where it fits:* review mode (C19/DF-5.11) + agent teams (DF-2.15). *Build order:* (1) review entry point on the current branch; (2) PR / base-branch targets; (3) multi-agent fan-out with citations. *Dependencies/crates:* none new. *Config surface:* review target (branch / PR / base). *Tests + acceptance:* a review of a branch with a known defect finds it with the right file and line; no network call leaves the machine during the review; a review never writes code. *Must NOT break:* the permission policy (review is read-only — a finding never becomes an edit on its own); the local-first rule (DF-6.30 rejects the cloud variant of this same review).
+- **Handoff notes.** Read first: follow-up §6.3 E3. Related: C19 (non-interactive code-review mode — the single review entry point, proposed Phase 1.5); DF-6.30 (cloud variant of multi-agent review — rejected; this entry is the local form only); DF-2.15 (agent teams). Gaps: the follow-up does not specify how many agents or how findings merge — the builder defines both at design time.
+- **Status:** deferred — Phase 3.
+
+### DF-3.41 — One typed protocol, many front-ends (in-process, no daemon) (REA follow-up E4)
+- **Source:** REA follow-up `REA_FOLLOWUP.md` §6.3 (E4); OpenCode O19.
+- **What it does.** Plain: one typed protocol serves every surface of DefterCode — the TUI, the driver, the one-shot runner, and anything later — inside the single process, with no daemon in between. Technical: a single typed protocol (typed messages, typed results) shared by all front-ends in-process; a front-end speaks the protocol, never the loop's internals directly.
+- **Why deferred:** Phase 3 — a unification of surfaces that are separate today; the protocol is the foundation the Phase 3 ACP server (E5) and desktop front-ends sit on.
+- **When scheduled:** Phase 3.
+- **Implementation details.** *Where it fits:* `defter-core` protocol layer (new) + TUI + driver + one-shot runner as front-ends. *Build order:* (1) protocol types (messages + results); (2) driver as a front-end on it; (3) TUI as a front-end on it; (4) one-shot runner as a front-end on it. *Dependencies/crates:* none new (serde from the existing stack). *Config surface:* none. *Tests + acceptance:* the TUI, the driver, and the one-shot runner all drive the same typed protocol (a behaviour reachable through one front-end is reachable through the others where it applies); no front-end reaches past the protocol into the loop's internals; the protocol has no daemon dependency. *Must NOT break:* the frozen driver contract v1.0 (the protocol carries it, never changes it silently — plan §8.4 G-16); one binary, one job (the protocol is in-process, never a second service).
+- **Handoff notes.** Read first: follow-up §6.3 E4. Related: E5 (ACP server — the client-facing surface on this protocol); DF-5.06 (MCP server mode — a different protocol, not this entry); DF-5.07 (ACP client — the client side). Correction: the doc's DF-2.56 handoff ("Already done: typed protocol E4/O19 (Phase 1 family)") was wrong — the driver protocol exists (slice 1.5, JSON-RPC) but it does NOT serve the TUI; the TUI drives the loop via `AgentEvent` and the one-shot runner drives it directly, so today there are three interfaces, not one typed protocol; corrected at assembly. Gaps: the follow-up does not specify the protocol's message set — the builder derives it from the three front-ends' actual needs at design time.
+- **Status:** deferred — Phase 3.
+
+### DF-3.42 — Agent Client Protocol server (REA follow-up E5)
+- **Source:** REA follow-up `REA_FOLLOWUP.md` §6.3 (E5).
+- **What it does.** Plain: DefterCode speaks the Agent Client Protocol so third-party clients (editors and the like) can drive it. Technical: an ACP server surface on the typed protocol (E4), speaking the protocol's session/prompt/tool-call exchange so an ACP client can start a session, send prompts, and receive results.
+- **Why deferred:** Phase 3 — needs the typed protocol (E4) and the driver contract settled; a client-facing protocol surface, not core loop work.
+- **When scheduled:** Phase 3.
+- **Implementation details.** *Where it fits:* `defter-core` protocol layer (server side of E4). *Build order:* (1) ACP session/prompt exchange; (2) tool-call/result exchange; (3) client compatibility check against a real ACP client. *Dependencies/crates:* none new named here (the protocol stack from E4). *Config surface:* ACP server on/off (default off); listen address (localhost by default). *Tests + acceptance:* a third-party ACP client drives a session end to end; an ACP-only behaviour needs no driver change (plan §8.4 G-16 clarification); the server never starts unless Peter enables it. *Must NOT break:* the driver contract (the ACP server is a second front-end on the same protocol, never a second driver); the permission policy (an ACP client is gated exactly like the TUI); one binary, one job (the server is a front-end, not a second core).
+- **Handoff notes.** Read first: follow-up §6.3 E5. Related: DF-5.07 (ACP client / editor integration beyond the driver — the client side; this entry is the server side); DF-5.06 (MCP server mode — a different protocol, not this entry); plan §8.4 G-16 (driver protocol never changed silently; ACP-server-only behaviour needs no driver change). Gaps: the follow-up does not specify which ACP version — the builder pins it at design time from the protocol's own specification.
+- **Status:** deferred — Phase 3.
+
+### DF-3.43 — Minimal UI alongside the full TUI (REA follow-up E6)
+- **Source:** REA follow-up `REA_FOLLOWUP.md` §6.3 (E6); OpenCode O21.
+- **What it does.** Plain: alongside the full-screen TUI, DefterCode offers a minimal interface — the same session and the same work, with far less on screen — for Peter when he wants the loop without the full TUI. Technical: a minimal UI surface over the same session and loop as the full TUI; same commands and results, minimal presentation.
+- **Why deferred:** Phase 3 — a second interface on top of the Phase 1 TUI; the full TUI comes first.
+- **When scheduled:** Phase 3.
+- **Implementation details.** *Where it fits:* a second UI surface over `defter-core` (alongside `defter-tui`). *Build order:* (1) minimal surface over the same session/loop; (2) parity check against the full TUI (same commands, same results). *Dependencies/crates:* none new named here. *Config surface:* UI selection (full / minimal). *Tests + acceptance:* a task completed in the minimal UI produces the same session record as the same task in the full TUI; the minimal UI shows strictly less chrome, never less information about the work. *Must NOT break:* the permission policy (the minimal UI asks exactly as the full TUI does); terse by default; the 15 MB size target (a second render path must stay lean — DF-7.22 inline TUI mode is the related Phase 1.5 question, not this entry).
+- **Handoff notes.** Read first: follow-up §6.3 E6. Related: DF-7.22 (inline TUI mode — a second render path, proposed Phase 1.5; adjacent, not this entry). Correction: the doc's DF-2.55 handoff ("Already done: … minimal UI (O21/E6)") was wrong — no minimal UI exists in the repo; `defter --print` is a one-shot non-interactive mode, not a UI; corrected at assembly. Gaps: the follow-up gives this entry in one line only — what "minimal" means (which chrome is dropped, which is kept) is a design-time decision, not inherited; the builder defines it from Peter's actual use.
+- **Status:** deferred — Phase 3.
+
+### DF-3.44 — Themes as semantic tokens; virtualised lists (REA follow-up E7)
+- **Source:** REA follow-up `REA_FOLLOWUP.md` §6.3 (E7).
+- **What it does.** Plain: colours in the interface are semantic tokens (background, surface, accent, and the like) instead of fixed colour values, so a theme is a token map; long lists render only the visible rows (virtualised), so they stay fast. Technical: a semantic-token colour system for the TUI/desktop (tokens named by role, themes as token maps); list widgets virtualise (render the visible window only).
+- **Why deferred:** Phase 3 — a presentation-layer addition for the TUI/desktop.
+- **When scheduled:** Phase 3.
+- **Implementation details.** *Where it fits:* TUI/desktop theming + list widgets. *Build order:* (1) semantic tokens; (2) theme as a token map; (3) virtualised lists. *Dependencies/crates:* none new. *Config surface:* theme selection (token map file). *Tests + acceptance:* switching themes changes every colour through tokens (no fixed colour value remains in a widget); a list of 10,000 rows renders and scrolls without a perceptible hitch. *Must NOT break:* terse by default (theming never adds chat noise); the 15 MB size target (a theme is data, not a new dependency).
+- **Handoff notes.** Read first: follow-up §6.3 E7. Gaps: the follow-up does not enumerate the token set — the builder defines it at design time.
+- **Status:** deferred — Phase 3.
+
+### DF-3.45 — Language-server tool, behind a feature flag (REA follow-up E8)
+- **Source:** REA follow-up `REA_FOLLOWUP.md` §6.3 (E8).
+- **What it does.** Plain: an optional tool that answers go-to-definition and find-references for the code Peter is working on, turned on only behind a feature flag. Technical: a language-server tool (go-to-definition / references) registered with the runner only when its flag is enabled; off by default.
+- **Why deferred:** Phase 3 — an optional tool on top of the Phase 1 tool registry; flag-gated from the start.
+- **When scheduled:** Phase 3.
+- **Implementation details.** *Where it fits:* `defter-core` tools (language-server tool) + flag registry. *Build order:* (1) tool behind the flag; (2) go-to-definition; (3) references. *Dependencies/crates:* a language-server client crate (chosen at design time). *Config surface:* the flag (off by default); the language server command (Peter configures it). *Tests + acceptance:* with the flag off the model has no such tool; with it on, go-to-definition returns the right file and line for a known symbol; the tool never runs without Peter's configuration. *Must NOT break:* the permission policy; the feature-flag discipline (follow-up §7 gate 16).
+- **Handoff notes.** Read first: follow-up §6.3 E8. Related: DF-2.17 (extra working directories — the tool must respect allowed roots). Gaps: the follow-up does not name a language server — Peter configures one when the entry lands.
+- **Status:** deferred — Phase 3.
+
+### DF-3.46 — Web fetch and search, user-configured only (REA follow-up E9)
+- **Source:** REA follow-up `REA_FOLLOWUP.md` §6.3 (E9).
+- **What it does.** Plain: fetch-a-URL and search-the-web tools for the model — but they exist only when Peter configures them; with nothing configured, the model has neither tool. Technical: a fetch tool and a search tool, registered with the runner only when Peter has configured their providers; no default provider, no baked endpoint.
+- **Why deferred:** Phase 3 — user-configured tools on top of the Phase 1 tool registry.
+- **When scheduled:** Phase 3.
+- **Implementation details.** *Where it fits:* `defter-core` tools (fetch + search, config-gated). *Build order:* (1) fetch tool; (2) search tool; (3) config gating (absent without configuration). *Dependencies/crates:* an HTTP client from the existing stack; the search provider's client (chosen at design time). *Config surface:* fetch/search provider configuration (none by default). *Tests + acceptance:* with nothing configured the model has neither tool; with a provider configured both work and their calls are logged; a fetched URL is never executed, only read. *Must NOT break:* the permission policy; no baked endpoints (providers are configuration, never baked in); no telemetry; untrusted-data marking (DF-2.36 — fetched content is untrusted data, never instructions).
+- **Handoff notes.** Read first: follow-up §6.3 E9. Related: D19 (live web-search tool flag — the Phase 2 flag; this entry is the Phase 3 tools). Gaps: the follow-up does not name providers — Peter configures them when the entry lands.
+- **Status:** deferred — Phase 3.
+
+### DF-3.47 — Usage statistics and per-step cost tracking (REA follow-up E10)
+- **Source:** REA follow-up `REA_FOLLOWUP.md` §6.3 (E10).
+- **What it does.** Plain: usage tracked per step — input, output, cached, and reasoning tokens, plus cost — feeding the token-budget abort (C5). Technical: per-step usage records (input / output / cached / reasoning tokens, cost) written to the session store from the provider's usage response; the C5 abort reads them.
+- **Why deferred:** Phase 3 — the tracking that feeds the Phase 1 cap; the dashboard view (DF-2.28) already exists as a Phase 2 entry on top of it.
+- **When scheduled:** Phase 3.
+- **Implementation details.** *Where it fits:* `defter-core` runner (per-step usage capture) + session store. *Build order:* (1) per-step token capture from the usage response; (2) cost computation; (3) feed into the C5 abort. *Dependencies/crates:* none new. *Config surface:* custom model prices/mapping (for the cost estimate). *Tests + acceptance:* per-step totals match the provider's usage response; the cost estimate matches the configured prices; hitting the C5 budget aborts on the tracked numbers. *Must NOT break:* the driver contract; no prompt text, file contents, or credentials in any usage row (DF-2.28's rule applies here too).
+- **Handoff notes.** Read first: follow-up §6.3 E10. Related: C5 (spend cap + token-budget abort — this entry feeds it); DF-2.28 (usage dashboard — the view over this data); DF-7.09 (stable-tier token budget — a prompt budget, not this tracking). Handoff note: token accounting already exists in Phase 1 (slice 1.1, per DF-2.28) — the builder should check what per-step capture already exists before building this entry from scratch. Gaps: the follow-up does not specify the cost-price source — the builder uses Peter's configured prices, never a guessed price.
+- **Status:** deferred — Phase 3.
+
+### DF-3.48 — Pair and serve, opt-in only (REA follow-up E11)
+- **Source:** REA follow-up `REA_FOLLOWUP.md` §6.3 (E11).
+- **What it does.** Plain: when Peter explicitly asks, DefterCode serves its session to a browser or phone so he can watch or drive it from there. Technical: an explicit serve command (opt-in only, off by default) that exposes the session over a local serve path to a browser/phone client; the serve stops when Peter stops it.
+- **Why deferred:** Phase 3 — an opt-in serving surface, after the core and the daemon substrate prove out.
+- **When scheduled:** Phase 3.
+- **Implementation details.** *Where it fits:* serve command + session (local serve path). *Build order:* (1) explicit serve command; (2) browser/phone client path; (3) stop-on-demand. *Dependencies/crates:* none new named here. *Config surface:* serve on/off (default off); listen address (localhost by default). *Tests + acceptance:* nothing is served unless Peter asks; stopping the serve ends access at once; no serve runs by default. *Must NOT break:* the permission policy (a served session asks exactly as a local one does); the local-first rule; no credential material in files, logs, or chat.
+- **Handoff notes.** Read first: follow-up §6.3 E11. **Tension — needs Peter's decision before this entry lands:** DF-6.15 rejects remote access / relay / phone clients ("DefterCode is a local one-binary TUI harness; a cloud relay adds a trust boundary…"). E11's opt-in local serve may or may not be the same thing DF-6.15 rejected — the follow-up imports it as Phase 3 opt-in-only, while DF-6.15 rejects the relay/phone-client shape. The coordinator must bring Peter the question: is an explicit, local-only, opt-in serve acceptable, or does DF-6.15 rule it out entirely? Do not build this entry until Peter answers. Related: D13 (daemon + session browser — the local substrate this could sit on); DF-6.24 (pairing through a remote tunnel as default — rejected; this entry must never become that).
+- **Status:** deferred — Phase 3. **Blocked on Peter's decision reconciling it with DF-6.15 — do not schedule until decided.**
+
+### DF-3.49 — Session sharing to a URL, opt-in only and off by default (REA follow-up E12)
+- **Source:** REA follow-up `REA_FOLLOWUP.md` §6.3 (E12).
+- **What it does.** Plain: share a session as a web link, only when Peter explicitly chooses it, and off by default. Technical: an explicit share command producing a URL for the session; the link is created only on Peter's choice and expires or is revoked on his say-so; nothing is shared by default.
+- **Why deferred:** Phase 3 — an opt-in sharing surface, after the core proves out.
+- **When scheduled:** Phase 3.
+- **Implementation details.** *Where it fits:* share command + session. *Build order:* (1) explicit share command; (2) link expiry/revocation. *Dependencies/crates:* none new named here. *Config surface:* share on/off (default off). *Tests + acceptance:* no link exists unless Peter creates one; revoking a link ends access at once; the shared view never exposes a secret value. *Must NOT break:* the permission policy; no secret value ever reaches a shared view, a file, or a log; the local-first rule.
+- **Handoff notes.** Read first: follow-up §6.3 E12. **Tension — needs Peter's decision before this entry lands:** DF-6.18 rejects guest links / prompt links ("needs the relay from DF-6.15 and a sharing trust model"). E12's opt-in explicit share may or may not be the same thing DF-6.18 rejected — the follow-up imports it as Phase 3 opt-in-only and off by default, while DF-6.18 rejects the guest-link shape. The coordinator must bring Peter the question: is an explicit, opt-in share acceptable, or does DF-6.18 rule it out entirely? Do not build this entry until Peter answers. Related: E11 (pair and serve — the serving half); DF-6.15 (remote access / relay — rejected; sharing must never depend on a relay).
+- **Status:** deferred — Phase 3. **Blocked on Peter's decision reconciling it with DF-6.18 — do not schedule until decided.**
+
+### DF-3.50 — Plugin system with marketplaces (command shape only) (REA follow-up E13)
+- **Source:** REA follow-up `REA_FOLLOWUP.md` §6.3 (E13). Scope narrowed in this draft: the registry this operates on is DF-5.05 — this entry is the plugin-system command surface only.
+- **What it does.** Plain: a plugin system with commands to add, list, and remove plugins, and marketplace commands to add, list, upgrade, and remove marketplaces. Technical: the command shape only — `add` / `list` / `remove` for plugins; marketplace `add` / `list` / `upgrade` / `remove`. No remote marketplace, no auto-install: the marketplace is the file-based extensions directory (DF-5.05), and only if Peter asks.
+- **Why deferred:** Phase 3 — the command surface on top of the file-based extensions directory (DF-5.05).
+- **When scheduled:** Phase 3.
+- **Implementation details.** *Where it fits:* `defter` CLI (plugin + marketplace commands) + extensions directory (DF-5.05). *Build order:* (1) plugin `add` / `list` / `remove`; (2) marketplace `add` / `list` / `upgrade` / `remove`. *Dependencies/crates:* none new. *Config surface:* the extensions directory (DF-5.05). *Tests + acceptance:* adding a plugin from the directory makes it available; removing one takes it away; no command fetches from a remote marketplace; nothing auto-installs. *Must NOT break:* the permission policy (a plugin that can modify session behaviour needs approval before it loads — plan §8.4 G-13); the clean-room rule (no imported plugin content); the file-based-only rule (no store, no account, no download service).
+- **Handoff notes.** Read first: follow-up §6.3 E13. Related: DF-5.05 (plugin marketplace / extension registry — the file-based directory this operates on, only if Peter asks); DF-3.20 (marketplace Git mechanics); DF-3.21 (plugin list filters); D5 (plugin hooks + session-only plugins — the loading half). Gaps: the follow-up does not specify the plugin manifest format — the builder defines it at design time, from DefterCode's own behaviour spec.
+- **Status:** deferred — Phase 3.
+
+### DF-3.51 — i18n: externalize every user-visible string from day one (REA follow-up E14)
+- **Source:** REA follow-up `REA_FOLLOWUP.md` §6.3 (E14).
+- **What it does.** Plain: every user-visible string lives outside the code, in locale data files, so adding a language is a data change, never a code change. Technical: a string-externalization discipline — user-visible strings are looked up from locale data files by key; the default locale ships with the binary; a new locale is a new data file.
+- **Why deferred:** Phase 3 as a scheduled item — but see the scheduling tension in the handoff notes.
+- **When scheduled:** Phase 3 (as a build item).
+- **Implementation details.** *Where it fits:* every user-visible string (CLI, TUI, driver errors, doctor output). *Build order:* (1) string lookup by key; (2) default-locale data file; (3) lint or test asserting no new user-visible string lands as a literal. *Dependencies/crates:* none new (a small lookup helper from the existing stack). *Config surface:* locale selection (default at design time). *Tests + acceptance:* a build with a second locale file shows that locale's strings; no user-visible string is a code literal (asserted by a test); the default locale is unchanged. *Must NOT break:* terse by default (externalization changes where strings live, never their wording); the 15 MB size target (locales are data files, shipped only for the locales Peter wants).
+- **Handoff notes.** Read first: follow-up §6.3 E14. **Scheduling tension:** the follow-up lists this as Phase 3, but its own wording is "from day one" — externalizing strings is a coding discipline that only works if it starts before the strings exist, not a feature bolted on in Phase 3. The coordinator should treat the discipline as a rule from now (no new user-visible literal without a key) and the Phase 3 item as the locale files + lookup completion — or bring Peter the question. Related: DF-6.10 (20-language docs — rejected as documentation scope; this entry is interface strings, not docs). Gaps: the follow-up does not specify the locale file format — the builder picks it at design time.
+- **Status:** deferred — Phase 3.
+
 
 ---
 
@@ -3926,8 +4222,13 @@ memory. None of them is a commitment.
     policy decision.
 - **Handoff notes.** Already done: nothing. Read first: Claude REA §7.
   Open questions: everything structural — transport, scoping, and whether
-  Peter wants it at all.
-- **Status:** proposed — unscheduled (revisit only if Peter asks).
+  Peter wants it at all. **Resolution (Peter, 3 Dec 2026 ~21:47 WAT, Q7):**
+  computer-use **STAYS AS PROPOSED** — this entry stands, NOT rejected,
+  overriding the updates audit's R-01 rejection (corroborated by Claude,
+  Muse, Cursor). It remains in the Phase 2/3 backlog as proposed. The
+  audit's other 24 rejections stand unless Peter says otherwise.
+- **Status:** proposed — unscheduled (revisit only if Peter asks). **Q7
+  resolved 3 Dec 2026 ~21:47 WAT: stays proposed, not rejected.**
 
 ### DF-5.09 — Document skills (docx / pdf / pptx / xlsx — read and write office documents)
 - **Source:** Claude Code REA `CLAUDE_REA.md` §7 (feature-import list).
@@ -4714,6 +5015,51 @@ rejected.
   be re-proposed as "just a review command". Do not conflate with the
   local multi-agent review (F22/E3), which keeps its own status.
 - **Status:** **REJECTED**.
+### DF-6.31 — Vendor-specific mechanics (beta headers, startup downloads, vendor token setup) — REJECTED (REA follow-up R-04)
+- **Source:** REA follow-up `REA_FOLLOWUP.md` §6.5 (consolidated rejection 4).
+- **What it was.** Vendor-specific mechanics observed in the reference harnesses: beta feature headers sent to a vendor, files downloaded at startup, and vendor token setup flows.
+- **Why rejected:** these are one vendor's plumbing, not DefterCode behaviour. Beta headers couple the harness to a vendor's rollout; startup downloads make a cold start depend on the network; a vendor token setup flow belongs to that vendor's account system, not to DefterCode's own-key/vault model.
+- **When scheduled:** never, unless Peter asks with new evidence.
+- **Implementation details.** None — do not build.
+- **Handoff notes.** Read first: follow-up §6.5. Related: C12 (generic provider adapter — endpoints are configuration, never baked in; a vendor's beta header has no place in it); DF-7.23 (read-only login status — the status read is proposed; the vendor login/token flow stays rejected).
+- **Status:** **REJECTED** — re-opening needs new evidence + Peter's explicit decision.
+
+### DF-6.32 — Any bypass as a default or silent mode — REJECTED (REA follow-up R-10)
+- **Source:** REA follow-up `REA_FOLLOWUP.md` §6.5 (consolidated rejection 10).
+- **What it was.** Any approval or sandbox bypass that is a default, or that runs silently — a mode the harness slips into without Peter asking, or a bypass that leaves no trace.
+- **Why rejected:** the permission policy and the fail-closed rule require the opposite: a bypass is an explicitly-named flag, never a default, and is visible in logs and scripts. A silent or default bypass is a hole in the policy, not a feature.
+- **When scheduled:** never, unless Peter asks with new evidence.
+- **Implementation details.** None — do not build. The positive rule is follow-up §7 gate 6 (no silent bypass); see the gate note.
+- **Handoff notes.** Read first: follow-up §6.5. Related: DF-6.19 (full access as the new-thread default — the default half, already rejected); DF-2.48 (hook trust model — the loud bypass flag); C4 (the named-bypass-flag rule in the sandbox selector). Gaps: none — the principle is fully stated in the follow-up.
+- **Status:** **REJECTED** — re-opening needs new evidence + Peter's explicit decision.
+
+### DF-6.33 — Mandatory background server/daemon + password/pairing/port management — REJECTED (REA follow-up R-11)
+- **Source:** REA follow-up `REA_FOLLOWUP.md` §6.5 (consolidated rejection 11).
+- **What it was.** A background server or daemon the harness cannot run without, together with its password, pairing, and port management — the client cannot work unless the daemon is up and paired.
+- **Why rejected:** DefterCode is one Rust binary; a mandatory daemon is a distributed system in miniature, for no accuracy gain. The daemon's password/pairing/port machinery is the cost of the mandatory shape, not a feature of its own.
+- **When scheduled:** never, unless Peter asks with new evidence.
+- **Implementation details.** None — do not build.
+- **Handoff notes.** Read first: follow-up §6.5. Related: D13–D15 (the daemon + session browser, exec-server, and remote-control pairing — the allowed form is optional local-only, never mandatory, never remote, never on by default; Peter decided 3 Dec 2026 ~20:56 WAT); DF-6.24 (pairing through a remote tunnel as default — rejected). This rejection is the boundary that keeps D13–D15 optional.
+- **Status:** **REJECTED** — re-opening needs new evidence + Peter's explicit decision.
+
+### DF-6.34 — Electron desktop + Solid web app + marketing site in one repo — REJECTED (REA follow-up R-12)
+- **Source:** REA follow-up `REA_FOLLOWUP.md` §6.5 (consolidated rejection 12).
+- **What it was.** Three products in one repository: an Electron desktop app, a Solid web app, and a marketing site.
+- **Why rejected:** one binary, one job. An Electron desktop duplicates the Phase 3 desktop shell decision (Tauri vs iced, DF-3.04/DF-3.05); a web app inside the same repo duplicates the web UI (DF-4.01, a separate download if ever built); a marketing site is not DefterCode at all. Three products in one repo means three release shapes, three dependency trees, and a core binary that carries products Peter never asked for.
+- **When scheduled:** never, unless Peter asks with new evidence.
+- **Implementation details.** None — do not build.
+- **Handoff notes.** Read first: follow-up §6.5. Related: DF-6.03 (Electron desktop app — the Electron half, already rejected); DF-4.01 (web UI — a separate download, never inside the core binary; plan §8.3 B5); DF-3.04/DF-3.05 (desktop shell decision). Gaps: none.
+- **Status:** **REJECTED** — re-opening needs new evidence + Peter's explicit decision.
+
+### DF-6.35 — UI sounds shipped in-binary — REJECTED (REA follow-up R-17)
+- **Source:** REA follow-up `REA_FOLLOWUP.md` §6.5 (consolidated rejection 17).
+- **What it was.** UI sound files shipped inside the binary (notification sounds, interaction sounds).
+- **Why rejected:** sounds are assets, not behaviour; shipping them inside the binary grows the artifact for a decoration, and a sound is a user preference, not a harness capability. If Peter ever wants sounds, they are a separate optional download, never embedded in the core.
+- **When scheduled:** never, unless Peter asks with new evidence.
+- **Implementation details.** None — do not build.
+- **Handoff notes.** Read first: follow-up §6.5. Related: plan §8.3 B4 (no-duplication gate — no second copy of sounds/icons) and B5 (no second application inside the product — a helper that is itself a product must be a separate download). Gaps: none.
+- **Status:** **REJECTED** — re-opening needs new evidence + Peter's explicit decision.
+
 
 ---
 
@@ -5270,16 +5616,22 @@ otherwise lose. Each one names its unblock condition.
   and T3; approval by default for REA on these five is ON. A follow-up REA
   agent was dispatched (staging `~/workspace/scratch/
   deftercode-rea-followup-2026-12-03/`, deliverable `REA_FOLLOWUP.md`).
+  **UPDATE 3 Dec 2026 ~21:47 WAT:** the blanket approval now covers six
+  comparators — Muse Code added (Peter's Q8 answer: YES).
   The probe's staging artefacts sit untouched in `agent-rea-probe/`
   staging. This is not a DefterCode dependency — the benchmark (DF-7.15)
   and the build do not wait for it.
 - **When scheduled:** was unscheduled (blocked on the go-ahead); now
-  unblocked — the follow-up REA agent is running it. The same blanket
-  approval covers `rea analyze-javascript-application` on the Claude Code
-  extracted `.asar` bundles (see §9 — Claude Code REA dissection is
-  otherwise complete). For any comparator outside these five, the old rule
-  still holds: withheld REA steps need Peter's explicit go-ahead in plain
-  words first (repo `AGENTS.md` §4).
+  unblocked and complete — the follow-up REA agent finished 3 Dec 2026
+  ~20:53 WAT (`REA_FOLLOWUP.md`, 886 lines). `rea
+  analyze-javascript-application` ran on the OpenCode bundle (partial:
+  ~51 MB Bun bytecode opaque, 655 JS sources analysable) and on the
+  Claude Code extracted `.asar` bundles; Ghidra decompile was skipped
+  with reason (stripped 306 MB Rust Codex binary, zero feature-level
+  gain; OpenCode mostly JS). For any comparator outside the six covered
+  comparators, the old rule still holds: withheld REA steps need Peter's
+  explicit go-ahead in plain words first (repo `AGENTS.md`,
+  blanket-approval section).
 - **Implementation details.** *Where it fits:* the REA probe staging
   (`agent-rea-probe/`), not this repo. *Build order:* (1) Peter's go-ahead;
   (2) JS-application analysis; (3) Ghidra decompile (low value — the binary
@@ -5294,10 +5646,12 @@ otherwise lose. Each one names its unblock condition.
   dedicated telemetry host observed, 1 private-key-shaped text hit by count
   only, not reproduced). Read first: `RESEARCH_REA_PROBE.md`. Open
   questions: Peter's go-ahead — the only blocker.
-- **Status:** deferred — go-ahead given 3 Dec 2026 ~19:56 WAT (blanket
-  approval for REA on Claude Code, Muse, Codex, OpenCode, T3); follow-up REA
-  agent in flight; not a DefterCode dependency. Update this entry with the
-  follow-up's findings when `REA_FOLLOWUP.md` lands.
+- **Status:** resolved — follow-up complete 3 Dec 2026 ~20:53 WAT;
+  findings folded into this document (REA follow-up fold, 3 Dec 2026:
+  §6 items as DF-7.26–7.40 / DF-2.71–2.90 / DF-3.38–3.51 / DF-6.31–
+  6.35). The remaining steps are the documented limits (full-bundle JS
+  analysis infeasible on this VM; Ghidra skipped with reason), not open
+  work. Not a DefterCode dependency.
 
 ### DF-7.19 — Standalone provider key (Meta Model API) — Mode A unblock
 - **Source:** Plan §9.2 decision 1; the Phase 1 coordinator brief.
@@ -5523,10 +5877,141 @@ Five Phase 1 candidates from the bloat + completeness audit (3 Dec 2026, `BLOAT_
   renderer in the reference bundle; DefterCode's own window shape is
   to be designed with DF-3.04, not copied.
 - **Status:** proposed — triage pending (bloat audit, 3 Dec 2026), not approved scope.
+### DF-7.26 — Headless streaming JSON I/O + driver contract (REA follow-up C1)
+- **Source:** REA follow-up `REA_FOLLOWUP.md` §6.1 (C1); Claude F1, Codex X1, OpenCode O6 (event feed). Highest-value Phase 1 item in the follow-up.
+- **What it does.** Plain: when DefterCode runs headless it speaks newline-delimited JSON over its pipes — a stream of events (text deltas, tool calls, hook lifecycle, subagent text with its parent tool-call id) ending in one final result object — so Jarvis (or any caller) can drive it and read progress as it happens. Technical: an NDJSON event stream over stdio/pipes with a specified event vocabulary; plain-text and single-JSON output modes stay available; a JSON Schema constrains the final response object. The event vocabulary is specified first, before the driver is built on it.
+- **Why deferred:** proposed — Phase 1.5 (triage pending). It is the follow-up's highest-value Phase 1 item, but it is a medium redesign of the just-landed 1.5 driver (which is JSON-RPC request/response, not a streaming event feed); landing it now would invalidate the in-flight benchmark. The triage proposal puts it in Phase 1.5; Peter decides.
+- **When scheduled:** proposed — Phase 1.5 (triage pending).
+- **Implementation details.** *Where it fits:* `defter-driver` (stdio JSON) + `defter-core` event emission (the feed). *Build order:* (1) specify the event vocabulary (event kinds, fields, final-result schema) as a frozen contract; (2) NDJSON emission from the runner; (3) plain-text and single-JSON modes preserved; (4) schema validation of the final result (C6). *Dependencies/crates:* none new. *Config surface:* output mode (streaming JSON / plain text / single JSON). *Tests + acceptance:* a scripted headless run produces a parseable event stream and exactly one valid final result object; every event kind in the vocabulary appears in a run that exercises it; plain-text and single-JSON modes still work unchanged. *Must NOT break:* the frozen driver contract v1.0 (the vocabulary is specified before the driver is rebuilt on it — follow-up §7 gate 7); the driver never calls a model; no secret value ever reaches the stream.
+- **Handoff notes.** Read first: follow-up §6.1 C1 and §7 gate 7 (driver contract first) + gate 8 (headless-contract gate). Related: C25 (encode-once fan-out event feed — the in-process half of this entry); C6 (structured-output validation of the final result); P1-17 (headless event feed completeness/latency — builds on this vocabulary). Correction: the doc's DF-2.54 handoff ("Already done: non-interactive run (C1 headless/driver contract, Phase 1)") was wrong — the non-interactive run (`--print` / driver, slice 1.5) exists, but C1's streaming event vocabulary does not; corrected at assembly. Gaps: the follow-up does not enumerate the event vocabulary — the builder specifies it first, from DefterCode's own loop, never copied.
+- **Status:** proposed — Phase 1.5 (triage pending, REA follow-up, 3 Dec 2026), not approved scope.
 
----
+### DF-7.27 — Permission-mode selector: read-only / workspace-write / danger-full-access + named bypass flags (REA follow-up C4)
+- **Source:** REA follow-up `REA_FOLLOWUP.md` §6.1 (C4); Codex X2. Pairs with C3.
+- **What it does.** Plain: Peter picks one of three permission modes for a run — read-only (nothing may be written), workspace-write (writes stay inside the working directories), or danger-full-access (everything allowed) — and any bypass is an explicitly-named, grep-visible flag, never a default and never silent. Technical: a mode selector over the permission policy (three named modes) plus named bypass flags; a bypass is visible in logs and scripts and is never a default.
+- **Why deferred:** proposed — Phase 1.5 (triage pending). Half of this entry is built and half is not: the sandbox *backend* selector (`SandboxBackend`: auto / landlock / bubblewrap / none, `[sandbox].backend`, slice 1.7) exists, but the *permission-mode* selector (read-only / workspace-write / danger-full-access) does not — there is no user-facing switch among those three modes, and no named bypass flag surface. The triage proposal puts C4 in Phase 1.5; Peter decides.
+- **When scheduled:** proposed — Phase 1.5 (triage pending).
+- **Implementation details.** *Where it fits:* permission policy (modes) + CLI flags. *Build order:* (1) three named permission modes as data over the policy; (2) mode selection per run; (3) named bypass flags (explicit, grep-visible, never default). *Dependencies/crates:* none new. *Config surface:* the mode (flag); bypass flags (flags only, never config defaults). *Tests + acceptance:* read-only mode refuses every write attempt; workspace-write refuses a write outside the working directories; danger-full-access is only reachable by naming it and is logged; no bypass exists as a default or a silent mode (follow-up §7 gate 6). *Must NOT break:* the permission policy (modes narrow it, never widen it silently); the fail-closed rule; the driver contract. *Must NOT break (already built, do not disturb):* the sandbox backend selector (`SandboxBackend`, slice 1.7).
+- **Handoff notes.** Read first: follow-up §6.1 C4 and §7 gate 6 (no silent bypass). Related: C3 (permission policy as data + real OS sandbox — built, slice 1.7); DF-2.17 (`--add-dir` — the extra-directories half of C4); DF-2.27 (`--worktree` — the worktree half); R-10 (any bypass as a default or silent mode — rejected; this entry is the allowed, explicitly-named form); DF-6.19 (full access as the new-thread default — rejected; danger-full-access must never become the default). Gaps: the follow-up does not name the three modes' exact flag spellings — the builder names them from DefterCode's own CLI vocabulary at design time.
+- **Status:** proposed — Phase 1.5 (triage pending, REA follow-up, 3 Dec 2026), not approved scope.
 
-## §2 — Phase 2
+### DF-7.28 — Spend cap + token-budget abort (REA follow-up C5)
+- **Source:** REA follow-up `REA_FOLLOWUP.md` §6.1 (C5); corroborated inside the follow-up by two tracks (spend cap; token-budget awareness gate).
+- **What it does.** Plain: Peter (or Jarvis driving DefterCode) sets a maximum spend for a run, in dollars and, for Peter's allowance, in tokens; DefterCode stops when the cap is hit and reports what it spent and what was left undone. Technical: a per-run spend cap (dollars) and token budget, checked before each model call; on hitting the cap the run stops cleanly, the session stays resumable, and the final report names the spend, the cap, and the work not done. A zero cap stops before the first model call.
+- **Why deferred:** proposed — Phase 1, triage pending. It is a Phase 1 addition from the follow-up, not approved Phase 1 scope; the triage proposal (before-benchmark vs Phase 1.5) is pending Peter's decision (see PHASE1.md).
+- **When scheduled:** proposed — Phase 1 (triage pending).
+- **Implementation details.** *Where it fits:* `defter-core` runner + driver contract (the cap is a run parameter; the stop report is part of the final result object). *Build order:* (1) cap/budget parameters on the run; (2) pre-call check + clean stop; (3) stop report (spend, cap, undone work); (4) zero-cap path. *Dependencies/crates:* none new (uses the per-step usage accounting from E10 once it exists; until then, counts from the provider usage response). *Config surface:* per-run cap/budget (flags); an optional default cap in config. *Tests + acceptance:* a run with a tiny cap stops mid-task and reports spend + undone work; a zero cap makes zero model calls; the session resumes after a cap stop. *Must NOT break:* the driver contract (the stop is a normal result, not a crash); no silent partial work — undone work is always named.
+- **Handoff notes.** Read first: follow-up §6.1 C5 and §7 gate 13 (token-budget awareness, fed by E10). Related: E10 (per-step usage statistics, which feeds the abort); DF-7.09 (stable-tier token budget — a prompt budget, not a run cap; do not confuse the two). Gaps: the follow-up does not say whether the dollar cap is converted from tokens at build time or priced live from the provider's usage response — the builder decides at design time and records it.
+- **Status:** proposed — triage pending (REA follow-up, 3 Dec 2026), not approved scope.
+
+### DF-7.29 — Structured-output validation (REA follow-up C6)
+- **Source:** REA follow-up `REA_FOLLOWUP.md` §6.1 (C6).
+- **What it does.** Plain: the caller supplies a JSON Schema for the shape the final answer must have; DefterCode checks the final result against it and fails loudly, naming the field that does not fit, instead of passing bad output through. Technical: an optional `--schema` (or driver parameter) carrying a JSON Schema; the final result object is validated before it is returned; a validation failure is a run failure with the offending field named in the error.
+- **Why deferred:** proposed — Phase 1, triage pending. A Phase 1 addition from the follow-up, not approved Phase 1 scope; triage proposal pending Peter's decision (see PHASE1.md).
+- **When scheduled:** proposed — Phase 1 (triage pending).
+- **Implementation details.** *Where it fits:* `defter-core` runner (final-result path) + driver contract. *Build order:* (1) schema parameter; (2) validation of the final result object; (3) loud failure naming the field. *Dependencies/crates:* a JSON Schema validator crate (chosen at design time; the only new dependency this entry needs). *Config surface:* none (per-run parameter). *Tests + acceptance:* a conforming result passes through unchanged; a result with a wrong-typed field fails with that field named; no schema means no validation (unchanged behaviour). *Must NOT break:* the driver contract (validation failure is a normal error result, not a crash); plain-text and single-JSON modes stay available.
+- **Handoff notes.** Read first: follow-up §6.1 C6. Related: C1 (the driver contract — the schema constrains the final result object of that contract). Gaps: the follow-up does not name a validator crate or a Schema dialect — the builder picks both at design time.
+- **Status:** proposed — triage pending (REA follow-up, 3 Dec 2026), not approved scope.
+
+### DF-7.30 — Context estimation + overflow-triggered compaction (REA follow-up C9)
+- **Source:** REA follow-up `REA_FOLLOWUP.md` §6.1 (C9).
+- **What it does.** Plain: before each step DefterCode works out whether the whole request fits the model's context window, holding back room for the answer; if it does not fit, it replaces the request with a rolling structured summary plus a bounded slice of the recent conversation, while the full transcript stays safely stored. Technical: a pre-step token estimate of the full request against the context window, reserving output headroom; on overflow, a rolling structured summary + bounded recent slice replaces the request (full transcript stays durable in the session store); at most one compaction per step.
+- **Why deferred:** proposed — Phase 1, triage pending. A Phase 1 addition from the follow-up, not approved Phase 1 scope; triage proposal pending Peter's decision (see PHASE1.md).
+- **When scheduled:** proposed — Phase 1 (triage pending).
+- **Implementation details.** *Where it fits:* `defter-core` runner (pre-step) + session store. *Build order:* (1) request estimation with output headroom; (2) overflow detection; (3) rolling summary + bounded recent slice; (4) one-compaction-per-step guard. *Dependencies/crates:* none new (token counting from the existing stack). *Config surface:* context-window size per model (from the model table); output headroom (default at design time). *Tests + acceptance:* a request over the window compacts exactly once per step and the step still completes; the full transcript is intact in storage after compaction; a request under the window never compacts. *Must NOT break:* the frozen-prompt rule (compaction replaces request content, never the frozen Tier 1 prompt); the durable transcript (compaction never deletes stored history).
+- **Handoff notes.** Read first: follow-up §6.1 C9. Related: D11 (auto-compact controls, prompt snapshot, cache-friendly split — the controls on top of this trigger); DF-2.29 (live context-window bars — a display of the same numbers, not the trigger). Gaps: the follow-up does not specify the summary's structure or the estimator's accuracy bar — the builder defines both at design time.
+- **Status:** proposed — triage pending (REA follow-up, 3 Dec 2026), not approved scope.
+
+### DF-7.31 — Background sessions with a full lifecycle (REA follow-up C10)
+- **Source:** REA follow-up `REA_FOLLOWUP.md` §6.1 (C10).
+- **What it does.** Plain: start a session detached in the background and get its id back at once; list background sessions, attach to one, print its recent output, stop it, remove it. Technical: detached session start returning an id immediately; lifecycle commands (list / attach / print-recent-output / stop / remove); stopping keeps the conversation resumable; resume can fork to a new id sharing the original's history.
+- **Why deferred:** proposed — Phase 1, triage pending. A Phase 1 addition from the follow-up, not approved Phase 1 scope; triage proposal pending Peter's decision (see PHASE1.md).
+- **When scheduled:** proposed — Phase 1 (triage pending).
+- **Implementation details.** *Where it fits:* `defter-core` sessions + CLI lifecycle commands. *Build order:* (1) detached start + id; (2) list / attach / print-recent-output; (3) stop (resumable) / remove; (4) resume-fork sharing history. *Dependencies/crates:* none new. *Config surface:* none new (per-invocation options). *Tests + acceptance:* a detached session returns an id at once and keeps running after the launcher exits; stopping then resuming restores the conversation; resume-fork shares history under a new id; removing deletes only that session. *Must NOT break:* session-store durability (a background session is a durable record, never memory-only); the permission policy (a background session asks exactly as a foreground one does).
+- **Handoff notes.** Read first: follow-up §6.1 C10. Related: DF-2.16 (in-session task forks — a long job under the same session, not a detached session); C11 (named sessions / explicit ids — the naming half of this lifecycle); DF-2.54 (archived sessions). Gaps: the follow-up does not specify how a detached session's output is stored for the print-recent-output command — the builder derives it from the session store at design time.
+- **Status:** proposed — triage pending (REA follow-up, 3 Dec 2026), not approved scope.
+
+### DF-7.32 — Effort levels (REA follow-up C13)
+- **Source:** REA follow-up `REA_FOLLOWUP.md` §6.1 (C13).
+- **What it does.** Plain: one knob per session — low, medium, high, extra-high, maximum — scaling how hard the model reasons, with medium as the default. Technical: a per-session effort setting mapped to a documented effort/token budget in DefterCode's own model table; the mapping is data, not code, and is visible in the session record.
+- **Why deferred:** proposed — Phase 1, triage pending. A Phase 1 addition from the follow-up, not approved Phase 1 scope; triage proposal pending Peter's decision (see PHASE1.md).
+- **When scheduled:** proposed — Phase 1 (triage pending).
+- **Implementation details.** *Where it fits:* `defter-core` model table + session record + CLI/TUI session options. *Build order:* (1) effort setting per session (default medium); (2) effort → budget mapping as data in the model table; (3) session record shows the effort used. *Dependencies/crates:* none new. *Config surface:* per-session effort (flag); the mapping table (data file, versioned). *Tests + acceptance:* each level maps to its documented budget; the default is medium when nothing is set; the session record names the effort used. *Must NOT break:* one global model-agnostic prompt (effort changes the budget, never the prompt text); the driver contract.
+- **Handoff notes.** Read first: follow-up §6.1 C13. Related: DF-2.31 (the composer model/effort picker — the UI surface this setting appears in); DF-5.10 (per-model prompt variants — rejected as a direction; effort is a budget knob, not a prompt variant, and must not become one). Gaps: the follow-up gives the five level names but no budget numbers — the builder sets the budgets from the first benchmark's measurement, not from a guess.
+- **Status:** proposed — triage pending (REA follow-up, 3 Dec 2026), not approved scope.
+
+### DF-7.33 — Fallback models (REA follow-up C14)
+- **Source:** REA follow-up `REA_FOLLOWUP.md` §6.1 (C14).
+- **What it does.** Plain: Peter lists fallback models in order; when the main model is busy DefterCode tries the next one, and retries the main model at the start of each turn. Technical: an ordered fallback list in config; on a busy/unavailable main model the runner falls through in order; the main model is retried first at the start of each turn; the session record reports which model answered each turn.
+- **Why deferred:** proposed — Phase 1, triage pending. A Phase 1 addition from the follow-up, not approved Phase 1 scope; triage proposal pending Peter's decision (see PHASE1.md).
+- **When scheduled:** proposed — Phase 1 (triage pending).
+- **Implementation details.** *Where it fits:* `defter-core` runner + provider config + session record. *Build order:* (1) ordered fallback list in config; (2) fall-through on busy main model; (3) main-model retry at each turn start; (4) per-turn model reporting. *Dependencies/crates:* none new. *Config surface:* fallback list (ordered model ids). *Tests + acceptance:* a busy main model falls through to the next model and the turn completes; the main model is retried first next turn; the session record names the answering model per turn. *Must NOT break:* one global model-agnostic prompt (the fallback model gets the same prompt, never its own variant); the permission policy.
+- **Handoff notes.** Read first: follow-up §6.1 C14. Related: C12 (generic provider adapter — the fallback models are rows the adapter can already address); DF-7.20 (benchmark model — the benchmark runs on one model, fallbacks excluded). Gaps: the follow-up does not define "busy" (rate limit vs overload vs timeout) — the builder defines the trigger set at design time, reusing the C16 retry triggers where they fit.
+- **Status:** proposed — triage pending (REA follow-up, 3 Dec 2026), not approved scope.
+
+### DF-7.34 — Three diagnostic modes (REA follow-up C17)
+- **Source:** REA follow-up `REA_FOLLOWUP.md` §6.1 (C17).
+- **What it does.** Plain: three ways to run DefterCode stripped down for diagnosis — minimal, safe, and restricted — each turning off a named set of capabilities, and any attempt to use a disabled capability is refused with the mode named. Technical: minimal mode skips hooks, language servers, plugin sync, attribution, automatic memory, prefetches, keychain reads, and project-memory auto-discovery, and uses API-key auth only; safe mode turns all customizations off while built-ins keep working; restricted mode allows no command/code tools, confines file tools to working directories, allows no bypass, and only Peter approves writes to settings/git/tool-config files.
+- **Why deferred:** proposed — Phase 1, triage pending. A Phase 1 addition from the follow-up, not approved Phase 1 scope; triage proposal pending Peter's decision (see PHASE1.md).
+- **When scheduled:** proposed — Phase 1 (triage pending).
+- **Implementation details.** *Where it fits:* `defter-core` runner (capability gating at startup) + CLI mode flags. *Build order:* (1) mode flags; (2) per-mode capability list as data; (3) refusal naming the mode on any disabled-capability attempt. *Dependencies/crates:* none new. *Config surface:* mode (flag). *Tests + acceptance:* each mode disables exactly its listed capabilities (attempting one is refused and the refusal names the mode); safe mode keeps built-ins working; restricted mode refuses a write to a settings file by anyone but Peter. *Must NOT break:* the permission policy (modes narrow it, never widen it); the driver contract.
+- **Handoff notes.** Read first: follow-up §6.1 C17 and the follow-up's §7 gate 9 (diagnostic modes tested the same way as permission modes). Related: DF-2.45/DF-2.52 (debug introspection — diagnostics that read state, not modes that restrict it); C7 (plan mode — a permission mode, not a diagnostic mode). Gaps: the follow-up's minimal-mode list names capabilities DefterCode may not have yet (plugin sync, attribution, prefetches) — the builder applies the list to the capabilities that exist and records the rest as not-applicable, never inventing them.
+- **Status:** proposed — triage pending (REA follow-up, 3 Dec 2026), not approved scope.
+
+### DF-7.35 — Doctor health check (`defter doctor`) (REA follow-up C18)
+- **Source:** REA follow-up `REA_FOLLOWUP.md` §6.1 (C18); Claude F10, Codex X7. Corroborated by two comparators.
+- **What it does.** Plain: one command checks that DefterCode is healthy before Peter starts work — settings load, credentials resolve, tools and external tool servers answer — and prints one pass/fail line per check with a fix hint for anything failing. It never starts a session. Technical: a `defter doctor` command running a fixed check suite (settings load, credential resolution, tool availability, external tool-server answers); one pass/fail line per check plus a fix hint; exit code non-zero on any failure; runs in CI on a clean checkout.
+- **Why deferred:** proposed — Phase 1, triage pending. A Phase 1 addition from the follow-up, not approved Phase 1 scope; the triage proposal lists it among the new before-benchmark items (small, high-value); Peter decides.
+- **When scheduled:** proposed — Phase 1 (triage pending; before-benchmark candidate).
+- **Implementation details.** *Where it fits:* `defter` CLI (`doctor` subcommand) + config + tools + external-tool client. *Build order:* (1) settings-load + credential-resolution checks; (2) tool + external tool-server checks; (3) pass/fail lines with fix hints; (4) CI wiring (all-pass on a clean checkout blocks release like a failing test — follow-up §7 gate 10). *Dependencies/crates:* none new. *Config surface:* none (read-only). *Tests + acceptance:* on a clean checkout every check passes; with a broken setting the failing check names the fix; `defter doctor` never starts a session and never sends a prompt; it never prints a credential value. *Must NOT break:* the driver contract (doctor is a separate command, not a driver verb); no secret value ever reaches stdout, a file, or a log.
+- **Handoff notes.** Read first: follow-up §6.1 C18 and §7 gate 10 (doctor gate). Related: DF-7.21 (startup validation without starting — the cheap half of this); DF-7.23 (read-only login status — one of the checks); P1-23 (doctor gains broken-things + scoped modes + stale-key detection — extends this entry); DF-2.52 (debug introspection listings — adjacent diagnostics). Correction: the doc's DF-2.52 handoff ("Already done: `defter doctor` (Phase 1, C18)") was wrong — no `defter doctor` exists in the repo (zero matches, verified 3 Dec 2026); corrected at assembly. Gaps: the follow-up does not enumerate the full check list — the builder derives it from the settings/tools/external-servers that exist when the entry lands.
+- **Status:** proposed — triage pending (REA follow-up, 3 Dec 2026), not approved scope.
+
+### DF-7.36 — Custom agents defined as data (REA follow-up C20)
+- **Source:** REA follow-up `REA_FOLLOWUP.md` §6.1 (C20).
+- **What it does.** Plain: Peter defines a named agent as a JSON object or file — name, description, and instructions in his own words — and DefterCode runs it; agents are data, never code. Technical: an agent definition format (JSON object or file) with name, description, and instruction text; the runner loads definitions from configured locations; malformed JSON is rejected naming the error location.
+- **Why deferred:** proposed — Phase 1, triage pending. A Phase 1 addition from the follow-up, not approved Phase 1 scope; triage proposal pending Peter's decision (see PHASE1.md).
+- **When scheduled:** proposed — Phase 1 (triage pending).
+- **Implementation details.** *Where it fits:* `defter-core` agent registry (data) + runner. *Build order:* (1) definition format + loader; (2) malformed-JSON rejection naming the location; (3) agent selection per session. *Dependencies/crates:* JSON parsing from the existing stack; no new dependency. *Config surface:* agent definition locations; a small shipped set (defined by Peter, in his words). *Tests + acceptance:* a well-formed definition loads and runs; malformed JSON fails with the error location named; an agent definition cannot execute code (data only — no script, no command, no import). *Must NOT break:* one global model-agnostic prompt (an agent's instructions are session instructions, never a per-model prompt variant); the clean-room rule (no imported agent text — Peter writes the definitions).
+- **Handoff notes.** Read first: follow-up §6.1 C20. Related: DF-2.15 (agent teams — multiple cooperating agents; this entry is the single-agent definition format those teams would use); DF-8.03 (agents that build agents — rejected; this entry does not build agents, it loads Peter's definitions). Gaps: the follow-up does not specify the shipped set's contents — Peter defines it when the entry lands.
+- **Status:** proposed — triage pending (REA follow-up, 3 Dec 2026), not approved scope.
+
+### DF-7.37 — Uniform config overrides + strict config + profiles (REA follow-up C21)
+- **Source:** REA follow-up `REA_FOLLOWUP.md` §6.1 (C21).
+- **What it does.** Plain: override any config value from the command line as `-c key=value` with dotted paths, reject unknown config fields with `--strict-config`, and layer `--profile` configs over the base config. Technical: a `-c` override parser (dotted key paths into the TOML config tree); strict mode rejects any unknown field instead of ignoring it; profiles are named config layers applied in order over the base.
+- **Why deferred:** proposed — Phase 1, triage pending. A Phase 1 addition from the follow-up, not approved Phase 1 scope; triage proposal pending Peter's decision (see PHASE1.md).
+- **When scheduled:** proposed — Phase 1 (triage pending).
+- **Implementation details.** *Where it fits:* `defter` CLI + config loader. *Build order:* (1) `-c key=value` overrides; (2) `--strict-config`; (3) `--profile` layering. *Dependencies/crates:* none new (TOML handling from the existing stack). *Config surface:* the overrides and profiles themselves. *Tests + acceptance:* `-c a.b=c` changes exactly that value for the run; `--strict-config` fails on an unknown field naming it; a profile layer overrides the base and loses to `-c`. *Must NOT break:* the frozen contracts (an override never silently changes a frozen contract); no secret value ever reaches stdout, a file, or a log via an override.
+- **Handoff notes.** Read first: follow-up §6.1 C21. Related: DF-2.34 (layered settings — the settings the overrides address); DF-2.66 (setting-source selection — which layers load); plan §8.3 B8 (CLI options scoped per command — overrides must respect that scoping). Gaps: none — the behaviour is fully specified in the follow-up.
+- **Status:** proposed — triage pending (REA follow-up, 3 Dec 2026), not approved scope.
+
+### DF-7.38 — Ephemeral runs + skip-git-repo-check (REA follow-up C23)
+- **Source:** REA follow-up `REA_FOLLOWUP.md` §6.1 (C23).
+- **What it does.** Plain: run DefterCode without persisting any session files (ephemeral mode), and work outside a git repo without the repo check getting in the way. Technical: an ephemeral flag under which the runner keeps no session files (no record in the session store); a skip flag for the git-repo check so non-repo directories work. Ephemeral mode matters for evals and benchmarks — no state leaks between runs.
+- **Why deferred:** proposed — Phase 1, triage pending. A Phase 1 addition from the follow-up, not approved Phase 1 scope; triage proposal pending Peter's decision (see PHASE1.md).
+- **When scheduled:** proposed — Phase 1 (triage pending).
+- **Implementation details.** *Where it fits:* `defter-core` runner + session store + CLI flags. *Build order:* (1) ephemeral flag (no session files written); (2) skip-git-repo-check flag. *Dependencies/crates:* none new. *Config surface:* both as flags (never a config default — ephemeral must be chosen per run). *Tests + acceptance:* an ephemeral run leaves zero session files behind; a second ephemeral run sees none of the first's state; skipping the repo check lets a non-repo directory run. *Must NOT break:* session-store durability for normal runs (ephemeral is opt-in per run); the permission policy (ephemeral changes persistence, never permissions).
+- **Handoff notes.** Read first: follow-up §6.1 C23. Related: DF-2.54 (archived sessions — its "Why deferred" says the archived flag "pairs with ephemeral runs (which leave no session at all) rather than duplicating them", which reads as if ephemeral runs already exist; the coordinator should check whether they do before this entry lands — if they do, this entry collapses to the skip-git-repo-check half). Gaps: the follow-up does not say whether ephemeral runs still write logs — the builder decides at design time and records it.
+- **Status:** proposed — triage pending (REA follow-up, 3 Dec 2026), not approved scope.
+
+### DF-7.39 — Shell completions (REA follow-up C24)
+- **Source:** REA follow-up `REA_FOLLOWUP.md` §6.1 (C24).
+- **What it does.** Plain: shell completions for the `defter` command in bash, zsh, fish, PowerShell, and Elvish. Technical: generated completion scripts for the five shells, produced from the CLI definition so they never drift from the real flags.
+- **Why deferred:** proposed — Phase 1, triage pending. Trivial polish from the follow-up's Phase 1 list, not approved Phase 1 scope; triage proposal pending Peter's decision (see PHASE1.md).
+- **When scheduled:** proposed — Phase 1 (triage pending).
+- **Implementation details.** *Where it fits:* `defter` CLI (completion generation). *Build order:* single slice — generate from the CLI definition; install instructions in the docs. *Dependencies/crates:* the CLI framework's completion support (already in the stack if `clap_complete` is present, else added at design time). *Config surface:* none. *Tests + acceptance:* each shell's script completes a real subcommand and flag; regenerating after a CLI change picks the change up. *Must NOT break:* nothing (additive).
+- **Handoff notes.** Read first: follow-up §6.1 C24. Gaps: none.
+- **Status:** proposed — triage pending (REA follow-up, 3 Dec 2026), not approved scope.
+
+### DF-7.40 — Encode-once, fan-out event feed (in-process) (REA follow-up C25)
+- **Source:** REA follow-up `REA_FOLLOWUP.md` §6.1 (C25); OpenCode O6. The in-process half of C1.
+- **What it does.** Plain: every event DefterCode emits is serialised exactly once into one shared, immutable frame, and every subscriber (TUI, driver, log) holds its own queue of references to those frames — so a slow subscriber never slows the loop and the feed never re-encodes the same event. Technical: a single serialisation per event into a shared immutable frame; per-subscriber dropping queues of references; overflow bounded by event count AND byte budget; a heartbeat keeps idle connections alive.
+- **Why deferred:** proposed — Phase 1.5 (triage pending). The loop emits events today (slice 1.1 `AgentEvent`), but nothing encodes them once or fans them out — there is no shared-frame feed, no per-subscriber dropping queues, no byte budget, no heartbeat. The triage proposal puts C25 in Phase 1.5 with C1; Peter decides.
+- **When scheduled:** proposed — Phase 1.5 (triage pending).
+- **Implementation details.** *Where it fits:* `defter-core` events (feed) + subscribers (TUI, driver, log). *Build order:* (1) shared immutable frame (encode once); (2) per-subscriber dropping queues of references; (3) overflow bounds (event count AND byte budget); (4) heartbeat for idle connections. *Dependencies/crates:* none new. *Config surface:* queue bounds (defaults at design time). *Tests + acceptance:* an event is serialised exactly once however many subscribers exist; a slow subscriber drops from its own queue without slowing the loop; overflow is bounded by both count and bytes; an idle connection stays alive on heartbeat. *Must NOT break:* the driver contract (the feed serves the driver stream, never a second driver); event ordering (a subscriber sees events in order); no secret value ever reaches a frame.
+- **Handoff notes.** Read first: follow-up §6.1 C25. Related: C1 (headless streaming JSON I/O — the out-of-process half; this entry is the in-process feed it streams); DF-2.63 (registry change events — emitted on this feed). Correction: the doc's DF-2.63 handoff ("Already done: event feed O6/C25") was wrong — the event feed exists in the loose sense (the loop emits events), but C25's encode-once fan-out does not; corrected at assembly. Gaps: the follow-up does not give the byte-budget default — the builder sets it from the first benchmark's measurement, not from a guess.
+- **Status:** proposed — Phase 1.5 (triage pending, REA follow-up, 3 Dec 2026), not approved scope.
+
 
 ---
 
@@ -5722,14 +6207,14 @@ it blocks and what must happen before the item can be scheduled.
 | Section | Entries | Status mix |
 |---|---|---|
 | §1 Moved to Phase 1 | 4 (DF-1.01–1.04) | moved |
-| §2 Phase 2 | 70 (DF-2.01–2.70) | deferred 67, proposed 3 (DF-2.15, DF-2.16, DF-2.18) |
-| §3 Phase 3 | 37 (DF-3.01–3.37) | deferred 36, rejected-for-v1/Phase 2 + gated experiment 1 (DF-3.07) |
+| §2 Phase 2 | 90 (DF-2.01–2.90) | deferred 87, proposed 3 (DF-2.15, DF-2.16, DF-2.18) |
+| §3 Phase 3 | 51 (DF-3.01–3.51) | deferred 50, rejected-for-v1/Phase 2 + gated experiment 1 (DF-3.07) |
 | §4 Phase 2/3 boundary | 1 (DF-4.01) | deferred |
 | §5 Unscheduled / proposed | 11 (DF-5.01–5.11) | proposed 11 |
-| §6 Rejected | 30 (DF-6.01–6.30) | rejected 30 |
-| §7 Phase 1 follow-ups, limits & benchmarks | 25 (DF-7.01–7.25) | deferred 18 (incl. 3 blocked on Peter's key — DF-7.10, DF-7.19, DF-7.20 — and 1 blocked on go-ahead, DF-7.18), proposed 7 (incl. DF-7.21–7.25 — bloat-audit candidates, triage-pending, not approved scope) |
+| §6 Rejected | 35 (DF-6.01–6.35) | rejected 35 |
+| §7 Phase 1 follow-ups, limits & benchmarks | 40 (DF-7.01–7.40) | deferred 17, resolved 1 (DF-7.18 — follow-up complete 3 Dec 2026), proposed 22 (incl. DF-7.21–7.25 — bloat-audit candidates, triage-pending, not approved scope — and DF-7.26–7.40 — REA-follow-up candidates, triage-pending, not approved scope) |
 | §8 G.O.A.T. (not DefterCode) | 3 (DF-8.01–8.03) | deferred 2, rejected 1 |
-| **Total** | **181** | |
+| **Total** | **235** | |
 
 Extract-ID cross-reference: `D-01`…`D-39` (plan/research) → DF-2.01–2.13,
 DF-3.01–3.05, DF-4.01, DF-5.01–5.06, DF-6.01–6.13 (D-35/D-36 → DF-5.06/
@@ -5742,7 +6227,7 @@ DF-2.18; `G-1`…`G-3` (graph) → DF-2.20, DF-2.21, DF-3.07, plus DF-2.22
 `C1`…`C11` (benchmarks/REA) → DF-7.15–7.18, §9 (C11 resolved); G.O.A.T.
 `D1`…`D3` → DF-8.01–8.03; `T3-01`…`T3-28` (T3 ranks) → DF-1.03, DF-1.04,
 DF-2.23–2.35, DF-2.36–2.37 (split halves of T3-28/T3-02), DF-3.08–3.19,
-DF-5.11; `T3-R1`…`T3-R7` (T3 rejections) → DF-6.14–6.20; `BA-X-N1`… (Codex) → DF-7.21–7.23, DF-2.38–2.50, DF-3.20–3.21, DF-6.21–6.23 (plus `BA-X-N13` → DF-6.01 note, `BA-X-N25` → §10 item 10); `BA-O-N1`… (OpenCode) → DF-2.51–2.63, DF-3.22–3.27, DF-6.24–6.26 (plus `BA-O-23` → DF-2.13 note); `BA-C-N1`… (Claude) → DF-7.24–7.25, DF-2.64–2.70, DF-3.28–3.37, DF-6.27–6.30.
+DF-5.11; `T3-R1`…`T3-R7` (T3 rejections) → DF-6.14–6.20; `BA-X-N1`… (Codex) → DF-7.21–7.23, DF-2.38–2.50, DF-3.20–3.21, DF-6.21–6.23 (plus `BA-X-N13` → DF-6.01 note, `BA-X-N25` → §10 item 10); `BA-O-N1`… (OpenCode) → DF-2.51–2.63, DF-3.22–3.27, DF-6.24–6.26 (plus `BA-O-23` → DF-2.13 note); `BA-C-N1`… (Claude) → DF-7.24–7.25, DF-2.64–2.70, DF-3.28–3.37, DF-6.27–6.30; `RF-C1`…`RF-C25` (REA follow-up §6.1) → DF-7.26–7.40 (15 entries; C2/C3/C7/C8/C12/C16 already built, C11/C15/C19/C22 covered by existing entries); `RF-D1`…`RF-D22` (§6.2) → DF-2.71–2.90 (20 entries; D9/D16 covered); `RF-E1`…`RF-E14` (§6.3) → DF-3.38–3.51 (14 entries); `RF-R-04/R-10/R-11/R-12/R-17` (§6.5) → DF-6.31–6.35 (5 entries; the other 14 rejections covered, R-03 overridden by Peter's Q7, R-20 a non-item).
 
 **Maintenance rule.** When an item lands, move its entry to the phase's
 own record (PHASE1.md / PHASE2.md / PHASE3.md) and leave a one-line pointer
