@@ -1,9 +1,1198 @@
-//! Tool registry — Phase 0 stub.
+//! Tool registry (plan §2.5, slice 1.3).
 //!
-//! TODO (Phase 1 slice 1.3): bash/read/write/edit/search/fetch/git/question/
-//! task/MCP tools. No tool execution exists in Phase 0.
+//! The registry is the single entry point for tool execution:
+//! `ToolRegistry::dispatch(&self, call: &ToolCall) -> ToolResult` (async).
+//! Tools are pure execution: approval is checked by the CALLER via
+//! `safety::Policy::decide` (slice 1.7) before dispatch, and `dispatch`
+//! re-checks with the local stub as defence in depth (see `policy.rs`).
+//!
+//! Tool names (frozen by `COORDINATION.md`): `bash`, `read`, `write`,
+//! `edit`, `search`, `fetch`, `websearch`, `git`, `question`, `task`,
+//! `mcp`, `skill`, `session_search`.
+//!
+//! The library stays UI-free: no ratatui/crossterm dependency is allowed
+//! in this crate. No LLM call happens inside tools.
 
-/// Stub status string for the skeleton wiring test.
+pub mod bash;
+pub mod bounding;
+pub mod dispatchers;
+pub mod files;
+pub mod git;
+pub mod mcp;
+pub mod policy;
+pub mod question;
+pub mod search;
+pub mod task;
+pub mod web;
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use anyhow::anyhow;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use bounding::DEFAULT_MAX_OUTPUT_BYTES;
+use dispatchers::{
+    MemoryWebSearchCache, SessionSearcher, SkillLoader, SubagentRunner, WebSearchCache,
+};
+use policy::{Decision, decide_allow_all_except_destructive};
+
+/// Stub status string for the skeleton wiring test (updated by slice 1.3).
 pub fn status() -> &'static str {
-    "TODO: tool registry not implemented (Phase 1.3)"
+    "Tool registry implemented (Phase 1.3)"
+}
+
+/// Default per-call timeout (plan §2.5: 120 s, configurable).
+pub const DEFAULT_TIMEOUT_MS: u64 = 120_000;
+
+/// A single tool invocation, as it arrives from the agent loop or the
+/// Jarvis driver (driver protocol §5.3: `{name, arguments, timeout_ms,
+/// cwd}`).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ToolCall {
+    /// Tool name, e.g. `"bash"`, `"read"`.
+    pub name: String,
+    /// Tool arguments as a JSON object (default `{}`).
+    #[serde(default)]
+    pub arguments: Value,
+    /// Per-call timeout in milliseconds (default [`DEFAULT_TIMEOUT_MS`]).
+    #[serde(default = "default_timeout_ms")]
+    pub timeout_ms: u64,
+    /// Working directory for the call. Relative to the project root when
+    /// relative; defaults to the project root.
+    #[serde(default)]
+    pub cwd: Option<PathBuf>,
+    /// Per-call approval flag (driver protocol): `true` satisfies an
+    /// `Ask` decision for this call only. It never overrides `Deny`.
+    #[serde(default)]
+    pub approved: bool,
+}
+
+fn default_timeout_ms() -> u64 {
+    DEFAULT_TIMEOUT_MS
+}
+
+impl ToolCall {
+    pub fn new(name: &str, arguments: Value) -> Self {
+        Self {
+            name: name.to_string(),
+            arguments,
+            timeout_ms: DEFAULT_TIMEOUT_MS,
+            cwd: None,
+            approved: false,
+        }
+    }
+}
+
+/// The result of one tool execution. `content` is always bounded
+/// (plan §2.5); `truncated`/`truncated_bytes` say how much was omitted.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ToolResult {
+    pub content: String,
+    pub is_error: bool,
+    pub duration_ms: u64,
+    pub truncated: bool,
+    #[serde(default)]
+    pub truncated_bytes: u64,
+}
+
+impl ToolResult {
+    pub fn ok(content: String, duration_ms: u64) -> Self {
+        Self {
+            content,
+            is_error: false,
+            duration_ms,
+            truncated: false,
+            truncated_bytes: 0,
+        }
+    }
+
+    pub fn err(message: String, duration_ms: u64) -> Self {
+        Self {
+            content: message,
+            is_error: true,
+            duration_ms,
+            truncated: false,
+            truncated_bytes: 0,
+        }
+    }
+}
+
+/// Static description of one tool (for `tools/list` and prompt building).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ToolDefinition {
+    pub name: &'static str,
+    pub description: &'static str,
+    /// JSON-Schema for `arguments` (subset: `type: object` + properties).
+    pub parameters: Value,
+}
+
+/// Configuration for a [`ToolRegistry`]. Keys come from config or the
+/// environment only — never from code, logs, or the database.
+#[derive(Debug, Clone)]
+pub struct ToolConfig {
+    /// Project root: every relative path and every default cwd resolves
+    /// under this directory; writes outside it are denied.
+    pub project_root: PathBuf,
+    /// Default per-call timeout in milliseconds.
+    pub default_timeout_ms: u64,
+    /// Per-result output cap in bytes (~200 KB, plan §2.5).
+    pub max_output_bytes: usize,
+    /// Websearch provider (default Brave when a key is present).
+    pub websearch_provider: Option<web::WebSearchProvider>,
+    /// Websearch API key from config (or the provider env var when
+    /// `None`). Never logged.
+    pub websearch_api_key: Option<String>,
+    /// MCP servers the `mcp` tool may spawn.
+    pub mcp_servers: Vec<mcp::McpServerConfig>,
+    /// Maximum subagent nesting depth for the `task` tool.
+    pub max_task_depth: u8,
+}
+
+impl Default for ToolConfig {
+    fn default() -> Self {
+        Self {
+            project_root: std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")),
+            default_timeout_ms: DEFAULT_TIMEOUT_MS,
+            max_output_bytes: DEFAULT_MAX_OUTPUT_BYTES,
+            websearch_provider: None,
+            websearch_api_key: None,
+            mcp_servers: Vec::new(),
+            max_task_depth: task::DEFAULT_MAX_TASK_DEPTH,
+        }
+    }
+}
+
+/// The tool registry: owns configuration, the shared HTTP client, and
+/// the optional cross-slice wiring (skills/store/subagent) that the
+/// coordinator plugs in at integration.
+pub struct ToolRegistry {
+    config: ToolConfig,
+    http: reqwest::Client,
+    skill_loader: Option<Arc<dyn SkillLoader>>,
+    session_searcher: Option<Arc<dyn SessionSearcher>>,
+    web_cache: Arc<dyn WebSearchCache>,
+    subagent: Option<Arc<dyn SubagentRunner>>,
+    /// Depth of this registry in a `task` nesting chain (0 = top level).
+    task_depth: u8,
+}
+
+impl ToolRegistry {
+    pub fn new(config: ToolConfig) -> Self {
+        let http = reqwest::Client::builder()
+            .user_agent(format!("DefterCode/{}", crate::VERSION))
+            .timeout(Duration::from_secs(30))
+            .build()
+            .unwrap_or_else(|_| reqwest::Client::new());
+        Self {
+            config,
+            http,
+            skill_loader: None,
+            session_searcher: None,
+            web_cache: MemoryWebSearchCache::new(),
+            subagent: None,
+            task_depth: 0,
+        }
+    }
+
+    /// Plug in slice 1.6's skill loader at integration.
+    pub fn with_skill_loader(mut self, loader: Arc<dyn SkillLoader>) -> Self {
+        self.skill_loader = Some(loader);
+        self
+    }
+
+    /// Plug in slice 1.4's session searcher at integration.
+    pub fn with_session_searcher(mut self, searcher: Arc<dyn SessionSearcher>) -> Self {
+        self.session_searcher = Some(searcher);
+        self
+    }
+
+    /// Plug in slice 1.4's SQLite websearch cache at integration.
+    pub fn with_web_cache(mut self, cache: Arc<dyn WebSearchCache>) -> Self {
+        self.web_cache = cache;
+        self
+    }
+
+    /// Plug in slice 1.1's subagent runner at integration.
+    pub fn with_subagent(mut self, runner: Arc<dyn SubagentRunner>) -> Self {
+        self.subagent = Some(runner);
+        self
+    }
+
+    pub fn config(&self) -> &ToolConfig {
+        &self.config
+    }
+
+    /// Child registry for a `task` sub-loop: same config, clients, and
+    /// wiring, one level deeper. The coordinator's subagent wiring uses
+    /// this when it builds the nested loop at integration.
+    pub fn child_registry(&self) -> Self {
+        Self {
+            config: self.config.clone(),
+            http: self.http.clone(),
+            skill_loader: self.skill_loader.clone(),
+            session_searcher: self.session_searcher.clone(),
+            web_cache: self.web_cache.clone(),
+            subagent: self.subagent.clone(),
+            task_depth: self.task_depth + 1,
+        }
+    }
+
+    /// All tool names, in dispatch order.
+    pub fn tool_names() -> &'static [&'static str] {
+        &[
+            "bash",
+            "read",
+            "write",
+            "edit",
+            "search",
+            "fetch",
+            "websearch",
+            "git",
+            "question",
+            "task",
+            "mcp",
+            "skill",
+            "session_search",
+        ]
+    }
+
+    /// Static tool definitions (name, description, argument schema) for
+    /// `tools/list` and prompt building.
+    pub fn tool_definitions() -> Vec<ToolDefinition> {
+        fn params(props: &[(&str, &str, &str)]) -> Value {
+            let mut properties = serde_json::Map::new();
+            let mut required = Vec::new();
+            for (name, kind, desc) in props {
+                properties.insert(
+                    (*name).to_string(),
+                    serde_json::json!({"type": kind, "description": desc}),
+                );
+                required.push((*name).to_string());
+            }
+            serde_json::json!({
+                "type": "object",
+                "properties": properties,
+                "required": required,
+            })
+        }
+        vec![
+            ToolDefinition {
+                name: "bash",
+                description: "Run a shell command in the project (cwd pinned, env scrubbed of secrets, process-group kill on timeout).",
+                parameters: params(&[
+                    ("command", "string", "Shell command to run."),
+                    (
+                        "timeout_ms",
+                        "integer",
+                        "Per-call timeout in ms (default 120000).",
+                    ),
+                    (
+                        "cwd",
+                        "string",
+                        "Working directory, relative to the project root.",
+                    ),
+                ]),
+            },
+            ToolDefinition {
+                name: "read",
+                description: "Read a file (bounded output; secrets files require approval).",
+                parameters: params(&[
+                    ("path", "string", "File path, relative to the project root."),
+                    ("line_offset", "integer", "First line to return (1-based)."),
+                    ("line_limit", "integer", "Maximum lines to return."),
+                ]),
+            },
+            ToolDefinition {
+                name: "write",
+                description: "Write a whole file (snapshot taken first; returns the unified diff).",
+                parameters: params(&[
+                    ("path", "string", "File path, relative to the project root."),
+                    ("content", "string", "Full new file content."),
+                ]),
+            },
+            ToolDefinition {
+                name: "edit",
+                description: "Patch a file by exact/fuzzy match (never a whole-file rewrite for large files; snapshot taken first; returns the unified diff).",
+                parameters: params(&[
+                    ("path", "string", "File path, relative to the project root."),
+                    (
+                        "old_text",
+                        "string",
+                        "Text to replace (exact, case-insensitive, or whitespace-insensitive line match).",
+                    ),
+                    ("new_text", "string", "Replacement text."),
+                    (
+                        "replace_all",
+                        "boolean",
+                        "Replace every match (default false; errors on ambiguity).",
+                    ),
+                ]),
+            },
+            ToolDefinition {
+                name: "search",
+                description: "Search code in-process (gitignore-aware; no process spawned per search).",
+                parameters: params(&[
+                    (
+                        "pattern",
+                        "string",
+                        "Regex pattern (or literal text with literal=true).",
+                    ),
+                    (
+                        "path",
+                        "string",
+                        "Directory to search, relative to the project root (default .).",
+                    ),
+                    (
+                        "literal",
+                        "boolean",
+                        "Treat pattern as literal text (default false).",
+                    ),
+                    (
+                        "case_sensitive",
+                        "boolean",
+                        "Case-sensitive match (default false).",
+                    ),
+                    (
+                        "glob",
+                        "string",
+                        "Only search files matching this glob (e.g. src/**).",
+                    ),
+                    (
+                        "max_results",
+                        "integer",
+                        "Maximum matches to return (default 100).",
+                    ),
+                ]),
+            },
+            ToolDefinition {
+                name: "fetch",
+                description: "Fetch a URL and return extracted text (scripts/styles stripped, size capped, JS never executed).",
+                parameters: params(&[("url", "string", "http(s) URL to fetch.")]),
+            },
+            ToolDefinition {
+                name: "websearch",
+                description: "Search the web via a configured provider (Brave/Tavily/Exa; user-configured key; results cached with TTL).",
+                parameters: params(&[
+                    ("query", "string", "Search query."),
+                    (
+                        "provider",
+                        "string",
+                        "Provider: brave, tavily, or exa (default from config).",
+                    ),
+                    ("max_results", "integer", "Maximum results (default 5)."),
+                ]),
+            },
+            ToolDefinition {
+                name: "git",
+                description: "Git operations: status/diff/log/branch/show via git2; add/commit via git2; push/pull/fetch/stash via the git binary.",
+                parameters: params(&[
+                    (
+                        "subcommand",
+                        "string",
+                        "status, diff, log, branch, show, add, commit, push, pull, fetch, stash.",
+                    ),
+                    (
+                        "path",
+                        "string",
+                        "Path filter (diff) or path(s) to stage (add).",
+                    ),
+                    (
+                        "args",
+                        "string",
+                        "Extra arguments (e.g. revision for show/log count).",
+                    ),
+                    ("message", "string", "Commit message (commit)."),
+                    (
+                        "staged",
+                        "boolean",
+                        "Diff the index vs HEAD instead of workdir vs index.",
+                    ),
+                ]),
+            },
+            ToolDefinition {
+                name: "question",
+                description: "Ask the user a clarifying question (options + custom answer). Returns a structured pending-question result for the TUI/driver to render.",
+                parameters: params(&[
+                    ("question", "string", "The question to ask."),
+                    ("options", "array", "Answer options (may be empty)."),
+                    (
+                        "allow_custom",
+                        "boolean",
+                        "Allow a free-form answer (default true).",
+                    ),
+                ]),
+            },
+            ToolDefinition {
+                name: "task",
+                description: "Spawn a bounded subagent loop with its own budget (depth-capped, same registry/policy).",
+                parameters: params(&[
+                    ("prompt", "string", "Task description for the subagent."),
+                    (
+                        "max_tool_calls",
+                        "integer",
+                        "Tool-call budget (default 25).",
+                    ),
+                    (
+                        "timeout_ms",
+                        "integer",
+                        "Wall-clock budget in ms (default 120000).",
+                    ),
+                ]),
+            },
+            ToolDefinition {
+                name: "mcp",
+                description: "Call a tool on a configured MCP server over stdio JSON-RPC (tool allowlist in config).",
+                parameters: params(&[
+                    ("server", "string", "Configured MCP server name."),
+                    ("tool", "string", "Tool name on that server."),
+                    ("arguments", "object", "Tool arguments."),
+                ]),
+            },
+            ToolDefinition {
+                name: "skill",
+                description: "Load a skill body (L1) or list skills (L0). Slices 1.6 wiring required.",
+                parameters: params(&[
+                    ("name", "string", "Skill name to load."),
+                    (
+                        "list",
+                        "boolean",
+                        "List skill names instead of loading one.",
+                    ),
+                    (
+                        "reference",
+                        "string",
+                        "Reference file inside the skill (L2).",
+                    ),
+                ]),
+            },
+            ToolDefinition {
+                name: "session_search",
+                description: "Search past sessions (FTS5). Slice 1.4 wiring required.",
+                parameters: params(&[
+                    ("query", "string", "Search query."),
+                    ("max_results", "integer", "Maximum hits (default 10)."),
+                ]),
+            },
+        ]
+    }
+
+    /// Dispatch one tool call. Approval is checked by the caller via
+    /// `safety::Policy::decide` (slice 1.7) before dispatch; `dispatch`
+    /// re-checks with the local stub (see `policy.rs`) as defence in
+    /// depth.
+    ///
+    /// NOTE (coordinator, 1.3 integration): the swap to
+    /// `safety::Policy::decide` is DEFERRED to slice 1.5, not skipped.
+    /// The safety default policy denies every unmatched tool by contract
+    /// §3 (ordinary `bash`, `git status`, `fetch`, `task` all deny with
+    /// no rule matched), which would break this registry's tested
+    /// behaviour and the loop's ability to run ordinary commands. Slice
+    /// 1.5 owns reconciling the policy default with plan §2.5
+    /// ("deny/ask for destructive actions") and updating these tests
+    /// and the shipped default policy together.
+    pub async fn dispatch(&self, call: &ToolCall) -> ToolResult {
+        let started = Instant::now();
+        let result = self.dispatch_inner(call, started).await;
+        let mut result = result;
+        result.duration_ms = started.elapsed().as_millis() as u64;
+        result
+    }
+
+    async fn dispatch_inner(&self, call: &ToolCall, started: Instant) -> ToolResult {
+        let duration = || started.elapsed().as_millis() as u64;
+        if !Self::tool_names().contains(&call.name.as_str()) {
+            return ToolResult::err(
+                format!(
+                    "unknown tool `{}` (known tools: {})",
+                    call.name,
+                    Self::tool_names().join(", ")
+                ),
+                duration(),
+            );
+        }
+        let cwd = self.resolve_cwd(call);
+        // Approval gate (local stub; see the NOTE on `dispatch` above:
+        // the swap to safety::Policy::decide is deferred to slice 1.5,
+        // pending reconciliation of the policy default).
+        match decide_allow_all_except_destructive(
+            &call.name,
+            &call.arguments,
+            &cwd,
+            &self.config.project_root,
+        ) {
+            Decision::Allow => {}
+            Decision::Ask(_reason) if call.approved => {}
+            Decision::Ask(reason) => {
+                return ToolResult::err(
+                    format!("approval required: {reason} (re-run with approved=true)"),
+                    duration(),
+                );
+            }
+            Decision::Deny(reason) => {
+                return ToolResult::err(format!("denied by policy: {reason}"), duration());
+            }
+        }
+        let timeout_ms = if call.timeout_ms == 0 {
+            self.config.default_timeout_ms
+        } else {
+            call.timeout_ms
+        };
+        let args = &call.arguments;
+        match call.name.as_str() {
+            "bash" => self.dispatch_bash(args, &cwd, timeout_ms, duration).await,
+            "read" => self.dispatch_read(args, &cwd, duration).await,
+            "write" => self.dispatch_write(args, &cwd, duration).await,
+            "edit" => self.dispatch_edit(args, &cwd, duration).await,
+            "search" => self.dispatch_search(args, &cwd, duration).await,
+            "fetch" => self.dispatch_fetch(args, duration).await,
+            "websearch" => self.dispatch_websearch(args, duration).await,
+            "git" => self.dispatch_git(args, &cwd, timeout_ms, duration).await,
+            "question" => self.dispatch_question(args, duration),
+            "task" => self.dispatch_task(args, timeout_ms, duration).await,
+            "mcp" => self.dispatch_mcp(args, &cwd, timeout_ms, duration).await,
+            "skill" => self.dispatch_skill(args, duration),
+            "session_search" => self.dispatch_session_search(args, duration),
+            _ => ToolResult::err(format!("unknown tool `{}`", call.name), duration()),
+        }
+    }
+
+    /// Resolve the call's working directory, pinned inside the project
+    /// root. Falls back to the project root on any escape attempt.
+    fn resolve_cwd(&self, call: &ToolCall) -> PathBuf {
+        let root = &self.config.project_root;
+        let requested = match &call.cwd {
+            Some(c) if c.is_absolute() => c.clone(),
+            Some(c) => root.join(c),
+            None => root.clone(),
+        };
+        match std::fs::canonicalize(&requested) {
+            Ok(canon) => {
+                let root_canon = std::fs::canonicalize(root).unwrap_or_else(|_| root.clone());
+                if canon.starts_with(&root_canon) {
+                    canon
+                } else {
+                    root_canon
+                }
+            }
+            Err(_) => root.clone(),
+        }
+    }
+
+    async fn dispatch_bash(
+        &self,
+        args: &Value,
+        cwd: &Path,
+        timeout_ms: u64,
+        duration: impl Fn() -> u64,
+    ) -> ToolResult {
+        let command = match arg_str(args, "command").or_else(|| arg_str(args, "cmd")) {
+            Some(c) if !c.trim().is_empty() => c.to_string(),
+            _ => {
+                return ToolResult::err(
+                    "`bash` needs a non-empty `command`".to_string(),
+                    duration(),
+                );
+            }
+        };
+        let outcome =
+            bash::run_shell(&command, cwd, timeout_ms, self.config.max_output_bytes).await;
+        bash::render_shell_outcome(&outcome, &command, timeout_ms)
+    }
+
+    async fn dispatch_read(
+        &self,
+        args: &Value,
+        cwd: &Path,
+        duration: impl Fn() -> u64,
+    ) -> ToolResult {
+        let raw = match arg_str(args, "path") {
+            Some(p) => p.to_string(),
+            None => return ToolResult::err("`read` needs a `path`".to_string(), duration()),
+        };
+        let path = match files::resolve_path(&self.config.project_root, cwd, &raw) {
+            Ok(p) => p,
+            Err(e) => return ToolResult::err(format!("`read`: {e}"), duration()),
+        };
+        let line_offset = arg_u64(args, "line_offset").map(|v| v as usize);
+        let line_limit = arg_u64(args, "line_limit").map(|v| v as usize);
+        match files::read_file(&path, line_offset, line_limit, self.config.max_output_bytes).await {
+            Ok((text, truncated, truncated_bytes, total_lines)) => {
+                let mut content = text;
+                if line_offset.is_some() || line_limit.is_some() {
+                    content.push_str(&format!("\n[file has {total_lines} line(s)]"));
+                }
+                ToolResult {
+                    content,
+                    is_error: false,
+                    duration_ms: duration(),
+                    truncated,
+                    truncated_bytes,
+                }
+            }
+            Err(e) => ToolResult::err(format!("`read`: {e}"), duration()),
+        }
+    }
+
+    async fn dispatch_write(
+        &self,
+        args: &Value,
+        cwd: &Path,
+        duration: impl Fn() -> u64,
+    ) -> ToolResult {
+        let raw = match arg_str(args, "path") {
+            Some(p) => p.to_string(),
+            None => return ToolResult::err("`write` needs a `path`".to_string(), duration()),
+        };
+        let content = match arg_str(args, "content") {
+            Some(c) => c.to_string(),
+            None => return ToolResult::err("`write` needs `content`".to_string(), duration()),
+        };
+        let path = match files::resolve_path(&self.config.project_root, cwd, &raw) {
+            Ok(p) => p,
+            Err(e) => return ToolResult::err(format!("`write`: {e}"), duration()),
+        };
+        match files::write_file(&self.config.project_root, &path, &content).await {
+            Ok((diff, snapshot)) => {
+                let mut out = format!(
+                    "Wrote {} ({} bytes; snapshot: {}).\n--- diff ---\n{}",
+                    path.display(),
+                    content.len(),
+                    snapshot
+                        .snapshot_path
+                        .as_ref()
+                        .map(|p| p.display().to_string())
+                        .unwrap_or_else(|| "(new file, no previous content)".to_string()),
+                    diff
+                );
+                let bounded = bounding::cap_text(&out, self.config.max_output_bytes);
+                out = bounded.text;
+                ToolResult {
+                    content: out,
+                    is_error: false,
+                    duration_ms: duration(),
+                    truncated: bounded.truncated,
+                    truncated_bytes: bounded.truncated_bytes,
+                }
+            }
+            Err(e) => ToolResult::err(format!("`write`: {e}"), duration()),
+        }
+    }
+
+    async fn dispatch_edit(
+        &self,
+        args: &Value,
+        cwd: &Path,
+        duration: impl Fn() -> u64,
+    ) -> ToolResult {
+        let raw = match arg_str(args, "path") {
+            Some(p) => p.to_string(),
+            None => return ToolResult::err("`edit` needs a `path`".to_string(), duration()),
+        };
+        let old_text = match arg_str(args, "old_text") {
+            Some(t) => t.to_string(),
+            None => return ToolResult::err("`edit` needs `old_text`".to_string(), duration()),
+        };
+        let new_text = match arg_str(args, "new_text") {
+            Some(t) => t.to_string(),
+            None => return ToolResult::err("`edit` needs `new_text`".to_string(), duration()),
+        };
+        let replace_all = arg_bool(args, "replace_all").unwrap_or(false);
+        let path = match files::resolve_path(&self.config.project_root, cwd, &raw) {
+            Ok(p) => p,
+            Err(e) => return ToolResult::err(format!("`edit`: {e}"), duration()),
+        };
+        match files::edit_file(
+            &self.config.project_root,
+            &path,
+            &old_text,
+            &new_text,
+            replace_all,
+        )
+        .await
+        {
+            Ok((diff, snapshot, kind)) => {
+                let kind_name = match kind {
+                    files::MatchKind::Exact => "exact",
+                    files::MatchKind::CaseInsensitive => "case-insensitive",
+                    files::MatchKind::FuzzyLines => "fuzzy (whitespace-insensitive lines)",
+                };
+                let mut out = format!(
+                    "Edited {} (match: {kind_name}; snapshot: {}).\n--- diff ---\n{}",
+                    path.display(),
+                    snapshot
+                        .snapshot_path
+                        .as_ref()
+                        .map(|p| p.display().to_string())
+                        .unwrap_or_else(|| "(no previous content)".to_string()),
+                    diff
+                );
+                let bounded = bounding::cap_text(&out, self.config.max_output_bytes);
+                out = bounded.text;
+                ToolResult {
+                    content: out,
+                    is_error: false,
+                    duration_ms: duration(),
+                    truncated: bounded.truncated,
+                    truncated_bytes: bounded.truncated_bytes,
+                }
+            }
+            Err(e) => ToolResult::err(format!("`edit`: {e}"), duration()),
+        }
+    }
+
+    async fn dispatch_search(
+        &self,
+        args: &Value,
+        cwd: &Path,
+        duration: impl Fn() -> u64,
+    ) -> ToolResult {
+        let pattern = match arg_str(args, "pattern").or_else(|| arg_str(args, "query")) {
+            Some(p) => p.to_string(),
+            None => return ToolResult::err("`search` needs a `pattern`".to_string(), duration()),
+        };
+        let raw_path = arg_str(args, "path").unwrap_or(".");
+        let root = match files::resolve_path(&self.config.project_root, cwd, raw_path) {
+            Ok(p) => p,
+            Err(e) => return ToolResult::err(format!("`search`: {e}"), duration()),
+        };
+        let literal = arg_bool(args, "literal").unwrap_or(false);
+        let case_sensitive = arg_bool(args, "case_sensitive").unwrap_or(false);
+        let glob = arg_str(args, "glob").map(str::to_string);
+        let max_results = arg_u64(args, "max_results").unwrap_or(100) as usize;
+        match search::search_files(
+            &root,
+            &pattern,
+            literal,
+            case_sensitive,
+            glob.as_deref(),
+            max_results.max(1),
+        ) {
+            Ok(outcome) => {
+                let (text, truncated) =
+                    search::render_search(&outcome, &pattern, self.config.max_output_bytes);
+                ToolResult {
+                    content: text,
+                    is_error: false,
+                    duration_ms: duration(),
+                    truncated,
+                    truncated_bytes: 0,
+                }
+            }
+            Err(e) => ToolResult::err(format!("`search`: {e}"), duration()),
+        }
+    }
+
+    async fn dispatch_fetch(&self, args: &Value, duration: impl Fn() -> u64) -> ToolResult {
+        let url = match arg_str(args, "url") {
+            Some(u) => u.to_string(),
+            None => return ToolResult::err("`fetch` needs a `url`".to_string(), duration()),
+        };
+        match web::fetch_url(&self.http, &url).await {
+            Ok((text, truncated, truncated_bytes)) => ToolResult {
+                content: text,
+                is_error: false,
+                duration_ms: duration(),
+                truncated,
+                truncated_bytes,
+            },
+            Err(e) => ToolResult::err(format!("`fetch`: {e}"), duration()),
+        }
+    }
+
+    async fn dispatch_websearch(&self, args: &Value, duration: impl Fn() -> u64) -> ToolResult {
+        let query = match arg_str(args, "query") {
+            Some(q) => q.to_string(),
+            None => {
+                return ToolResult::err("`websearch` needs a `query`".to_string(), duration());
+            }
+        };
+        let provider = match arg_str(args, "provider") {
+            Some(name) => match web::WebSearchProvider::from_name(name) {
+                Some(p) => p,
+                None => {
+                    return ToolResult::err(
+                        format!("unknown websearch provider `{name}` (brave, tavily, exa)"),
+                        duration(),
+                    );
+                }
+            },
+            None => self
+                .config
+                .websearch_provider
+                .unwrap_or(web::WebSearchProvider::Brave),
+        };
+        // Key: config first, then the provider's env var. Never logged.
+        let api_key = self
+            .config
+            .websearch_api_key
+            .clone()
+            .or_else(|| std::env::var(provider.env_var()).ok())
+            .unwrap_or_default();
+        let max_results = arg_u64(args, "max_results").unwrap_or(5) as usize;
+        match web::websearch(
+            &self.http,
+            self.web_cache.as_ref(),
+            provider,
+            &api_key,
+            &query,
+            max_results.max(1),
+        )
+        .await
+        {
+            Ok((results, from_cache)) => {
+                let (text, truncated) = web::render_web_results(
+                    &results,
+                    &query,
+                    provider,
+                    from_cache,
+                    self.config.max_output_bytes,
+                );
+                ToolResult {
+                    content: text,
+                    is_error: false,
+                    duration_ms: duration(),
+                    truncated,
+                    truncated_bytes: 0,
+                }
+            }
+            Err(e) => ToolResult::err(format!("`websearch`: {e}"), duration()),
+        }
+    }
+
+    async fn dispatch_git(
+        &self,
+        args: &Value,
+        cwd: &Path,
+        timeout_ms: u64,
+        duration: impl Fn() -> u64,
+    ) -> ToolResult {
+        let subcommand = match arg_str(args, "subcommand").or_else(|| arg_str(args, "command")) {
+            Some(s) => s.to_string(),
+            None => {
+                return ToolResult::err("`git` needs a `subcommand`".to_string(), duration());
+            }
+        };
+        // Shell-served subcommands (ops git2 lacks): route through the
+        // same pinned-cwd, process-group-killed shell runner as `bash`.
+        if git::SHELL_SUBCOMMANDS.contains(&subcommand.as_str()) {
+            let extra = arg_str(args, "args").unwrap_or("");
+            let shell_cmd = if extra.is_empty() {
+                format!("git {subcommand}")
+            } else {
+                format!("git {subcommand} {extra}")
+            };
+            let outcome =
+                bash::run_shell(&shell_cmd, cwd, timeout_ms, self.config.max_output_bytes).await;
+            return bash::render_shell_outcome(&outcome, &shell_cmd, timeout_ms);
+        }
+        let repo = match git::open_repo(cwd) {
+            Ok(r) => r,
+            Err(e) => return ToolResult::err(format!("`git`: {e}"), duration()),
+        };
+        let outcome: anyhow::Result<String> = match subcommand.as_str() {
+            "status" => git::git_status(&repo),
+            "diff" => {
+                let path = arg_str(args, "path").map(str::to_string);
+                let staged = arg_bool(args, "staged").unwrap_or(false);
+                git::git_diff(&repo, path.as_deref(), staged)
+            }
+            "log" => {
+                let n = arg_u64(args, "args")
+                    .or_else(|| arg_u64(args, "n"))
+                    .unwrap_or(10) as usize;
+                git::git_log(&repo, n)
+            }
+            "branch" => git::git_branch(&repo),
+            "show" => {
+                let rev = arg_str(args, "args").unwrap_or("HEAD");
+                git::git_show(&repo, rev)
+            }
+            "add" => {
+                let paths = arg_str_list(args, "path")
+                    .or_else(|| arg_str(args, "path").map(|p| vec![p.to_string()]))
+                    .unwrap_or_default();
+                git::git_add(&repo, &paths)
+            }
+            "commit" => {
+                let message = arg_str(args, "message").unwrap_or("");
+                git::git_commit(&repo, message)
+            }
+            other => Err(anyhow!(
+                "unsupported git subcommand `{other}` (supported: status, diff, log, branch, show, add, commit, push, pull, fetch, stash)"
+            )),
+        };
+        match outcome {
+            Ok(text) => {
+                let bounded = bounding::cap_text(&text, self.config.max_output_bytes);
+                ToolResult {
+                    content: bounded.text,
+                    is_error: false,
+                    duration_ms: duration(),
+                    truncated: bounded.truncated,
+                    truncated_bytes: bounded.truncated_bytes,
+                }
+            }
+            Err(e) => ToolResult::err(format!("`git`: {e}"), duration()),
+        }
+    }
+
+    fn dispatch_question(&self, args: &Value, duration: impl Fn() -> u64) -> ToolResult {
+        match question::PendingQuestion::from_args(args) {
+            Ok(q) => ToolResult {
+                content: q.to_json().to_string(),
+                is_error: false,
+                duration_ms: duration(),
+                truncated: false,
+                truncated_bytes: 0,
+            },
+            Err(e) => ToolResult::err(format!("`question`: {e}"), duration()),
+        }
+    }
+
+    async fn dispatch_task(
+        &self,
+        args: &Value,
+        timeout_ms: u64,
+        duration: impl Fn() -> u64,
+    ) -> ToolResult {
+        let prompt = arg_str(args, "prompt")
+            .or_else(|| arg_str(args, "task"))
+            .unwrap_or("")
+            .to_string();
+        let max_tool_calls = arg_u64(args, "max_tool_calls").map(|v| v as u32);
+        let budget = match task::resolve_task_budget(
+            &prompt,
+            max_tool_calls,
+            Some(timeout_ms),
+            self.task_depth,
+            self.config.max_task_depth,
+        ) {
+            Ok(b) => b,
+            Err(e) => return ToolResult::err(format!("`task`: {e}"), duration()),
+        };
+        let runner = match &self.subagent {
+            Some(r) => r.clone(),
+            None => {
+                return ToolResult::err(
+                    "`task`: no subagent runner is wired yet — the bounded sub-loop lands with slice 1.1 (agent loop); tools never call an LLM themselves".to_string(),
+                    duration(),
+                );
+            }
+        };
+        // The child registry is created by the coordinator's subagent
+        // wiring when it builds the nested loop at integration (see
+        // `child_registry`); here the runner owns execution with the
+        // resolved budget.
+        match runner.run_task(&prompt, budget).await {
+            Ok(text) => {
+                let bounded = bounding::cap_text(&text, self.config.max_output_bytes);
+                ToolResult {
+                    content: bounded.text,
+                    is_error: false,
+                    duration_ms: duration(),
+                    truncated: bounded.truncated,
+                    truncated_bytes: bounded.truncated_bytes,
+                }
+            }
+            Err(e) => ToolResult::err(format!("`task`: subagent failed: {e}"), duration()),
+        }
+    }
+
+    async fn dispatch_mcp(
+        &self,
+        args: &Value,
+        cwd: &Path,
+        timeout_ms: u64,
+        duration: impl Fn() -> u64,
+    ) -> ToolResult {
+        let server_name = match arg_str(args, "server") {
+            Some(s) => s.to_string(),
+            None => return ToolResult::err("`mcp` needs a `server`".to_string(), duration()),
+        };
+        let tool = match arg_str(args, "tool") {
+            Some(t) => t.to_string(),
+            None => return ToolResult::err("`mcp` needs a `tool`".to_string(), duration()),
+        };
+        let server = match self
+            .config
+            .mcp_servers
+            .iter()
+            .find(|s| s.name == server_name)
+        {
+            Some(s) => s.clone(),
+            None => {
+                return ToolResult::err(
+                    format!("unknown MCP server `{server_name}` (none configured)"),
+                    duration(),
+                );
+            }
+        };
+        let arguments = args.get("arguments").cloned().unwrap_or(Value::Null);
+        match mcp::call_mcp_tool(&server, &tool, &arguments, cwd, timeout_ms).await {
+            Ok(text) => {
+                let bounded = bounding::cap_text(&text, self.config.max_output_bytes);
+                ToolResult {
+                    content: bounded.text,
+                    is_error: false,
+                    duration_ms: duration(),
+                    truncated: bounded.truncated,
+                    truncated_bytes: bounded.truncated_bytes,
+                }
+            }
+            Err(e) => ToolResult::err(format!("`mcp`: {e}"), duration()),
+        }
+    }
+
+    fn dispatch_skill(&self, args: &Value, duration: impl Fn() -> u64) -> ToolResult {
+        let loader = match &self.skill_loader {
+            Some(l) => l.clone(),
+            None => {
+                return ToolResult::err(
+                    "`skill`: no skill loader is wired yet — slice 1.6 (skills) wires it at integration".to_string(),
+                    duration(),
+                );
+            }
+        };
+        if arg_bool(args, "list").unwrap_or(false) {
+            let names = loader.list_skills();
+            let mut out = format!("Skills ({}):\n", names.len());
+            for name in names {
+                out.push_str(&format!("- {name}\n"));
+            }
+            return ToolResult::ok(out, duration());
+        }
+        let name = match arg_str(args, "name") {
+            Some(n) => n.to_string(),
+            None => {
+                return ToolResult::err(
+                    "`skill` needs a `name` (or `list: true`)".to_string(),
+                    duration(),
+                );
+            }
+        };
+        let body = match arg_str(args, "reference") {
+            Some(reference) => loader.load_reference(&name, reference),
+            None => loader.load_body(&name),
+        };
+        match body {
+            Some(text) => {
+                let bounded = bounding::cap_text(&text, self.config.max_output_bytes);
+                ToolResult {
+                    content: bounded.text,
+                    is_error: false,
+                    duration_ms: duration(),
+                    truncated: bounded.truncated,
+                    truncated_bytes: bounded.truncated_bytes,
+                }
+            }
+            None => ToolResult::err(format!("skill `{name}` not found"), duration()),
+        }
+    }
+
+    fn dispatch_session_search(&self, args: &Value, duration: impl Fn() -> u64) -> ToolResult {
+        let searcher = match &self.session_searcher {
+            Some(s) => s.clone(),
+            None => {
+                return ToolResult::err(
+                    "`session_search`: no session store is wired yet — slice 1.4 (store) wires it at integration".to_string(),
+                    duration(),
+                );
+            }
+        };
+        let query = match arg_str(args, "query") {
+            Some(q) => q.to_string(),
+            None => {
+                return ToolResult::err("`session_search` needs a `query`".to_string(), duration());
+            }
+        };
+        let max_results = arg_u64(args, "max_results").unwrap_or(10) as usize;
+        let hits = searcher.search(&query);
+        let mut out = String::new();
+        for hit in hits.iter().take(max_results.max(1)) {
+            out.push_str(&format!(
+                "[{}] ({}) {}: {}\n",
+                hit.session_id, hit.role, hit.score, hit.content
+            ));
+        }
+        if hits.is_empty() {
+            out.push_str(&format!("No past sessions match `{query}`.\n"));
+        }
+        let bounded = bounding::cap_text(&out, self.config.max_output_bytes);
+        ToolResult {
+            content: bounded.text,
+            is_error: false,
+            duration_ms: duration(),
+            truncated: bounded.truncated,
+            truncated_bytes: bounded.truncated_bytes,
+        }
+    }
+}
+
+/// Argument helpers: all tolerant of missing/wrong-typed values (the tool
+/// reports a clear error instead of panicking).
+fn arg_str<'a>(args: &'a Value, key: &str) -> Option<&'a str> {
+    args.get(key).and_then(|v| v.as_str())
+}
+
+fn arg_u64(args: &Value, key: &str) -> Option<u64> {
+    args.get(key).and_then(|v| v.as_u64())
+}
+
+fn arg_bool(args: &Value, key: &str) -> Option<bool> {
+    args.get(key).and_then(|v| v.as_bool())
+}
+
+fn arg_str_list(args: &Value, key: &str) -> Option<Vec<String>> {
+    args.get(key).and_then(|v| v.as_array()).map(|arr| {
+        arr.iter()
+            .filter_map(|v| v.as_str().map(str::to_string))
+            .collect()
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn tool_names_cover_the_contract() {
+        let names = ToolRegistry::tool_names();
+        for expected in [
+            "bash",
+            "read",
+            "write",
+            "edit",
+            "search",
+            "fetch",
+            "websearch",
+            "git",
+            "question",
+            "task",
+            "mcp",
+            "skill",
+            "session_search",
+        ] {
+            assert!(names.contains(&expected), "missing tool {expected}");
+        }
+        assert_eq!(names.len(), 13);
+    }
+
+    #[test]
+    fn tool_definitions_have_schemas() {
+        for def in ToolRegistry::tool_definitions() {
+            assert_eq!(def.parameters["type"], "object");
+            assert!(def.parameters.get("properties").is_some());
+        }
+    }
+
+    #[test]
+    fn tool_call_defaults() {
+        let call: ToolCall = serde_json::from_value(json!({"name": "bash"})).unwrap();
+        assert_eq!(call.timeout_ms, DEFAULT_TIMEOUT_MS);
+        assert!(!call.approved);
+    }
 }

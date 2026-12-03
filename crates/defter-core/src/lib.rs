@@ -36,7 +36,10 @@ mod tests {
         // Each stub module exposes a `status()` string so the skeleton is
         // wired end-to-end without any feature code.
         assert!(llm::status().contains("TODO"));
-        assert!(tools::status().contains("TODO"));
+        // Slice 1.3: tools is implemented (Phase 1); the remaining modules
+        // are still Phase 0 stubs. (Coordinator: same one-line pattern as
+        // slice 1.4's store/memory update above.)
+        assert!(tools::status().contains("Phase 1.3"));
         // Slice 1.4: store + memory are implemented (Phase 1), so their
         // status strings no longer carry the Phase 0 TODO marker.
         // (Coordinator-owned file: this is the only change slice 1.4
