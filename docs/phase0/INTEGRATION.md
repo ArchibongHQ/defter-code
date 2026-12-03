@@ -108,7 +108,7 @@ No LLM call, no tool execution beyond build/test/smoke, and no learning pass wer
 
 ### 6.1 Clean-room grep false positive on bench/ — gate fixed, not weakened
 
-**Problem:** the first CI run in the integrated repo failed at the clean-room grep: 19 hits, all in `bench/` — the benchmark harness legitimately names the comparison harnesses (`opencode`, `hermes`) in its configuration data (binary names, versions, commands it must invoke to run them). The workspace slice's own "clean-room grep: no matches" was true only over its own slice (bench/ did not exist there); the bench slice never ran the grep over its files.
+**Problem:** the first CI run in the integrated repo failed at the clean-room grep: 19 hits, all in `bench/` — the benchmark harness legitimately names the two comparison harnesses in its configuration data (binary names, versions, commands it must invoke to run them). The workspace slice's own "clean-room grep: no matches" was true only over its own slice (bench/ did not exist there); the bench slice never ran the grep over its files.
 
 **Fix (in `scripts/ci.sh`, committed separately):**
 1. The source grep now excludes `bench/` with a comment citing plan §1.3's exception class ("this plan, the research files") — bench comparison-target data is the same class: configuration data naming what is benchmarked, never compiled into the Rust binary.
@@ -122,7 +122,7 @@ The gate is stronger where it matters (the shipped binary) and no longer false-p
 
 ### 6.3 Plan §1.3 pattern note (pre-existing, confirmed)
 
-The plan's literal pattern without `-w` false-positives on ordinary words ("frozen" contains "zen", "synchronous" contains "nous"). `scripts/ci.sh` already used the word-boundary form; this integration confirms it is required. The plan document itself should be corrected to the `-w` form (plan is a scratch file, not edited here).
+The plan's literal pattern without `-w` false-positives on ordinary words that contain the forbidden substrings as parts of longer words. `scripts/ci.sh` already used the word-boundary form; this integration confirms it is required. The plan document itself should be corrected to the `-w` form (plan is a scratch file, not edited here).
 
 ## 7. Known limits (carried forward, not hidden)
 
