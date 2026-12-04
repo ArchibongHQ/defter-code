@@ -11,6 +11,9 @@ members = [
 version = "0.1.0"
 edition = "2024"
 license = "MIT"
+# Slice 1.8: cargo-dist's github CI backend requires a repository URL.
+# This is the live remote (private ArchibongHQ/DefterCode, per PHASE1.md).
+repository = "https://github.com/ArchibongHQ/DefterCode"
 
 [workspace.dependencies]
 # Pinned per DEFTERCODE_PLAN.md §2.2 (re-verified at build time, 3 Dec 2026).
@@ -69,6 +72,52 @@ defter-core = { path = "crates/defter-core" }
 # Plan §2.2 / §2.6: musl static binary profile.
 opt-level = "s"
 lto = true
+# NOTE (slice 1.8, T3 §6 item 5): build-machine paths are remapped out of
+# the shipped binary with --remap-path-prefix via RUSTFLAGS, NOT with
+# trim-paths here: trim-paths is still unstable in Cargo 1.100.1 (the
+# profile setting fails the build: "feature `trim-paths` is required").
+# The remap recipe lives in scripts/remap-rustflags.sh and is applied by
+# scripts/build-release.sh, scripts/ci.sh, and the dist build.
 codegen-units = 1
 strip = true
 panic = "abort"
+
+# The profile that 'dist' will build with (inherits the release
+# profile above; no lto override — the release profile's fat LTO
+# (lto = true) is what the <=15 MB size target was set under).
+[profile.dist]
+inherits = "release"
+
+# Config for 'dist' (slice 1.8, plan §2.6 / §5 slice 1.8).
+# NOTE: cargo-dist 0.34.0 has NO `deb` installer (valid: shell,
+# powershell, npm, homebrew, msi, pkg) — the plan's .deb needs a
+# separate step (cargo-deb or dpkg-deb), recorded as a gap.
+# NOTE: aarch64-unknown-linux-musl does NOT build on this box (Phase 0:
+# host ld rejects aarch64 flags; no container engine for `cross`). It
+# stays listed so CI / a release machine attempts it; do not claim an
+# aarch64 artefact exists until one is produced and measured.
+[workspace.metadata.dist]
+# The preferred dist version to use in CI (Cargo.toml SemVer syntax)
+cargo-dist-version = "0.34.0"
+# Target platforms to build apps for (Rust target-triple syntax)
+targets = ["aarch64-unknown-linux-musl", "x86_64-unknown-linux-musl"]
+# The installers to generate for each app
+installers = ["shell", "powershell", "homebrew"]
+# CI backends to support
+ci = "github"
+# Path that installers should place binaries in
+install-path = "CARGO_HOME"
+# Whether to install an updater program
+install-updater = false
+# Generated files cargo-dist is allowed to find out of date (it
+# regenerates them and otherwise refuses to build). The value is an
+# artifact kind, not a path: "ci" covers the GitHub workflow files.
+# NOTE (integration, 4 Dec 2026): the generated release workflow
+# (.github/workflows/release.yml) is deliberately NOT in this tree —
+# GitHub is code-only, never a deployment target (rule 11), so no
+# workflow that publishes artefacts to GitHub is landed. The dist
+# config stays so local `cargo dist build` works; if a workflow is
+# ever generated locally it must carry the manual RUSTFLAGS remap
+# step (slice 1.8, T3 §6 item 5) before the dist build, and that
+# step must be re-applied after any `cargo dist generate`.
+allow-dirty = ["ci"]

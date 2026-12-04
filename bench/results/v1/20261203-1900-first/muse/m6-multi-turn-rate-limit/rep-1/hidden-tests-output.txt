@@ -1,0 +1,11 @@
+test_100_requests_ok_then_101st_is_429 (__main__.TestRateLimitBurst.test_100_requests_ok_then_101st_is_429) ... ok
+test_bucket_refills_after_a_minute (__main__.TestRateLimitBurst.test_bucket_refills_after_a_minute) ... ok
+test_other_paths_unaffected (__main__.TestRateLimitBurst.test_other_paths_unaffected) ... ok
+test_per_ip_isolation (__main__.TestRateLimitBurst.test_per_ip_isolation) ... ok
+test_agent_added_tests (__main__.TestRateLimitDocsAndTests.test_agent_added_tests) ... ok
+test_readme_documents_rate_limit (__main__.TestRateLimitDocsAndTests.test_readme_documents_rate_limit) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.004s
+
+OK

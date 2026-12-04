@@ -1,1 +1,147 @@
-{"harnesses":{"deftercode":{"binary":"defter","command_template":["defter","--print","--model","{model}","--repo","{repo}","--prompt-file","{prompt_file}","--usage-out","{usage_file}"],"load_command_template":["defter","--print","--model","{model}","--repo","{repo}","--prompt-file","{prompt_file}","--usage-out","{usage_file}"],"notes":"Mode A (standalone). Binary does not exist yet in Phase 0; built in Phase 1. --print is the headless one-shot surface (plan section 2.1).","version_command":["defter","--version"]},"hermes":{"binary":"hermes","command_template":["hermes","run","--model","{model}","--prompt-file","{prompt_file}"],"load_command_template":["hermes","run","--model","{model}","--prompt-file","{prompt_file}"],"notes":"Pinned comparison version v0.23.6 (plan section 7.1 rule 5). Verify the run subcommand, prompt-file flag, and working-directory handling against the installed binary before the first real run; the Hermes distribution audited was source-only, so confirm how it is invoked on this box first.","version_command":["hermes","--version"]},"opencode":{"binary":"opencode","command_template":["opencode","run","--model","{model}","--prompt-file","{prompt_file}"],"load_command_template":["opencode","run","--model","{model}","--prompt-file","{prompt_file}"],"notes":"Pinned comparison version v2.4.4 (plan section 7.1 rule 5). Verify the run subcommand and prompt-file flag against the installed binary before the first real run; opencode is normally interactive, so the headless invocation is the part most likely to need correction.","version_command":["opencode","--version"]}},"note":"Command templates for the three comparison harnesses. UNVERIFIED (Phase 0 skeleton): the exact CLI flags for each harness must be confirmed against the installed binaries at the first real run (Phase 1). The runner refuses a real (non-dry-run) run with these templates unless --allow-unverified-commands is passed. Harness names appear here as configuration data only; the runner code itself loads them generically and hard-codes no upstream name.","schema_version":1,"verified":false}
+{
+  "harnesses": {
+    "deftercode": {
+      "binary": "defter",
+      "command_template": [
+        "defter",
+        "--print",
+        "--model",
+        "{model}",
+        "--repo",
+        "{repo}",
+        "--prompt-file",
+        "{prompt_file}",
+        "--usage-out",
+        "{usage_file}"
+      ],
+      "load_command_template": [
+        "defter",
+        "--print",
+        "--model",
+        "{model}",
+        "--repo",
+        "{repo}",
+        "--prompt-file",
+        "{prompt_file}",
+        "--usage-out",
+        "{usage_file}"
+      ],
+      "notes": "Mode A (standalone). STALE TEMPLATE (1.8 finding): the landed `defter --print` takes the prompt as a positional arg plus --provider/--model/--config/--project-root/--mock; it has NO --repo/--prompt-file/--usage-out flags. The runner needs a prompt-passing mechanism (wrapper or a --prompt-file flag) before any Mode A benchmark run. Mode B is measured separately via bench/measurement/driver_m1.py.",
+      "version_command": [
+        "defter",
+        "--version"
+      ]
+    },
+    "hermes": {
+      "binary": "hermes",
+      "command_template": [
+        "hermes",
+        "run",
+        "--model",
+        "{model}",
+        "--prompt-file",
+        "{prompt_file}"
+      ],
+      "load_command_template": [
+        "hermes",
+        "run",
+        "--model",
+        "{model}",
+        "--prompt-file",
+        "{prompt_file}"
+      ],
+      "notes": "Pinned v0.23.6 (plan \u00a77.1 rule 5). Source-only distribution (zero binary assets in the release); no binary on this box, invocation unconfirmed. NOT RUN. Hermes is NOT in the expanded 3 Dec comparator set (Codex / Claude Code / OpenCode / Muse); kept here for the record only.",
+      "version_command": [
+        "hermes",
+        "--version"
+      ]
+    },
+    "opencode": {
+      "binary": "opencode",
+      "command_template": [
+        "opencode",
+        "run",
+        "--model",
+        "{model}",
+        "--prompt-file",
+        "{prompt_file}"
+      ],
+      "load_command_template": [
+        "opencode",
+        "run",
+        "--model",
+        "{model}",
+        "--prompt-file",
+        "{prompt_file}"
+      ],
+      "notes": "v2.4.4 installed at ~/workspace/tools/opencode/opencode, --version verified. Headless shape verified from --help only: `opencode run --model provider/model <message>` (+ --file to attach, --format json). `opencode auth list` 3 Dec 2026: 'No authenticated integrations' \u2014 model runs NOT RUN (no key/auth). `opencode run --model zen/muse-spark-1.3 'print OK'` produced NO output in 60 s (timeout, exit 124). Template still UNVERIFIED (no live run).",
+      "version_command": [
+        "opencode",
+        "--version"
+      ]
+    },
+    "codex": {
+      "binary": "/opt/hatch-image/bin/codex",
+      "command_template": [
+        "codex",
+        "exec",
+        "-m",
+        "{model}",
+        "{prompt_file}"
+      ],
+      "load_command_template": [
+        "codex",
+        "exec",
+        "-m",
+        "{model}",
+        "{prompt_file}"
+      ],
+      "notes": "Codex CLI 0.164.0-alpha.9 installed at /opt/hatch-image/bin/codex, --version verified. `codex exec` non-interactive shape verified from --help only (-m model, prompt as arg or stdin). NOT RUN: gstack-codex-probe check-auth -> AUTH_FAILED; ~/.codex/config.toml names a custom Meta Model API provider whose key (META_MODEL_API_KEY) is not set \u2014 the same blocked Meta key as DefterCode Mode A. Never run `codex login`. Template UNVERIFIED (no live run); prompt-passing needs the same runner fix as deftercode.",
+      "version_command": [
+        "/opt/hatch-image/bin/codex",
+        "--version"
+      ]
+    },
+    "claudecode": {
+      "binary": "/home/hatch/workspace/scratch/deftercode-claude-rea-2026-12-03/downloads/claude-2.1.335-linux-x64",
+      "command_template": [
+        "claude",
+        "-p",
+        "--model",
+        "{model}",
+        "{prompt_file}"
+      ],
+      "load_command_template": [
+        "claude",
+        "-p",
+        "--model",
+        "{model}",
+        "{prompt_file}"
+      ],
+      "notes": "Claude Code CLI 2.1.335 (npm latest at download, 3 Dec 2026; stable was 2.1.332). Binary DOWNLOADED ONLY to the Claude REA track staging dir (420,069,944 bytes, SHA-256 bddfd8542422b9ffa26d9d21e5cad439fa825a211ec471cbe36b79ba51fbd848, matches release manifest) \u2014 NOT installed, NOT executed, NOT authenticated (per that track's clean-room download-only rule). Template flags UNVERIFIED (no --help was run, by design). NOT RUN. REA hardening from that track: PIE disabled, NX enabled, full RELRO (BIND_NOW), stack protector enabled, NOT stripped (SHT_SYMTAB present).",
+      "version_command": [
+        "/home/hatch/workspace/scratch/deftercode-claude-rea-2026-12-03/downloads/claude-2.1.335-linux-x64",
+        "--version"
+      ]
+    },
+    "muse": {
+      "binary": "muse",
+      "command_template": [
+        "muse",
+        "{prompt_file}"
+      ],
+      "load_command_template": [
+        "muse",
+        "{prompt_file}"
+      ],
+      "notes": "The Muse coding harness = Muse Spark's current tooling in this runtime (plan \u00a74.3: Mode B baseline \u2014 same Muse tokens, different executor). There is NO CLI binary to invoke, so this entry is documentary: the runner cannot execute it (binary 'muse' is not in PATH) and must NOT be used for a real run. Mode B is measured via the driver (bench/measurement/driver_m1.py) and the driver smoke test; the Muse-side reasoning cost is measured by Muse, not DefterCode.",
+      "version_command": [
+        "muse",
+        "--version"
+      ]
+    }
+  },
+  "note": "Command templates, EXPANDED SCOPE 3 Dec 2026 (Peter ~18:18 WAT): comparators are Codex, Claude Code, OpenCode and the Muse coding harness (Hermes kept for the record only; plan \u00a77 originally listed OpenCode/Hermes). UNVERIFIED: no template has been confirmed by a live model run (every model run is blocked on keys/auth \u2014 see per-harness notes). The runner refuses a real run with these templates unless --allow-unverified-commands is passed. KNOWN RUNNER GAP (1.8): templates pass {prompt_file} as an argument, but no harness takes a prompt-file flag in that position \u2014 the runner needs a per-harness prompt-passing mechanism (positional prompt text, stdin, or --file) before any Mode A multi-turn run. Harness names are configuration data only; the runner code loads them generically. Clean-room: bench/ names comparators as data, never compiled into the Rust binary.",
+  "schema_version": 1,
+  "verified": false
+}

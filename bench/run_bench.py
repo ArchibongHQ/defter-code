@@ -130,6 +130,14 @@ def harness_version(cfg: dict) -> str:
         return text[0] if text else "unknown (empty version output)"
     except FileNotFoundError:
         return "NOT INSTALLED (%s not found in PATH)" % cmd[0]
+    except PermissionError:
+        # 1.8: a reference binary in the REA track staging dir is
+        # mode 660 by design (download-only, never executed) — report
+        # that instead of crashing the runner.
+        return "NOT EXECUTABLE (%s: permission denied; binary is "
+        "download-only, not installed)" % cmd[0]
+    except OSError as e:
+        return "unknown (version command failed: %s)" % e
     except subprocess.TimeoutExpired:
         return "unknown (version command timed out)"
 

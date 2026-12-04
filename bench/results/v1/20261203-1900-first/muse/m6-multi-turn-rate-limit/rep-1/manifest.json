@@ -1,0 +1,21 @@
+{
+  "schema_version": "v1",
+  "run_id": "20261203-1900-first",
+  "harness": "muse",
+  "model": "muse-spark-1.3 (Muse runtime; tokens measured by Muse, not counted here)",
+  "task": "m6-multi-turn-rate-limit",
+  "metric": 6,
+  "rep": 1,
+  "reps_planned": 1,
+  "temperature": "warm",
+  "note": "Muse-harness baseline run by Muse Spark in this runtime (own tools, not the driver). Single rep (not the plan's 3) \u2014 time-boxed slice follow-up; re-measurement should do 3 reps. Wall-clock is approximate: start epoch was recorded after the fixture reads; 31 s from implementation start to hidden-test pass, ~2 min end to end including reads. Tool calls counted from the agent transcript: ~11 (3 reads, 2 writes, 2 edits, 4 exec incl. tests + hidden tests). Turns: 1 continuous agent turn; no test-fix loop was needed (all 6 own tests passed first try). Tokens: NOT measurable from inside the Muse runtime \u2014 record as unknown, never estimated.",
+  "wall_clock_s": "~120 (approximate, see note)",
+  "tool_calls": "~11",
+  "turns": 1,
+  "test_fix_loops": 0,
+  "score": {
+    "hidden_tests_pass": true,
+    "hidden_tests": "6/6",
+    "own_tests": "6/6 (2 baseline + 4 rate-limit)"
+  }
+}

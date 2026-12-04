@@ -1,0 +1,111 @@
+{
+  "label": "codex-version",
+  "command": "/opt/hatch-image/bin/codex --version",
+  "temperature": "warm",
+  "measurement": "process-spawn-to-exit wall-clock (NOT spawn-to-first-frame unless an in-process first-frame timestamp is recorded alongside)",
+  "tool": "bench/measurement/load_latency.py (hyperfine substitute; hyperfine not installed on this box, 3 Dec 2026)",
+  "warmups": [
+    {
+      "wall_s": 0.0686,
+      "exit": 0,
+      "stdout_tail": "codex-cli 0.164.0-alpha.9\n",
+      "stderr_tail": ""
+    },
+    {
+      "wall_s": 0.089,
+      "exit": 0,
+      "stdout_tail": "codex-cli 0.164.0-alpha.9\n",
+      "stderr_tail": ""
+    },
+    {
+      "wall_s": 0.1131,
+      "exit": 0,
+      "stdout_tail": "codex-cli 0.164.0-alpha.9\n",
+      "stderr_tail": ""
+    }
+  ],
+  "runs": [
+    {
+      "wall_s": 0.0848,
+      "exit": 0,
+      "stdout_tail": "codex-cli 0.164.0-alpha.9\n",
+      "stderr_tail": ""
+    },
+    {
+      "wall_s": 0.0227,
+      "exit": 0,
+      "stdout_tail": "codex-cli 0.164.0-alpha.9\n",
+      "stderr_tail": ""
+    },
+    {
+      "wall_s": 0.0772,
+      "exit": 0,
+      "stdout_tail": "codex-cli 0.164.0-alpha.9\n",
+      "stderr_tail": ""
+    },
+    {
+      "wall_s": 0.0898,
+      "exit": 0,
+      "stdout_tail": "codex-cli 0.164.0-alpha.9\n",
+      "stderr_tail": ""
+    },
+    {
+      "wall_s": 0.1154,
+      "exit": 0,
+      "stdout_tail": "codex-cli 0.164.0-alpha.9\n",
+      "stderr_tail": ""
+    },
+    {
+      "wall_s": 0.0774,
+      "exit": 0,
+      "stdout_tail": "codex-cli 0.164.0-alpha.9\n",
+      "stderr_tail": ""
+    },
+    {
+      "wall_s": 0.0237,
+      "exit": 0,
+      "stdout_tail": "codex-cli 0.164.0-alpha.9\n",
+      "stderr_tail": ""
+    },
+    {
+      "wall_s": 0.0246,
+      "exit": 0,
+      "stdout_tail": "codex-cli 0.164.0-alpha.9\n",
+      "stderr_tail": ""
+    },
+    {
+      "wall_s": 0.0773,
+      "exit": 0,
+      "stdout_tail": "codex-cli 0.164.0-alpha.9\n",
+      "stderr_tail": ""
+    },
+    {
+      "wall_s": 0.1073,
+      "exit": 0,
+      "stdout_tail": "codex-cli 0.164.0-alpha.9\n",
+      "stderr_tail": ""
+    }
+  ],
+  "summary": {
+    "n": 10,
+    "median_s": 0.0774,
+    "range_s": [
+      0.0227,
+      0.1154
+    ],
+    "mean_s": 0.07,
+    "stdev_s": 0.0344
+  },
+  "exit_codes": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ]
+}

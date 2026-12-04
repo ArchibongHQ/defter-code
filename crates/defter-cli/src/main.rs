@@ -3,7 +3,9 @@
 //! Slice 1.1 adds `--print` (one-shot Mode A coding task, end to end
 //! through the agent loop) and `config-check` (validate `config.toml`
 //! and report provider availability — names only, never keys).
-//! Driver mode is still the Phase 1.5 stub.
+//! Slice 1.8 wires `driver`: it launches the `defter-driver` binary
+//! (same workspace) with stdio passthrough — thin wiring only, all
+//! driver behaviour lives in `defter-driver`.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -43,8 +45,16 @@ enum Command {
         #[arg(long)]
         smoke_test: bool,
     },
-    /// Run agent-driver mode (Phase 1.5 — not implemented yet).
-    Driver,
+    /// Launch the agent-driver binary (same workspace) with stdio
+    /// passthrough. Thin wiring only (slice 1.8): the driver binary
+    /// owns the protocol; this subcommand only finds it, forwards
+    /// stdio + args, and propagates its exit code.
+    Driver {
+        /// Arguments forwarded verbatim to `defter-driver`
+        /// (e.g. `--project-root`, `--data-dir`, `--protocol-version`).
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+        args: Vec<String>,
+    },
     /// Run one coding task end-to-end (Mode A) and print the result.
     /// Needs a provider key in the environment (e.g. DEFTER_API_KEY)
     /// unless `--mock` is given.
@@ -101,12 +111,7 @@ fn main() -> Result<()> {
                 defter_tui::run_interactive()
             }
         }
-        Some(Command::Driver) => {
-            println!(
-                "defter driver: Phase 0 stub — driver protocol not implemented yet (Phase 1.5)."
-            );
-            Ok(())
-        }
+        Some(Command::Driver { args }) => run_driver(args),
         Some(Command::Print {
             prompt,
             provider,
@@ -117,6 +122,53 @@ fn main() -> Result<()> {
         }) => run_print(prompt, provider, model, config, project_root, mock),
         Some(Command::ConfigCheck { config }) => run_config_check(config),
     }
+}
+
+/// Slice 1.8 — `defter driver` wiring (thin only).
+///
+/// Locates the `defter-driver` binary shipped beside `defter`
+/// (same `target/release/` dir when built/installed together),
+/// falling back to a `defter-driver` on PATH, spawns it with
+/// inherited stdio (the driver protocol is NDJSON on stdio, so
+/// nothing may be buffered or rewritten here), and propagates its
+/// exit code unchanged — including exit 3, the driver's fail-closed
+/// "provider key configured" refusal.
+fn run_driver(args: Vec<String>) -> Result<()> {
+    let driver = locate_driver_binary()?;
+    let status = std::process::Command::new(&driver)
+        .args(&args)
+        .stdin(std::process::Stdio::inherit())
+        .stdout(std::process::Stdio::inherit())
+        .stderr(std::process::Stdio::inherit())
+        .status()
+        .with_context(|| format!("spawning driver binary {}", driver.display()))?;
+    match status.code() {
+        Some(0) => Ok(()),
+        Some(code) => std::process::exit(code),
+        None => Err(anyhow!("defter-driver terminated by signal")),
+    }
+}
+
+fn locate_driver_binary() -> Result<PathBuf> {
+    if let Ok(exe) = std::env::current_exe()
+        && let Some(dir) = exe.parent()
+    {
+        let candidate = dir.join("defter-driver");
+        if candidate.is_file() {
+            return Ok(candidate);
+        }
+    }
+    if let Ok(path) = std::env::var("PATH") {
+        for dir in std::env::split_paths(&path) {
+            let candidate = dir.join("defter-driver");
+            if candidate.is_file() {
+                return Ok(candidate);
+            }
+        }
+    }
+    Err(anyhow!(
+        "defter-driver binary not found next to `defter` or on PATH (build the workspace first: cargo build --release)"
+    ))
 }
 
 fn load_app_config(config: Option<PathBuf>) -> Result<defter_core::llm::AppConfig> {
@@ -311,9 +363,69 @@ mod tests {
     }
 
     #[test]
+    fn cli_parses_driver_passthrough() {
+        let cli = Cli::try_parse_from([
+            "defter",
+            "driver",
+            "--protocol-version",
+            "--project-root",
+            "/tmp/proj",
+        ])
+        .expect("defter driver must parse with passthrough args");
+        assert!(matches!(
+            cli.command,
+            Some(Command::Driver { args })
+                if args == vec!["--protocol-version", "--project-root", "/tmp/proj"]
+        ));
+    }
+
+    #[test]
     fn cli_parses_config_check() {
         let cli = Cli::try_parse_from(["defter", "config-check"])
             .expect("defter config-check must parse");
         assert!(matches!(cli.command, Some(Command::ConfigCheck { .. })));
+    }
+
+    // Plan §8.3 B8: CLI options are scoped per command. The model /
+    // prompt flags (--provider, --model, --mock) live only on `print`;
+    // lifecycle commands (tui, config-check, version) must reject
+    // them. `driver` is trailing passthrough by design, so defter
+    // forwards the flags verbatim and the driver binary rejects them.
+    #[test]
+    fn cli_options_scoped_per_command() {
+        for sub in ["tui", "config-check", "version"] {
+            for flag in ["--model", "--provider", "--mock"] {
+                assert!(
+                    Cli::try_parse_from(["defter", sub, flag, "x"]).is_err(),
+                    "defter {sub} must reject {flag}"
+                );
+            }
+        }
+        let cli = Cli::try_parse_from([
+            "defter",
+            "print",
+            "--model",
+            "m",
+            "--provider",
+            "p",
+            "--mock",
+            "fix the bug",
+        ])
+        .expect("defter print must accept the model flags");
+        assert!(matches!(
+            cli.command,
+            Some(Command::Print {
+                model: Some(_),
+                provider: Some(_),
+                mock: true,
+                ..
+            })
+        ));
+        let cli = Cli::try_parse_from(["defter", "driver", "--model", "x"])
+            .expect("defter driver forwards args verbatim");
+        assert!(matches!(
+            cli.command,
+            Some(Command::Driver { args }) if args == vec!["--model", "x"]
+        ));
     }
 }

@@ -30,3 +30,33 @@ model is a parameter (`--model`); the recommended value is
 `muse-spark-1.3` via the Meta Model API (plan §9.2 decision 2,
 undecided until Peter supplies a key — decision 1). No key exists,
 no key is created, bought, or entered by this harness.
+
+## Addendum — expanded scope, slice 1.8 (3 Dec 2026, Peter ~18:18 WAT)
+
+The expanded comparator set is listed in the table below (the prior
+set is kept above for the record only). Full availability table,
+numbers, and the REA hardening facts are in
+`docs/phase1/BENCHMARK.md` (the first-run record, PRELIMINARY for
+DefterCode-own numbers pending 1.9/1.10 re-measurement).
+
+| Harness | Version | Status 3 Dec 2026 |
+|---|---|---|
+| Codex | 0.164.0-alpha.9 | Installed `/opt/hatch-image/bin/codex`; AUTH_FAILED (Meta key unset). NOT RUN. |
+| Claude Code CLI | 2.1.335 | Downloaded only (420,069,944 B, SHA-256 `bddfd854…`); `--version` verified on a throwaway copy, `-p` → "Not logged in · Please run /login" (exit 1). NOT RUN. |
+| Claude Code Desktop | 18.19841.1 | Unpacked (668 MB), NOT installed — not a runnable comparator. |
+| OpenCode | v2.4.4 | Installed; no authenticated integrations; `run` hangs with no output (60 s timeout). NOT RUN. |
+| Muse harness | (this runtime) | No CLI binary; Mode B baseline via the driver. |
+| Hermes | v0.23.6 | Source-only; not in the expanded set. |
+
+Runner changes in 1.8: `harness_commands.json` gains entries for the
+three new comparators (all UNVERIFIED, `verified: false`);
+`run_bench.py` `harness_version()` now reports NOT EXECUTABLE instead
+of crashing on a mode-660 reference binary; new measurement scripts
+`measurement/driver_m1.py` (Mode B m1) and
+`measurement/load_latency.py` (hyperfine substitute — hyperfine is not
+installed on this box). Known runner gap (1.8): templates pass
+`{prompt_file}` as an argument, but no harness takes a prompt-file
+flag in that position — the runner needs a per-harness prompt-passing
+mechanism before any Mode A multi-turn run. Also: the Phase 0
+deftercode template's `--print` flag does not exist — the landed CLI
+is the `print` subcommand (`defter print --mock …`).

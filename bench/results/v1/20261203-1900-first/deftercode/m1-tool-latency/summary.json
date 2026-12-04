@@ -1,0 +1,245 @@
+{
+  "harness": "deftercode",
+  "mode": "B (agent-driver; no model in the loop, zero LLM tokens)",
+  "metric": 1,
+  "task": "m1-tool-latency (fixed 20-call script, same order)",
+  "binary": "/home/hatch/workspace/scratch/deftercode-phase1-2026-12-03/slice-1.8-packaging/repo/target/release/defter-driver",
+  "reps": 3,
+  "per_rep": [
+    {
+      "rep": 1,
+      "roundtrip_ms": {
+        "n": 20,
+        "p50": 1.805,
+        "p95": 54.904,
+        "min": 1.026,
+        "max": 111.533,
+        "median": 1.805,
+        "range": [
+          1.026,
+          111.533
+        ]
+      },
+      "server_duration_ms": {
+        "n": 20,
+        "p50": 0.0,
+        "p95": 53.0,
+        "min": 0,
+        "max": 110,
+        "median": 0.0,
+        "range": [
+          0,
+          110
+        ]
+      },
+      "overhead_ms": {
+        "n": 20,
+        "p50": 1.626,
+        "p95": 2.844,
+        "min": 1.026,
+        "max": 4.224,
+        "median": 1.626,
+        "range": [
+          1.026,
+          4.224
+        ]
+      }
+    },
+    {
+      "rep": 2,
+      "roundtrip_ms": {
+        "n": 20,
+        "p50": 1.623,
+        "p95": 55.659,
+        "min": 0.981,
+        "max": 82.017,
+        "median": 1.623,
+        "range": [
+          0.981,
+          82.017
+        ]
+      },
+      "server_duration_ms": {
+        "n": 20,
+        "p50": 0.0,
+        "p95": 54.35,
+        "min": 0,
+        "max": 80,
+        "median": 0.0,
+        "range": [
+          0,
+          80
+        ]
+      },
+      "overhead_ms": {
+        "n": 20,
+        "p50": 1.348,
+        "p95": 2.108,
+        "min": 0.981,
+        "max": 2.575,
+        "median": 1.348,
+        "range": [
+          0.981,
+          2.575
+        ]
+      }
+    },
+    {
+      "rep": 3,
+      "roundtrip_ms": {
+        "n": 20,
+        "p50": 1.349,
+        "p95": 46.91,
+        "min": 0.819,
+        "max": 47.39,
+        "median": 1.349,
+        "range": [
+          0.819,
+          47.39
+        ]
+      },
+      "server_duration_ms": {
+        "n": 20,
+        "p50": 0.0,
+        "p95": 45.05,
+        "min": 0,
+        "max": 46,
+        "median": 0.0,
+        "range": [
+          0,
+          46
+        ]
+      },
+      "overhead_ms": {
+        "n": 20,
+        "p50": 1.3,
+        "p95": 1.919,
+        "min": 0.819,
+        "max": 2.56,
+        "median": 1.3,
+        "range": [
+          0.819,
+          2.56
+        ]
+      }
+    }
+  ],
+  "all_calls": {
+    "roundtrip_ms": {
+      "n": 60,
+      "p50": 1.594,
+      "p95": 52.041,
+      "min": 0.819,
+      "max": 111.533,
+      "median": 1.594,
+      "range": [
+        0.819,
+        111.533
+      ]
+    },
+    "server_duration_ms": {
+      "n": 60,
+      "p50": 0.0,
+      "p95": 50.15,
+      "min": 0,
+      "max": 110,
+      "median": 0.0,
+      "range": [
+        0,
+        110
+      ]
+    },
+    "overhead_ms": {
+      "n": 60,
+      "p50": 1.388,
+      "p95": 2.561,
+      "min": 0.819,
+      "max": 4.224,
+      "median": 1.388,
+      "range": [
+        0.819,
+        4.224
+      ]
+    }
+  },
+  "by_kind": {
+    "read": {
+      "roundtrip_ms": {
+        "n": 30,
+        "p50": 1.044,
+        "p95": 2.683,
+        "min": 0.819,
+        "max": 4.224,
+        "median": 1.044,
+        "range": [
+          0.819,
+          4.224
+        ]
+      },
+      "server_duration_ms": {
+        "n": 30,
+        "p50": 0.0,
+        "p95": 0.0,
+        "min": 0,
+        "max": 0,
+        "median": 0.0,
+        "range": [
+          0,
+          0
+        ]
+      }
+    },
+    "search": {
+      "roundtrip_ms": {
+        "n": 15,
+        "p50": 1.775,
+        "p95": 2.923,
+        "min": 1.311,
+        "max": 3.016,
+        "median": 1.775,
+        "range": [
+          1.311,
+          3.016
+        ]
+      },
+      "server_duration_ms": {
+        "n": 15,
+        "p50": 0.0,
+        "p95": 1.0,
+        "min": 0,
+        "max": 1,
+        "median": 0,
+        "range": [
+          0,
+          1
+        ]
+      }
+    },
+    "bash": {
+      "roundtrip_ms": {
+        "n": 15,
+        "p50": 7.858,
+        "p95": 90.872,
+        "min": 5.356,
+        "max": 111.533,
+        "median": 7.858,
+        "range": [
+          5.356,
+          111.533
+        ]
+      },
+      "server_duration_ms": {
+        "n": 15,
+        "p50": 6.0,
+        "p95": 89.0,
+        "min": 4,
+        "max": 110,
+        "median": 6,
+        "range": [
+          4,
+          110
+        ]
+      }
+    }
+  }
+}

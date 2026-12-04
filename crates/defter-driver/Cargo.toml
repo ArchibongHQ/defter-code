@@ -3,6 +3,7 @@ name = "defter-driver"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 publish = false
 description = "DefterCode agent-driver mode (stdio JSON-RPC tool executor, no LLM inside) — Phase 1 slice 1.5"
 
@@ -22,3 +23,8 @@ tracing-subscriber.workspace = true
 
 [dev-dependencies]
 tempfile = "3"
+
+[package.metadata.dist]
+# Slice 1.8: publish = false hides the binary from cargo-dist; dist = true
+# opts this binary back in (plan §2.6: cargo-dist artefacts).
+dist = true

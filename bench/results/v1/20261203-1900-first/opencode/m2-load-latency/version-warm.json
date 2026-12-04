@@ -1,0 +1,111 @@
+{
+  "label": "opencode-version",
+  "command": "/home/hatch/workspace/tools/opencode/opencode --version",
+  "temperature": "warm",
+  "measurement": "process-spawn-to-exit wall-clock (NOT spawn-to-first-frame unless an in-process first-frame timestamp is recorded alongside)",
+  "tool": "bench/measurement/load_latency.py (hyperfine substitute; hyperfine not installed on this box, 3 Dec 2026)",
+  "warmups": [
+    {
+      "wall_s": 0.4806,
+      "exit": 0,
+      "stdout_tail": "opencode v2.4.4\n",
+      "stderr_tail": ""
+    },
+    {
+      "wall_s": 0.3992,
+      "exit": 0,
+      "stdout_tail": "opencode v2.4.4\n",
+      "stderr_tail": ""
+    },
+    {
+      "wall_s": 0.3497,
+      "exit": 0,
+      "stdout_tail": "opencode v2.4.4\n",
+      "stderr_tail": ""
+    }
+  ],
+  "runs": [
+    {
+      "wall_s": 0.3947,
+      "exit": 0,
+      "stdout_tail": "opencode v2.4.4\n",
+      "stderr_tail": ""
+    },
+    {
+      "wall_s": 0.4076,
+      "exit": 0,
+      "stdout_tail": "opencode v2.4.4\n",
+      "stderr_tail": ""
+    },
+    {
+      "wall_s": 0.3003,
+      "exit": 0,
+      "stdout_tail": "opencode v2.4.4\n",
+      "stderr_tail": ""
+    },
+    {
+      "wall_s": 0.378,
+      "exit": 0,
+      "stdout_tail": "opencode v2.4.4\n",
+      "stderr_tail": ""
+    },
+    {
+      "wall_s": 0.3695,
+      "exit": 0,
+      "stdout_tail": "opencode v2.4.4\n",
+      "stderr_tail": ""
+    },
+    {
+      "wall_s": 0.3423,
+      "exit": 0,
+      "stdout_tail": "opencode v2.4.4\n",
+      "stderr_tail": ""
+    },
+    {
+      "wall_s": 0.3776,
+      "exit": 0,
+      "stdout_tail": "opencode v2.4.4\n",
+      "stderr_tail": ""
+    },
+    {
+      "wall_s": 0.8398,
+      "exit": 0,
+      "stdout_tail": "opencode v2.4.4\n",
+      "stderr_tail": ""
+    },
+    {
+      "wall_s": 1.1908,
+      "exit": 0,
+      "stdout_tail": "opencode v2.4.4\n",
+      "stderr_tail": ""
+    },
+    {
+      "wall_s": 0.588,
+      "exit": 0,
+      "stdout_tail": "opencode v2.4.4\n",
+      "stderr_tail": ""
+    }
+  ],
+  "summary": {
+    "n": 10,
+    "median_s": 0.3863,
+    "range_s": [
+      0.3003,
+      1.1908
+    ],
+    "mean_s": 0.5189,
+    "stdev_s": 0.2844
+  },
+  "exit_codes": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ]
+}

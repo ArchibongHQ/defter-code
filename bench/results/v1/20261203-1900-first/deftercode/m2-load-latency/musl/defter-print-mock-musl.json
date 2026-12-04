@@ -1,0 +1,111 @@
+{
+  "label": "defter-print-mock-musl",
+  "command": "/home/hatch/workspace/scratch/deftercode-phase1-2026-12-03/slice-1.8-packaging/repo/target/x86_64-unknown-linux-musl/release/defter print --mock hi",
+  "temperature": "warm",
+  "measurement": "process-spawn-to-exit wall-clock (NOT spawn-to-first-frame unless an in-process first-frame timestamp is recorded alongside)",
+  "tool": "bench/measurement/load_latency.py (hyperfine substitute; hyperfine not installed on this box, 3 Dec 2026)",
+  "warmups": [
+    {
+      "wall_s": 0.2797,
+      "exit": 0,
+      "stdout_tail": "Mock run complete: the task was executed against the mock provider (no LLM call, no key).\n",
+      "stderr_tail": "defter --print done: session=3c6576e4-77a4-45ba-87d6-f7d593d0fa10 steps=2 tool_calls=1 tokens=220 prompt + 50 completion (110 cached, 0 reasoning)\n"
+    },
+    {
+      "wall_s": 0.4123,
+      "exit": 0,
+      "stdout_tail": "Mock run complete: the task was executed against the mock provider (no LLM call, no key).\n",
+      "stderr_tail": "defter --print done: session=cb54e901-e86c-4d2f-bbdf-12baad3cf61b steps=2 tool_calls=1 tokens=220 prompt + 50 completion (110 cached, 0 reasoning)\n"
+    },
+    {
+      "wall_s": 0.1861,
+      "exit": 0,
+      "stdout_tail": "Mock run complete: the task was executed against the mock provider (no LLM call, no key).\n",
+      "stderr_tail": "defter --print done: session=62d1ed76-99d6-4104-8992-08261cf71dc3 steps=2 tool_calls=1 tokens=220 prompt + 50 completion (110 cached, 0 reasoning)\n"
+    }
+  ],
+  "runs": [
+    {
+      "wall_s": 0.3269,
+      "exit": 0,
+      "stdout_tail": "Mock run complete: the task was executed against the mock provider (no LLM call, no key).\n",
+      "stderr_tail": "defter --print done: session=f4aea460-023a-47fd-b34b-1b85bcb8fbac steps=2 tool_calls=1 tokens=220 prompt + 50 completion (110 cached, 0 reasoning)\n"
+    },
+    {
+      "wall_s": 0.1909,
+      "exit": 0,
+      "stdout_tail": "Mock run complete: the task was executed against the mock provider (no LLM call, no key).\n",
+      "stderr_tail": "defter --print done: session=438c6626-dde3-490b-9103-d20cd8afd287 steps=2 tool_calls=1 tokens=220 prompt + 50 completion (110 cached, 0 reasoning)\n"
+    },
+    {
+      "wall_s": 0.2942,
+      "exit": 0,
+      "stdout_tail": "Mock run complete: the task was executed against the mock provider (no LLM call, no key).\n",
+      "stderr_tail": "defter --print done: session=921706ee-cb06-478d-85f1-7ddde91cb95f steps=2 tool_calls=1 tokens=220 prompt + 50 completion (110 cached, 0 reasoning)\n"
+    },
+    {
+      "wall_s": 0.1973,
+      "exit": 0,
+      "stdout_tail": "Mock run complete: the task was executed against the mock provider (no LLM call, no key).\n",
+      "stderr_tail": "defter --print done: session=b1280123-4b46-48f0-ba32-adefff5e4f1e steps=2 tool_calls=1 tokens=220 prompt + 50 completion (110 cached, 0 reasoning)\n"
+    },
+    {
+      "wall_s": 0.29,
+      "exit": 0,
+      "stdout_tail": "Mock run complete: the task was executed against the mock provider (no LLM call, no key).\n",
+      "stderr_tail": "defter --print done: session=1cd0c400-b0bf-47e1-882e-447e5767e9a0 steps=2 tool_calls=1 tokens=220 prompt + 50 completion (110 cached, 0 reasoning)\n"
+    },
+    {
+      "wall_s": 0.3927,
+      "exit": 0,
+      "stdout_tail": "Mock run complete: the task was executed against the mock provider (no LLM call, no key).\n",
+      "stderr_tail": "defter --print done: session=48bd18aa-72fe-4c9f-acee-96e9e0362bca steps=2 tool_calls=1 tokens=220 prompt + 50 completion (110 cached, 0 reasoning)\n"
+    },
+    {
+      "wall_s": 0.42,
+      "exit": 0,
+      "stdout_tail": "Mock run complete: the task was executed against the mock provider (no LLM call, no key).\n",
+      "stderr_tail": "defter --print done: session=547d94bd-6971-42fa-b787-3917a6628297 steps=2 tool_calls=1 tokens=220 prompt + 50 completion (110 cached, 0 reasoning)\n"
+    },
+    {
+      "wall_s": 0.3118,
+      "exit": 0,
+      "stdout_tail": "Mock run complete: the task was executed against the mock provider (no LLM call, no key).\n",
+      "stderr_tail": "defter --print done: session=46673409-43fc-4b3b-ad78-3db6f3aa477c steps=2 tool_calls=1 tokens=220 prompt + 50 completion (110 cached, 0 reasoning)\n"
+    },
+    {
+      "wall_s": 0.2848,
+      "exit": 0,
+      "stdout_tail": "Mock run complete: the task was executed against the mock provider (no LLM call, no key).\n",
+      "stderr_tail": "defter --print done: session=a563decd-b4b2-47b3-9cb3-e90aabceb659 steps=2 tool_calls=1 tokens=220 prompt + 50 completion (110 cached, 0 reasoning)\n"
+    },
+    {
+      "wall_s": 0.2903,
+      "exit": 0,
+      "stdout_tail": "Mock run complete: the task was executed against the mock provider (no LLM call, no key).\n",
+      "stderr_tail": "defter --print done: session=b4bc2063-3a4e-4a0a-9069-9dd63c6cf137 steps=2 tool_calls=1 tokens=220 prompt + 50 completion (110 cached, 0 reasoning)\n"
+    }
+  ],
+  "summary": {
+    "n": 10,
+    "median_s": 0.2923,
+    "range_s": [
+      0.1909,
+      0.42
+    ],
+    "mean_s": 0.2999,
+    "stdev_s": 0.0721
+  },
+  "exit_codes": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ]
+}

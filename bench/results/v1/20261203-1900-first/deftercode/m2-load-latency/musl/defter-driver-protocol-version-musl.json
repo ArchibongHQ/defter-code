@@ -1,0 +1,111 @@
+{
+  "label": "defter-driver-protocol-version-musl",
+  "command": "/home/hatch/workspace/scratch/deftercode-phase1-2026-12-03/slice-1.8-packaging/repo/target/x86_64-unknown-linux-musl/release/defter-driver --protocol-version",
+  "temperature": "warm",
+  "measurement": "process-spawn-to-exit wall-clock (NOT spawn-to-first-frame unless an in-process first-frame timestamp is recorded alongside)",
+  "tool": "bench/measurement/load_latency.py (hyperfine substitute; hyperfine not installed on this box, 3 Dec 2026)",
+  "warmups": [
+    {
+      "wall_s": 0.0218,
+      "exit": 0,
+      "stdout_tail": "driver protocol_version: 1.0\n",
+      "stderr_tail": ""
+    },
+    {
+      "wall_s": 0.0164,
+      "exit": 0,
+      "stdout_tail": "driver protocol_version: 1.0\n",
+      "stderr_tail": ""
+    },
+    {
+      "wall_s": 0.0797,
+      "exit": 0,
+      "stdout_tail": "driver protocol_version: 1.0\n",
+      "stderr_tail": ""
+    }
+  ],
+  "runs": [
+    {
+      "wall_s": 0.0172,
+      "exit": 0,
+      "stdout_tail": "driver protocol_version: 1.0\n",
+      "stderr_tail": ""
+    },
+    {
+      "wall_s": 0.0767,
+      "exit": 0,
+      "stdout_tail": "driver protocol_version: 1.0\n",
+      "stderr_tail": ""
+    },
+    {
+      "wall_s": 0.0321,
+      "exit": 0,
+      "stdout_tail": "driver protocol_version: 1.0\n",
+      "stderr_tail": ""
+    },
+    {
+      "wall_s": 0.0617,
+      "exit": 0,
+      "stdout_tail": "driver protocol_version: 1.0\n",
+      "stderr_tail": ""
+    },
+    {
+      "wall_s": 0.015,
+      "exit": 0,
+      "stdout_tail": "driver protocol_version: 1.0\n",
+      "stderr_tail": ""
+    },
+    {
+      "wall_s": 0.0151,
+      "exit": 0,
+      "stdout_tail": "driver protocol_version: 1.0\n",
+      "stderr_tail": ""
+    },
+    {
+      "wall_s": 0.0133,
+      "exit": 0,
+      "stdout_tail": "driver protocol_version: 1.0\n",
+      "stderr_tail": ""
+    },
+    {
+      "wall_s": 0.0645,
+      "exit": 0,
+      "stdout_tail": "driver protocol_version: 1.0\n",
+      "stderr_tail": ""
+    },
+    {
+      "wall_s": 0.0171,
+      "exit": 0,
+      "stdout_tail": "driver protocol_version: 1.0\n",
+      "stderr_tail": ""
+    },
+    {
+      "wall_s": 0.0108,
+      "exit": 0,
+      "stdout_tail": "driver protocol_version: 1.0\n",
+      "stderr_tail": ""
+    }
+  ],
+  "summary": {
+    "n": 10,
+    "median_s": 0.0171,
+    "range_s": [
+      0.0108,
+      0.0767
+    ],
+    "mean_s": 0.0323,
+    "stdev_s": 0.0253
+  },
+  "exit_codes": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ]
+}

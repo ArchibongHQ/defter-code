@@ -1,0 +1,111 @@
+{
+  "label": "defter-tui-smoke",
+  "command": "/home/hatch/workspace/scratch/deftercode-phase1-2026-12-03/slice-1.8-packaging/repo/bench/../target/release/defter tui --smoke-test",
+  "temperature": "warm",
+  "measurement": "process-spawn-to-exit wall-clock (NOT spawn-to-first-frame unless an in-process first-frame timestamp is recorded alongside)",
+  "tool": "bench/measurement/load_latency.py (hyperfine substitute; hyperfine not installed on this box, 3 Dec 2026)",
+  "warmups": [
+    {
+      "wall_s": 0.0409,
+      "exit": 0,
+      "stdout_tail": "defter-tui smoke test ok: one frame drawn, terminal restored\n",
+      "stderr_tail": ""
+    },
+    {
+      "wall_s": 0.0065,
+      "exit": 0,
+      "stdout_tail": "defter-tui smoke test ok: one frame drawn, terminal restored\n",
+      "stderr_tail": ""
+    },
+    {
+      "wall_s": 0.0104,
+      "exit": 0,
+      "stdout_tail": "defter-tui smoke test ok: one frame drawn, terminal restored\n",
+      "stderr_tail": ""
+    }
+  ],
+  "runs": [
+    {
+      "wall_s": 0.0129,
+      "exit": 0,
+      "stdout_tail": "defter-tui smoke test ok: one frame drawn, terminal restored\n",
+      "stderr_tail": ""
+    },
+    {
+      "wall_s": 0.0235,
+      "exit": 0,
+      "stdout_tail": "defter-tui smoke test ok: one frame drawn, terminal restored\n",
+      "stderr_tail": ""
+    },
+    {
+      "wall_s": 0.0514,
+      "exit": 0,
+      "stdout_tail": "defter-tui smoke test ok: one frame drawn, terminal restored\n",
+      "stderr_tail": ""
+    },
+    {
+      "wall_s": 0.0191,
+      "exit": 0,
+      "stdout_tail": "defter-tui smoke test ok: one frame drawn, terminal restored\n",
+      "stderr_tail": ""
+    },
+    {
+      "wall_s": 0.0098,
+      "exit": 0,
+      "stdout_tail": "defter-tui smoke test ok: one frame drawn, terminal restored\n",
+      "stderr_tail": ""
+    },
+    {
+      "wall_s": 0.0103,
+      "exit": 0,
+      "stdout_tail": "defter-tui smoke test ok: one frame drawn, terminal restored\n",
+      "stderr_tail": ""
+    },
+    {
+      "wall_s": 0.0157,
+      "exit": 0,
+      "stdout_tail": "defter-tui smoke test ok: one frame drawn, terminal restored\n",
+      "stderr_tail": ""
+    },
+    {
+      "wall_s": 0.0531,
+      "exit": 0,
+      "stdout_tail": "defter-tui smoke test ok: one frame drawn, terminal restored\n",
+      "stderr_tail": ""
+    },
+    {
+      "wall_s": 0.0103,
+      "exit": 0,
+      "stdout_tail": "defter-tui smoke test ok: one frame drawn, terminal restored\n",
+      "stderr_tail": ""
+    },
+    {
+      "wall_s": 0.0113,
+      "exit": 0,
+      "stdout_tail": "defter-tui smoke test ok: one frame drawn, terminal restored\n",
+      "stderr_tail": ""
+    }
+  ],
+  "summary": {
+    "n": 10,
+    "median_s": 0.0143,
+    "range_s": [
+      0.0098,
+      0.0531
+    ],
+    "mean_s": 0.0217,
+    "stdev_s": 0.0167
+  },
+  "exit_codes": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ]
+}
