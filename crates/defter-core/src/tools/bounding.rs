@@ -74,6 +74,10 @@ pub struct BoundedCollector {
     spool_path: PathBuf,
     spool_bytes: u64,
     spool_cap: u64,
+    /// False once spool creation or any spool write has failed (B25 /
+    /// G-12: a failed retention must fail closed, never advertise a
+    /// dead spool path). True while retention is healthy.
+    spool_ok: bool,
 }
 
 /// Outcome of [`BoundedCollector::finish`].
@@ -90,19 +94,32 @@ pub struct CollectedOutput {
     /// Backing spool file, kept only when output was truncated; `None`
     /// otherwise (the spool file is deleted in that case).
     pub spool_path: Option<PathBuf>,
+    /// True iff output was truncated AND the spool retention failed
+    /// (creation or a write failed), so the omitted bytes are NOT
+    /// recoverable. B25 / G-12: callers must fail the tool call when
+    /// this is set, never advertise a spool path.
+    pub spool_failed: bool,
 }
 
 impl BoundedCollector {
     /// Create a collector. `max_bytes` is the in-memory cap (split evenly
     /// between head and tail); `spool_cap` bounds the backing file.
+    /// The spool file is created in the system temp dir.
     pub fn new(max_bytes: usize, spool_cap: u64) -> Self {
+        Self::new_in_dir(max_bytes, spool_cap, &std::env::temp_dir())
+    }
+
+    /// Create a collector with the spool file in `dir` (same behaviour
+    /// as [`BoundedCollector::new`] otherwise). Tests use this to point
+    /// the spool at a directory that cannot hold a file.
+    pub fn new_in_dir(max_bytes: usize, spool_cap: u64, dir: &std::path::Path) -> Self {
         let nanos = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map(|d| d.as_nanos())
             .unwrap_or(0);
-        let spool_path =
-            std::env::temp_dir().join(format!("defter-spool-{}-{nanos}.bin", std::process::id()));
+        let spool_path = dir.join(format!("defter-spool-{}-{nanos}.bin", std::process::id()));
         let spool = std::fs::File::create(&spool_path).ok();
+        let spool_ok = spool.is_some();
         Self {
             head: Vec::new(),
             tail: VecDeque::new(),
@@ -113,6 +130,7 @@ impl BoundedCollector {
             spool_path,
             spool_bytes: 0,
             spool_cap,
+            spool_ok,
         }
     }
 
@@ -128,6 +146,10 @@ impl BoundedCollector {
             let writable = (self.spool_cap - self.spool_bytes).min(chunk.len() as u64) as usize;
             if spool.write_all(&chunk[..writable]).is_ok() {
                 self.spool_bytes += writable as u64;
+            } else {
+                // B25 / G-12: a failed write means the spool is
+                // incomplete — retention has failed, record it.
+                self.spool_ok = false;
             }
         }
         let mut rest = chunk;
@@ -159,11 +181,17 @@ impl BoundedCollector {
             let tail = String::from_utf8_lossy(&tail_bytes).into_owned();
             format!("{head}\n[... omitted {truncated_bytes} bytes ...]\n{tail}")
         };
-        let spool_path = if truncated {
-            Some(self.spool_path.clone())
+        // B25 / G-12: advertise the spool path ONLY when truncated AND
+        // retention succeeded. When truncated and retention failed, the
+        // omitted bytes are unrecoverable — report the failure and no
+        // path (and remove any partial spool file, so no dead partial
+        // file lingers). When not truncated nothing was lost, so a
+        // failed spool creation is not a failure.
+        let (spool_path, spool_failed) = if truncated && self.spool_ok {
+            (Some(self.spool_path.clone()), false)
         } else {
             let _ = std::fs::remove_file(&self.spool_path);
-            None
+            (None, truncated && !self.spool_ok)
         };
         CollectedOutput {
             text,
@@ -171,6 +199,7 @@ impl BoundedCollector {
             truncated_bytes,
             total_bytes: self.total,
             spool_path,
+            spool_failed,
         }
     }
 }
@@ -230,5 +259,71 @@ mod tests {
         assert!(!out.truncated);
         assert_eq!(out.text, "tiny");
         assert!(out.spool_path.is_none());
+    }
+
+    #[test]
+    fn collector_healthy_truncation_reports_no_spool_failure() {
+        let mut c = BoundedCollector::new(10, 1_000_000);
+        c.push(b"0123456789ABCDEF");
+        let out = c.finish();
+        assert!(out.truncated);
+        assert!(!out.spool_failed);
+        assert!(out.spool_path.is_some());
+        if let Some(p) = out.spool_path {
+            let _ = std::fs::remove_file(p);
+        }
+    }
+
+    #[test]
+    fn collector_failed_spool_reports_failure_and_no_path() {
+        // B25 / G-12: a regular file used as the spool dir makes
+        // File::create fail with ENOTDIR (works even as root, where
+        // permission bits cannot force a failure). A failed retention
+        // must report spool_failed and advertise no spool path —
+        // never a lossy success pointing at a dead path.
+        let dir = std::env::temp_dir().join(format!(
+            "defter-spool-test-{}-{}.notadir",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0)
+        ));
+        std::fs::write(&dir, b"not a directory").expect("test fixture file");
+        let mut c = BoundedCollector::new_in_dir(10, 1_000_000, &dir);
+        c.push(b"0123456789ABCDEF");
+        let out = c.finish();
+        assert!(out.truncated, "output must still be truncated");
+        assert!(out.spool_failed, "failed retention must be reported");
+        assert!(
+            out.spool_path.is_none(),
+            "no dead spool path may be advertised"
+        );
+        // The bounded head/tail text stays valid — only retention failed.
+        assert!(out.text.starts_with("01234"));
+        assert!(out.text.ends_with("BCDEF"));
+        let _ = std::fs::remove_file(&dir);
+    }
+
+    #[test]
+    fn collector_untruncated_output_ignores_failed_spool() {
+        // Nothing was omitted, so nothing is lost even if the spool
+        // could not be created — not a retention failure.
+        let dir = std::env::temp_dir().join(format!(
+            "defter-spool-test-{}-{}.notadir",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0)
+        ));
+        std::fs::write(&dir, b"not a directory").expect("test fixture file");
+        let mut c = BoundedCollector::new_in_dir(200_000, 1_000_000, &dir);
+        c.push(b"tiny");
+        let out = c.finish();
+        assert!(!out.truncated);
+        assert!(!out.spool_failed);
+        assert!(out.spool_path.is_none());
+        let _ = std::fs::remove_file(&dir);
     }
 }

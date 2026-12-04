@@ -30,6 +30,11 @@ pub struct ShellOutcome {
     pub truncated: bool,
     pub truncated_bytes: u64,
     pub spool_paths: Vec<PathBuf>,
+    /// True iff output was truncated AND the spool retention failed
+    /// (spool creation or a write failed), so the omitted bytes are
+    /// NOT recoverable. B25 / G-12: the tool call must fail when this
+    /// is set, never advertise a spool path.
+    pub spool_failed: bool,
     pub duration_ms: u64,
 }
 
@@ -72,6 +77,7 @@ pub async fn run_shell(
                 truncated: false,
                 truncated_bytes: 0,
                 spool_paths: Vec::new(),
+                spool_failed: false,
                 duration_ms: started.elapsed().as_millis() as u64,
             };
         }
@@ -160,6 +166,10 @@ pub async fn run_shell(
     if let Some(p) = stderr_out.spool_path {
         spool_paths.push(p);
     }
+    // B25 / G-12: retention failed on at least one truncated stream —
+    // the omitted bytes are unrecoverable. The caller (render) fails
+    // the tool call; no dead spool path is advertised.
+    let spool_failed = stdout_out.spool_failed || stderr_out.spool_failed;
 
     ShellOutcome {
         stdout: stdout_out.text,
@@ -169,6 +179,7 @@ pub async fn run_shell(
         truncated: stdout_out.truncated || stderr_out.truncated,
         truncated_bytes: stdout_out.truncated_bytes + stderr_out.truncated_bytes,
         spool_paths,
+        spool_failed,
         duration_ms: started.elapsed().as_millis() as u64,
     }
 }
@@ -210,19 +221,31 @@ pub fn render_shell_outcome(outcome: &ShellOutcome, command: &str, timeout_ms: u
         content.push_str(&format!("[exit code: {code}]"));
     }
     if outcome.truncated {
-        content.push_str(&format!(
-            "\n[output truncated: omitted {} bytes; full output spooled to {}]",
-            outcome.truncated_bytes,
-            outcome
-                .spool_paths
-                .iter()
-                .map(|p| p.display().to_string())
-                .collect::<Vec<_>>()
-                .join(", ")
-        ));
+        if outcome.spool_failed {
+            // B25 / G-12: retention failed — the omitted bytes are
+            // unrecoverable, so this is an ERROR, not a truncated
+            // success. The bounded head/tail text above stays valid;
+            // no spool path is advertised (there is none to recover).
+            content.push_str(&format!(
+                "\n[ERROR: output spool retention failed — omitted {} bytes could not be saved to a spool file, so the full output is unrecoverable]",
+                outcome.truncated_bytes
+            ));
+        } else {
+            content.push_str(&format!(
+                "\n[output truncated: omitted {} bytes; full output spooled to {}]",
+                outcome.truncated_bytes,
+                outcome
+                    .spool_paths
+                    .iter()
+                    .map(|p| p.display().to_string())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ));
+        }
     }
     let _ = command;
-    let is_error = outcome.timed_out || outcome.exit_code != Some(0);
+    // B25 / G-12: a failed retention fails the tool call.
+    let is_error = outcome.timed_out || outcome.exit_code != Some(0) || outcome.spool_failed;
     ToolResult {
         content,
         is_error,
@@ -315,6 +338,42 @@ mod tests {
             assert!(p.exists(), "spool file {p:?} should exist");
             let _ = std::fs::remove_file(p);
         }
+    }
+
+    #[tokio::test]
+    async fn shell_failed_spool_fails_the_tool_call() {
+        // B25 / G-12: when a truncated stream's spool retention
+        // failed, the rendered tool result must be an ERROR naming
+        // the spool failure — never a truncated success advertising
+        // a spool path. The bounded head/tail text stays valid.
+        let outcome = ShellOutcome {
+            stdout: "01234\n[... omitted 10 bytes ...]\nBCDEF".to_string(),
+            stderr: String::new(),
+            exit_code: Some(0),
+            timed_out: false,
+            truncated: true,
+            truncated_bytes: 10,
+            spool_paths: Vec::new(),
+            spool_failed: true,
+            duration_ms: 1,
+        };
+        let rendered = render_shell_outcome(&outcome, "seq 1 100000", 10_000);
+        assert!(rendered.is_error, "failed retention must fail the call");
+        assert!(
+            rendered.content.contains("spool retention failed"),
+            "error must name the spool failure: {}",
+            rendered.content
+        );
+        assert!(
+            !rendered.content.contains("spooled to"),
+            "no dead spool path may be advertised: {}",
+            rendered.content
+        );
+        assert!(
+            rendered.content.starts_with("01234"),
+            "bounded head/tail text stays valid: {}",
+            rendered.content
+        );
     }
 
     #[tokio::test]
