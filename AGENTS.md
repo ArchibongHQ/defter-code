@@ -145,8 +145,8 @@ export PATH="$HOME/.cargo/bin:$PATH"
 cargo build
 cargo build --release
 cargo build --release --target x86_64-unknown-linux-musl
-cargo run -q -p defter -- --help
-cargo run -q -p defter -- --version
+cargo run -q -p defter-cli -- --help
+cargo run -q -p defter-cli -- --version
 cargo run -q -p defter-tui -- --smoke-test   # one frame, no TTY, exit 0
 cargo run -q -p defter-driver -- --protocol-version
 ./scripts/ci.sh   # the full gate; run from the repo root

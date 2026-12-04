@@ -93,7 +93,7 @@ export PATH="$HOME/.cargo/bin:$PATH"
 cargo build                                  # gnu dev
 cargo build --release                        # gnu release
 cargo build --release --target x86_64-unknown-linux-musl
-cargo run -q -p defter -- --help
+cargo run -q -p defter-cli -- --help
 cargo run -q -p defter-tui -- --smoke-test   # no TTY needed, exit 0
 ./scripts/ci.sh                              # fmt, clippy, clean-room grep,
                                              # audit, deny, nextest, smoke test

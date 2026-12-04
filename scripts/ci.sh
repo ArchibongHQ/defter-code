@@ -40,9 +40,13 @@ echo "== clean-room grep =="
 # --exclude=AGENTS.md — standing-rules prose (same exception class as
 # docs/deferred/: reference prose, never compiled into the Rust binary).
 # The binary-strings step below remains the release gate for both.
+# EXCEPTION (__pycache__, applied 4 Dec 2026 — same fix as slice 1.8
+# staging): a compiled .pyc holds the assembled grep pattern (the gate
+# builds it from fragments so the script does not match itself), so
+# scripts/__pycache__/ must be excluded or CI fails on its own artefact.
 PATTERN="open""code|her""mes|no""us|ze""n|darwin""ian|hon""cho|me""m0"
 if grep -riw -E "$PATTERN" \
-    --exclude-dir=target --exclude-dir=bench --exclude-dir=deferred --exclude-dir=.git --exclude=Cargo.lock --exclude=AGENTS.md . ; then
+    --exclude-dir=target --exclude-dir=bench --exclude-dir=deferred --exclude-dir=.git --exclude-dir=__pycache__ --exclude=Cargo.lock --exclude=AGENTS.md --exclude=*.pyc . ; then
     echo "CI FAIL: clean-room grep found a forbidden name (see above)" >&2
     exit 1
 fi

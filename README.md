@@ -57,8 +57,8 @@ cargo build --release --target aarch64-unknown-linux-musl
 ## Run
 
 ```sh
-cargo run -q -p defter -- --help
-cargo run -q -p defter -- --version
+cargo run -q -p defter-cli -- --help
+cargo run -q -p defter-cli -- --version
 cargo run -q -p defter-tui -- --smoke-test   # one frame, no TTY, exit 0
 cargo run -q -p defter-tui                   # interactive: q / Esc / Ctrl-C to quit
 cargo run -q -p defter-driver -- --protocol-version
