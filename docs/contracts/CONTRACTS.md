@@ -16,7 +16,7 @@ directory is the plan's own example, Meta Model API
 
 | # | Contract | Version | Frozen | File | Machine-readable |
 |---|---|---|---|---|---|
-| 1 | Jarvis-driver JSON-RPC protocol | **1.0** | 2026-12-03 | `01-driver-protocol.md` | `schemas/driver-protocol-v1.json` |
+| 1 | agent-driver JSON-RPC protocol | **1.0.1** | 2026-12-03 | `01-driver-protocol.md` | `schemas/driver-protocol-v1.json` |
 | 2 | Provider config schema (`config.toml`) | **1.0** | 2026-12-03 | `02-provider-config.md` | `schemas/provider-config-v1.json` |
 | 3 | SQLite schema + migrations | **1.0** (`0001_initial`) | 2026-12-03 | `03-sqlite-schema.md` | `migrations/0001_initial.sql` |
 | 4 | Skill frontmatter schema | **1.0** | 2026-12-03 | `04-skill-frontmatter.md` | `schemas/skill-frontmatter-v1.json` |
@@ -82,6 +82,7 @@ Rules:
 | Date | Contract | Version | Change | Approver |
 |---|---|---|---|---|
 | 2026-12-03 | All five | 1.0 | Initial freeze (Phase 0, slice 0.3). | — (coordinator integration; Peter approves the Phase 0 exit) |
+| 2026-12-04 | 1 | 1.0.1 | Editorial (Patch): the driver mode renamed to "agent-driver" throughout (contract title, §5 example, mode references). No behaviour change; protocol version stays 1.0. | Peter Archibong |
 
 ## Verification performed in this slice (throwaway only)
 

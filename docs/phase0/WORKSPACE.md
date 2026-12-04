@@ -178,7 +178,7 @@ Usage: defter [COMMAND]
 Commands:
   version  Show the core library description (Phase 0 stub)
   tui      Launch the full-screen TUI (Phase 0: empty TUI)
-  driver   Run Jarvis-driver mode (Phase 0 stub — no protocol yet)
+  driver   Run agent-driver mode (Phase 0 stub — no protocol yet)
   help     Print this message or the help of the given subcommand(s)
 $ ./target/release/defter --version
 defter 0.1.0

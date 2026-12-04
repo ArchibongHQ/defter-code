@@ -33,7 +33,7 @@ Total in repo after integration: 134 files (103 tracked in git — the differenc
   - `90508a7` Phase 0: toolchain, workspace, frozen contracts, seed v1 (draft), bench harness
   - `06fd100` Phase 0: track bench m1-repo fixture files directly (was an embedded git repo)
   - (plus the ci.sh fix commit and this record — see §6)
-- Author for the local commits: `Jarvis (DefterCode Phase 0) <jarvis@localhost>` (repo-local config only).
+- Author for the local commits: `Agent (DefterCode Phase 0) <agent@localhost>` (repo-local config only).
 - **Remote: `origin` → `https://github.com/ArchibongHQ/DefterCode.git`** (set 3 Dec 2026 ~14:47 WAT, after Peter created the repo).
 - **NOT pushed.** The parent pushes after verifying this report.
 - Intended remote (per parent updates): GitHub, **private** repo `ArchibongHQ/DefterCode`. Peter's final choice is private (he first tapped private, then said public, then re-confirmed private — private is operative). Creation via the GitHub connector failed twice (public and private attempts, both `POST https://api.github.com/user/repos` 403 "Resource not accessible by integration") — the connector cannot create repos. Peter created it himself in the GitHub UI; the parent verified it exists and is empty (409 "Git Repository is empty", no default branch yet).

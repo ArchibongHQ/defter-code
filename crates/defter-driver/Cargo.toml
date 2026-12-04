@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish = false
-description = "DefterCode Jarvis-driver mode (stdio JSON-RPC tool executor, no LLM inside) — Phase 1 slice 1.5"
+description = "DefterCode agent-driver mode (stdio JSON-RPC tool executor, no LLM inside) — Phase 1 slice 1.5"
 
 [[bin]]
 name = "defter-driver"

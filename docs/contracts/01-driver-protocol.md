@@ -1,8 +1,8 @@
-# Jarvis-Driver JSON-RPC Protocol — v1.0 FROZEN
+# Agent-Driver JSON-RPC Protocol — v1.0.1 FROZEN
 
-**Contract:** `driver-protocol` · **Version:** 1.0 · **Frozen:** 2026-12-03 (WAT)
+**Contract:** `driver-protocol` · **Version:** 1.0.1 · **Frozen:** 2026-12-03 (WAT)
 **Status:** FROZEN — see `CONTRACTS.md` for what requires a version bump.
-**Source in plan:** DefterCode plan §4.2 (Jarvis-driver mode), §2.5 (tool rules),
+**Source in plan:** DefterCode plan §4.2 (agent-driver mode), §2.5 (tool rules),
 §2.7 (sessions/skills/memory stores). Clean-room: defined from the plan's
 descriptions only; no text, strings, or endpoints copied from any reference
 project.
@@ -10,7 +10,7 @@ project.
 ## 1. Purpose and scope
 
 DefterCode in driver mode is a **local tool executor with no language-model
-call inside it**. A driver (Jarvis, running in the Muse runtime) does all
+call inside it**. A driver (a coding agent, running in the Muse runtime) does all
 reasoning and sends tool calls; DefterCode executes shell/file/web tools fast
 and returns results. The driver burns the language-model tokens; DefterCode
 burns zero language-model tokens in this mode. Its observable costs (tool
@@ -149,7 +149,7 @@ called before a successful `initialize`; doing so returns `-32002`
 | Field | Type | Required | Rule |
 |---|---|---|---|
 | `protocol_version` | string `"MAJOR.MINOR"` | yes | Driver's version (§3). |
-| `client_name` | string | yes | e.g. `"jarvis"`. Free-form identifier, ≤128 chars. |
+| `client_name` | string | yes | e.g. `"agent"`. Free-form identifier, ≤128 chars. |
 | `client_version` | string | yes | Driver version string, ≤64 chars. |
 | `capabilities` | object | no | Driver-declared capabilities. v1 keys: `supports_approval_flag` (boolean, default `false` — whether the driver will ever send `approved: true`); `max_response_bytes` (integer, default 1 MiB — advisory cap the driver asks DefterCode to respect when bounding `tools/call` text). Unknown keys ignored. |
 | `cwd` | string | no | Default working directory for tool calls in this session (absolute path). If omitted, DefterCode's process cwd at startup. `tools/call` may override per call (§5.3). |

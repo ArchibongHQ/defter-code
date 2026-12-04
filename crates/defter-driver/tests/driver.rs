@@ -142,7 +142,7 @@ fn initialize(proc: &mut Proc, version: &str) -> Value {
         "jsonrpc": "2.0", "id": 1, "method": "initialize",
         "params": {
             "protocol_version": version,
-            "client_name": "jarvis-stdio-test",
+            "client_name": "agent-stdio-test",
             "client_version": "0.1.0-test",
         },
     }));

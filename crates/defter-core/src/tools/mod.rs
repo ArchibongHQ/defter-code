@@ -103,7 +103,7 @@ pub fn classify_tool_for_task(keywords: &[&str]) -> Option<&'static str> {
 }
 
 /// A single tool invocation, as it arrives from the agent loop or the
-/// Jarvis driver (driver protocol §5.3: `{name, arguments, timeout_ms,
+/// agent-driver (driver protocol §5.3: `{name, arguments, timeout_ms,
 /// cwd}`).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ToolCall {

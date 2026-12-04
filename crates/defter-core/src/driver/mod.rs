@@ -1,7 +1,7 @@
-//! Jarvis-driver protocol — Phase 1 slice 1.5 (Mode B, plan §4.2).
+//! agent-driver protocol — Phase 1 slice 1.5 (Mode B, plan §4.2).
 //!
 //! DefterCode in driver mode is a local stdio JSON-RPC tool executor
-//! with **no language-model call inside it**. Jarvis (in the Muse
+//! with **no language-model call inside it**. A coding agent (in the Muse
 //! runtime) does all the reasoning and sends tool calls; DefterCode
 //! executes shell/file/web tools fast and returns results. The
 //! protocol is frozen v1.0 (`docs/contracts/01-driver-protocol.md`);

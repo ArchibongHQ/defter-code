@@ -43,7 +43,7 @@ enum Command {
         #[arg(long)]
         smoke_test: bool,
     },
-    /// Run Jarvis-driver mode (Phase 1.5 — not implemented yet).
+    /// Run agent-driver mode (Phase 1.5 — not implemented yet).
     Driver,
     /// Run one coding task end-to-end (Mode A) and print the result.
     /// Needs a provider key in the environment (e.g. DEFTER_API_KEY)

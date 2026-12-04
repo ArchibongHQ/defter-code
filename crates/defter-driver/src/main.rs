@@ -1,8 +1,8 @@
-//! `defter-driver` — thin binary: Jarvis-driver mode (Phase 1 slice 1.5).
+//! `defter-driver` — thin binary: agent-driver mode (Phase 1 slice 1.5).
 //!
 //! Stdio NDJSON JSON-RPC executor (frozen protocol v1.0,
 //! `docs/contracts/01-driver-protocol.md`). No LLM client is linked
-//! into this binary: it only executes tools. Jarvis does the
+//! into this binary: it only executes tools. A coding agent does the
 //! reasoning; this process burns zero LLM tokens.
 //!
 //! Startup order (contract §6.5): the fail-closed key check runs
@@ -31,7 +31,7 @@ use defter_core::safety::Policy;
 #[command(
     name = "defter-driver",
     version,
-    about = "DefterCode Jarvis-driver mode (stdio JSON-RPC executor)"
+    about = "DefterCode agent-driver mode (stdio JSON-RPC executor)"
 )]
 struct Args {
     /// Print the frozen protocol version and exit.

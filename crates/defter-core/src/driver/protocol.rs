@@ -1,4 +1,4 @@
-//! JSON-RPC 2.0 envelope helpers for the Jarvis-driver protocol
+//! JSON-RPC 2.0 envelope helpers for the agent-driver protocol
 //! (frozen v1.0, `docs/contracts/01-driver-protocol.md`).
 //!
 //! Pure functions over `serde_json::Value`: response construction,

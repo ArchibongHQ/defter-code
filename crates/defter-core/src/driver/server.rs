@@ -1,4 +1,4 @@
-//! Jarvis-driver session: the stateful side of the stdio JSON-RPC
+//! agent-driver session: the stateful side of the stdio JSON-RPC
 //! protocol (frozen v1.0, `docs/contracts/01-driver-protocol.md`).
 //!
 //! A [`DriverServer`] owns one driver connection: the tool registry
@@ -12,7 +12,7 @@
 //!
 //! * **No LLM call inside.** There is no provider client in this
 //!   module, in `defter-core`, or in the driver binary's dependency
-//!   path — the only model call in the system is Jarvis's own. Every
+//!   path — the only model call in the system is the coding agent's own. Every
 //!   stderr event line carries `llm_tokens: 0` as the evidence.
 //! * **Fail-closed no-key rule.** Startup refusal lives in
 //!   [`super::fail_closed`]; this module never sees a key.
@@ -1508,7 +1508,7 @@ mod tests {
                 "jsonrpc": "2.0", "id": 1, "method": "initialize",
                 "params": {
                     "protocol_version": "1.0",
-                    "client_name": "jarvis-test",
+                    "client_name": "agent-test",
                     "client_version": "0.1.0-test",
                 },
             }),

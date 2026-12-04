@@ -82,7 +82,7 @@ names in the binary, no upstream service as a runtime dependency, no
 phone-home); seed approval (the approved seed v1, 3 Dec 2026 ~14:53 WAT —
 the learning loop may only optimise toward the approved seed, and any change
 to what "good" means is a seed change needing human approval); the
-Jarvis-driver fail-closed rule (no LLM call and no provider key inside the
+agent-driver fail-closed rule (no LLM call and no provider key inside the
 driver process — the driver never calls a model; on any driver error it fails
 closed and stops, never proceeds silently); and the permission policy
 (allow/ask/deny, allowlist, cwd/output-cap/process-group-kill enforcement —
@@ -513,7 +513,7 @@ rules apply.
   - *Must NOT break:* the shared guardrails, plus: never LLM-as-judge as a
     scoring authority (DF-6.10); never auto-adopt mined benchmarks (DF-2.10
     is the human-gated path); evolution runs in Mode A on the user's own
-    key or via Jarvis proposing — never an LLM call inside the driver.
+    key or via a coding agent proposing — never an LLM call inside the driver.
 - **Handoff notes.** Already done: nothing — this is new in Phase 2;
   Phase 1 provides only the skill files, the frozen-evaluator hooks, and
   the `seed verify` stub. Read first: Hermes research §4 (full GEPA
@@ -1468,7 +1468,7 @@ rules apply.
   policy display. *Tests + acceptance:* every mode displays correctly;
   unsupported combinations fall back to ask. *Must NOT break:*
   permission policy (modes are a presentation of the existing policy,
-  not a bypass); Jarvis-driver fail-closed rule; one-session approvals
+  not a bypass); agent-driver fail-closed rule; one-session approvals
   (a mode change must not silently extend an approval beyond its
   session).
 - **Handoff notes.** Already done: the policy itself (Phase 1, slice
@@ -1522,7 +1522,7 @@ rules apply.
   context-window usage and remaining subscription quota. Technical: TUI
   session header gains a context-usage meter (from the provider loop's
   token accounting) and, where the provider reports it, a quota meter.
-  Helps Jarvis decide when to checkpoint/compact before the window
+  Helps a coding agent decide when to checkpoint/compact before the window
   forces it.
 - **Why deferred:** Phase 2 — display chrome on top of Phase 1
   accounting.
@@ -1605,7 +1605,7 @@ rules apply.
   branches, user prompts and final replies across every session.
   Technical: TUI palette searching DefterCode's SQLite session store
   (titles, prompts, final replies, branches). Cheap, high value for
-  Jarvis-driver mode where sessions accumulate.
+  agent-driver mode where sessions accumulate.
 - **Why deferred:** Phase 2 — a search view on top of the Phase 1
   session store (FTS5 already exists).
 - **When scheduled:** Phase 2.
@@ -1843,7 +1843,7 @@ rules apply.
   (`codex/CODEX_BLOAT_AND_COVERAGE.md` §2.5, item N8; consolidated
   in `BLOAT_AND_COVERAGE.md` §7.2). Extract `BA-X-N8`.
 - **What it does.** Plain: record where every thread came from, so
-  later triage can tell a Jarvis-driven thread from an interactive one
+  later triage can tell an agent-driven thread from an interactive one
   or a resumed one. Technical: a source label recorded on every newly
   created or forked thread and carried in the session record
   (provenance field on the thread: origin of the thread).
@@ -1861,7 +1861,7 @@ rules apply.
   silently rewrite); SQLite sessions (Phase 1).
 - **Handoff notes.** Already done: nothing (new field). Read first:
   the audit report §2.5 N8. Gaps: the audit gives examples of source
-  values (Jarvis-driven vs interactive vs resumed) but no closed
+  values (agent-driven vs interactive vs resumed) but no closed
   vocabulary — the builder defines DefterCode's own source labels at
   build time.
 - **Status:** deferred — Phase 2.
@@ -2080,12 +2080,12 @@ rules apply.
   DefterCode's own permitted set at build time.
 - **Status:** deferred — Phase 2.
 
-### DF-2.50 — Parent-bound exec-server lifecycle (server dies with its parent — no orphaned server when Jarvis stops)
+### DF-2.50 — Parent-bound exec-server lifecycle (server dies with its parent — no orphaned server when a coding agent stops)
 - **Source:** Codex bloat + completeness audit, 3 Dec 2026
   (`codex/CODEX_BLOAT_AND_COVERAGE.md` §2.5, item N28; consolidated
   in `BLOAT_AND_COVERAGE.md` §7.2). Extract `BA-X-N28`.
 - **What it does.** Plain: bind the exec-server's lifetime to its
-  parent process — when Jarvis stops, the server dies with it, so no
+  parent process — when a coding agent stops, the server dies with it, so no
   orphaned server is ever left running. Technical: read rotating
   executor credentials from stdin and exit when the pipe closes; exit
   when the parent-owned stdin pipe closes; use agent-identity auth
@@ -2159,10 +2159,10 @@ rules apply.
 
 ### DF-2.56 — Direct API invocation from the CLI + stdio serve mode (BA-O-9)
 - **Source:** OpenCode bloat + completeness audit `OPENCODE_BLOAT_AND_COVERAGE.md` §2.4 N9. Extract `BA-O-9`.
-- **What it does.** Plain: a CLI command that makes one request to the running server by operation id (or method + path), with body, headers, and path/query parameters — the scriptable front door to the typed protocol for Peter and for Jarvis driving the harness from a shell; alongside it, the server can be started in stdio mode, speaking the protocol over standard input/output instead of a port. Technical: a thin `api` CLI adapter over the typed protocol (E4/O19) that resolves an operation id, sends the request, and prints the response; a stdio transport option on `serve` that listens on no port.
+- **What it does.** Plain: a CLI command that makes one request to the running server by operation id (or method + path), with body, headers, and path/query parameters — the scriptable front door to the typed protocol for Peter and for a coding agent driving the harness from a shell; alongside it, the server can be started in stdio mode, speaking the protocol over standard input/output instead of a port. Technical: a thin `api` CLI adapter over the typed protocol (E4/O19) that resolves an operation id, sends the request, and prints the response; a stdio transport option on `serve` that listens on no port.
 - **Why deferred:** Phase 2 — thin adapter, but it needs the typed protocol (E4/O19) to exist first.
 - **When scheduled:** Phase 2.
-- **Implementation details.** *Where it fits:* `defter` CLI + protocol. *Build order:* (1) direct-invocation command; (2) stdio serve mode. *Dependencies/crates:* none new. *Config surface:* none (per-invocation arguments). *Tests + acceptance:* a read-only operation returns the same result as the equivalent TUI action; stdio mode listens on no port; a bad operation id fails with the list of valid ones, not a hang. *Must NOT break:* typed protocol v1.0; Jarvis-driver mode (no LLM call inside the driver path); no port opened by stdio mode.
+- **Implementation details.** *Where it fits:* `defter` CLI + protocol. *Build order:* (1) direct-invocation command; (2) stdio serve mode. *Dependencies/crates:* none new. *Config surface:* none (per-invocation arguments). *Tests + acceptance:* a read-only operation returns the same result as the equivalent TUI action; stdio mode listens on no port; a bad operation id fails with the list of valid ones, not a hang. *Must NOT break:* typed protocol v1.0; agent-driver mode (no LLM call inside the driver path); no port opened by stdio mode.
 - **Handoff notes.** E4 (one typed protocol, many front-ends, §3) is NOT built as one protocol — the driver protocol exists but does not serve the TUI; an earlier note saying it was already done was wrong, corrected 3 Dec 2026. Read first: audit §2.4 N9.
 - **Status:** proposed — not approved.
 
@@ -3526,7 +3526,7 @@ rules apply.
     module over `defter-core`; TUI/desktop are the surfaces (push-to-talk
     keybinding + transcript-as-prompt). The LLM step after transcription
     goes through the normal agent loop (Mode A) or the driver (Mode B —
-    transcription is local, the reasoning stays with Jarvis).
+    transcription is local, the reasoning stays with a coding agent).
   - *Build order:* (1) `cpal` capture (16 kHz mono) + push-to-talk
     keybinding; (2) Silero VAD via `ort` (speech/silence segmentation);
     (3) `whisper-rs` STT (model downloaded on demand, CPU fallback first,
@@ -3600,8 +3600,8 @@ rules apply.
     provider call). Acceptance: one coding turn end-to-end with a spoken
     reply, on Peter's decision.
   - *Must NOT break:* the shared guardrails, plus: TTS in Mode B is a local
-    playback of Jarvis's answer — no provider call inside the driver unless
-    Jarvis explicitly makes it.
+    playback of the coding agent's answer — no provider call inside the driver unless
+    A coding agent explicitly makes it.
 - **Handoff notes.** Already done: nothing. Read first: plan §5 slice 3.1,
   Rust research §6.1. Open questions: plan §9.2 decision 6 (provider TTS
   vs local Kokoro) — Peter decides when Phase 3 starts; no voice model is
@@ -3928,7 +3928,7 @@ rules apply.
   fails/waits/passes, someone reviews or comments, the branch conflicts,
   or it drops from a merge queue; the thread stays Working until checks
   finish. Technical: session watch — after DF-2.24 opens a PR, the
-  session can watch it and re-wake Jarvis on CI failure, review, or
+  session can watch it and re-wake a coding agent on CI failure, review, or
   conflict, with the session held in Working until checks finish.
   Polling only, no webhooks required.
 - **Why deferred:** Phase 3 — needs DF-2.24 (PR opening) first.
@@ -3949,7 +3949,7 @@ rules apply.
   flagged "Look closely", mechanical renames grouped last, every changed
   file accounted for; line selections become review comments and "Ask
   about this stop" opens a thread with that context loaded. Technical: a
-  Jarvis-driven review mode for DefterCode — given a PR/branch, Jarvis
+  Agent-driven review mode for DefterCode — given a PR/branch, a coding agent
   produces a reading-order tour of the diff (in a temporary checkout,
   never the working tree) with "look closely" flags. Reuses the Rank 2
   diff scopes (DF-5.11) and Rank 3 line comments (DF-2.23).
@@ -3971,7 +3971,7 @@ rules apply.
   a fresh session each run; missed runs execute when the machine comes
   back. Technical: scheduled driver runs (local scheduler invoking the
   binary), with the fresh-session-per-run option to keep context bounded.
-  The closest upstream analogue to Jarvis's own scheduled-driver pattern,
+  The closest upstream analogue to the coding agent's own scheduled-driver pattern,
   implemented inside DefterCode's own scheduler rather than copied.
 - **Why deferred:** Phase 3 — scheduling on top of the driver.
 - **When scheduled:** Phase 3.
@@ -3980,7 +3980,7 @@ rules apply.
   approved once at creation; each run still cannot exceed its approved
   scope, and anything outside it needs a fresh approval. *Must NOT
   break:* seed approval; fail-closed rule; permission policy.
-- **Handoff notes.** Already done: nothing (Jarvis's own scheduled
+- **Handoff notes.** Already done: nothing (the coding agent's own scheduled
   driver is the pattern, not the implementation). Read first:
   `T3_REA.md` §5 Rank 23.
 - **Status:** deferred — Phase 3.
@@ -4052,7 +4052,7 @@ rules apply.
   threads via OAuth with a per-client permission cap and event
   subscriptions; a local CLI can start/send/show threads from shell
   scripts. Technical: DefterCode already has Mode B stdio JSON-RPC for
-  Jarvis — the MCP endpoint is the *generalised* version of that idea.
+  A coding agent — the MCP endpoint is the *generalised* version of that idea.
   Import the CLI-scripting half first (a thin `defter thread
   start/send/show` wrapper over the existing driver protocol); the MCP
   half only if an outside-agent need is approved.
@@ -4687,7 +4687,7 @@ rules apply.
   artifacts persist and are re-openable from the session; a rendered
   review panel for `.md` files with passage comments batch-sent to the
   agent; several sessions in one window with a switcher (low value for
-  Jarvis-driver mode — one session per process there); VS Code theme
+  agent-driver mode — one session per process there); VS Code theme
   import into the semantic-token scheme; a simplified layout for
   non-coding work (lowest priority).
 - **Why deferred:** Phase 3 — needs the desktop shell; the TUI is the
@@ -5213,7 +5213,7 @@ memory. None of them is a commitment.
 ### DF-5.06 — MCP server mode (DefterCode as an MCP server)
 - **Source:** Plan §2.5 (MCP client: "Client only in Phase 1, tool allowlist
   in config"); Rust research §2.4 ("MCP client … Phase 1: client only, tool
-  allowlist in config; server mode is the Jarvis-driver protocol (§4), not
+  allowlist in config; server mode is the agent-driver protocol (§4), not
   MCP"); OpenCode research §2.5/§4 (MCP: local stdio + remote HTTP/SSE +
   OAuth, in the reference). Extract `D-35`. **Gap flag:** no DefterCode
   design exists in any source for this item — it needs a design before it
@@ -5222,7 +5222,7 @@ memory. None of them is a commitment.
   server (exposing DefterCode's tools over MCP), instead of only DefterCode
   *calling* MCP servers as a client. Technical: not designed in any source.
   The sources are explicit that server mode in DefterCode is the
-  Jarvis-driver protocol (frozen stdio JSON-RPC 2.0, plan §4.2), not MCP —
+  agent-driver protocol (frozen stdio JSON-RPC 2.0, plan §4.2), not MCP —
   so an MCP server would be a second server protocol alongside the driver,
   and needs its own design (transport, tool exposure, allowlist,
   versioning) before it can be scheduled.
@@ -5231,7 +5231,7 @@ memory. None of them is a commitment.
   scopes it.
 - **When scheduled:** unscheduled — proposed, no phase assigned. Do not
   schedule until a design exists and Peter asks for MCP-server interop (as
-  opposed to the driver protocol, which already covers Jarvis driving
+  opposed to the driver protocol, which already covers a coding agent driving
   DefterCode).
 - **Implementation details.**
   - *Where it fits:* *If* built: a thin surface over `defter-core` (like
@@ -5258,7 +5258,7 @@ memory. None of them is a commitment.
     process.
 - **Handoff notes.** Already done: Phase 1 MCP *client* (allowlist). Read
   first: plan §2.5, Rust research §2.4. Open questions: whether MCP-server
-  interop is wanted at all, given the driver protocol already covers Jarvis
+  interop is wanted at all, given the driver protocol already covers a coding agent
   driving DefterCode — ask Peter before designing. **Scope correction
   (bloat audit §6.1, 3 Dec 2026):** Codex evidence for MCP is client-side
   only — this entry rests on the OpenCode track (OpenCode research
@@ -5275,13 +5275,13 @@ memory. None of them is a commitment.
   the Agent Client Protocol, the way editors drive other coding agents.
   Technical: ACP is the protocol the reference's Rust client already speaks
   as a client. DefterCode's equivalent interop in Phase 1 is the
-  Jarvis-driver protocol (frozen stdio JSON-RPC). An ACP surface would be
+  agent-driver protocol (frozen stdio JSON-RPC). An ACP surface would be
   a second client protocol over the same `defter-core`. No DefterCode ACP
   design exists in the sources.
 - **Why deferred:** "ACP is enough" is the audit's verdict for editor
   integration — i.e. ACP (not a bespoke VS Code extension) is the *route*,
   but no DefterCode ACP surface is scoped in Phase 1/2/3. The driver
-  protocol covers Jarvis; ACP would cover editors.
+  protocol covers a coding agent; ACP would cover editors.
 - **When scheduled:** unscheduled — proposed, no phase assigned.
 - **Implementation details.**
   - *Where it fits:* *If* built: a thin surface over `defter-core` (like
@@ -5428,7 +5428,7 @@ memory. None of them is a commitment.
   changed, one local commit at a time, everything uncommitted, or the
   full branch vs base — plus search across folded/hidden lines.
   Technical: new TUI review panel; per-turn diff is the highest-value
-  review surface for a Jarvis-driven session ("what did that turn
+  review surface for an agent-driven session ("what did that turn
   actually do?"). Backed by Rank 1 checkpoints (DF-1.03) for the
   per-turn scope.
 - **Why deferred:** proposed for Phase 1.5, not approved Phase 1 scope.
@@ -5761,7 +5761,7 @@ rejected.
 - **Source:** Plan §1.2 ("Not a multiplexer"); Rust research §1.1 (herdr
   row — "Do not build a multiplexer. But note the interface lesson: a
   socket/CLI API so *other agents* can drive sessions is exactly the
-  Jarvis-driver mode (§4)"). Extract `D-37`.
+  agent-driver mode (§4)"). Extract `D-37`.
 - **What it does.** Plain: a persistent, agent-aware terminal multiplexer
   (tmux-style) that runs other coding agents unmodified, with panes and a
   socket/CLI API. Technical: a multiplexer process hosting other agents'
@@ -6756,7 +6756,7 @@ otherwise lose. Each one names its unblock condition.
   - *Build order:* (1) Peter enters the key via Secure Vault; (2) run the
     runner on a trivial task; (3) record whether the 403 was credential-only
     or a sandbox-policy block.
-  - *Dependencies:* the Meta Model API key (Peter's step only — Jarvis
+  - *Dependencies:* the Meta Model API key (Peter's step only — a coding agent
     never runs `codex login` itself).
   - *Tests + acceptance:* one real task completes through Codex on a Muse
     model, with tokens logged. Acceptance: a live run, or a confirmed
@@ -6788,13 +6788,13 @@ otherwise lose. Each one names its unblock condition.
   helper skill.
 - **Status:** deferred — blocked on DF-7.10.
 
-### DF-7.12 — Codex builder mode (Codex writes code, Jarvis verifies) — proposed, per-task approval
+### DF-7.12 — Codex builder mode (Codex writes code, a coding agent verifies) — proposed, per-task approval
 - **Source:** `~/workspace/custom-skills/codex-helper/SKILL.md` (default use
   is Gstack /codex read-only second opinion). Extract `B3`.
 - **What it does.** Plain: let Codex write code (not just review it) — one
-  slice at a time, in its own staging directory, with Jarvis verifying
+  slice at a time, in its own staging directory, with a coding agent verifying
   (tests + review) before anything lands. Technical: builder use of the
-  Codex CLI, one slice per invocation, staging directory isolated, Jarvis
+  Codex CLI, one slice per invocation, staging directory isolated, a coding agent
   verification before landing — the same discipline as any other builder
   agent (Peter's standing rule: clear brief, own staging directory, no
   shared writable resource).
@@ -6807,7 +6807,7 @@ otherwise lose. Each one names its unblock condition.
 - **Implementation details.** *Where it fits:* the Codex helper skill +
   the task's staging directory. *Build order:* DF-7.10 first; then one
   approved slice as a trial; then record the verdict. *Tests + acceptance:*
-  the trial slice lands only after Jarvis's verification (tests + review).
+  the trial slice lands only after the coding agent's verification (tests + review).
   *Must NOT break:* the standing fan-out rules (own staging directory, no
   shared writable resource, serialise shared jobs).
 - **Handoff notes.** Already done: the skill documents the default
@@ -6848,8 +6848,8 @@ otherwise lose. Each one names its unblock condition.
   latency) applied to each comparator.
 - **Why deferred:** the comparators are not yet runnable in this
   environment: Codex needs DF-7.10 (key); Claude Code was REA-dissected
-  (3 Dec 2026 ~18:59 WAT) but never executed; the Muse harness is Jarvis
-  itself (the benchmark must be designed so Jarvis does not grade his own
+  (3 Dec 2026 ~18:59 WAT) but never executed; the Muse harness is a coding agent
+  itself (the benchmark must be designed so a coding agent does not grade its own
   work — the frozen evaluator, DF-2.02, is the guard).
 - **When scheduled:** Phase 1, slice 1.8 (the first benchmark run) — the
   comparator runs are part of that slice, not a separate phase.
@@ -7055,8 +7055,8 @@ otherwise lose. Each one names its unblock condition.
   (Recorded here because it is the single unblock for Mode A and for
   DF-7.10.)
 - **What it does.** Plain: the key that lets DefterCode talk to a model on
-  its own (Mode A) — without it, DefterCode only works in Jarvis-driver
-  mode (Mode B), where Jarvis does the reasoning. Technical: a Meta Model
+  its own (Mode A) — without it, DefterCode only works in agent-driver
+  mode (Mode B), where a coding agent does the reasoning. Technical: a Meta Model
   API key (approved by Peter as the standalone provider key), configured as
   the Mode A provider (base URL `https://api.meta.ai/v1`, bearer header),
   stored via the Secure Vault flow (connector `custom.meta-model-api`, host
@@ -7076,7 +7076,7 @@ otherwise lose. Each one names its unblock condition.
   logged); (3) Mode A end-to-end run. *Tests + acceptance:* a real Mode A
   call completes; the key never appears in a file, a log, or chat.
   *Must NOT break:* the credential rules (Secure Vault only); the
-  Jarvis-driver fail-closed rule (Mode B works without this key).
+  agent-driver fail-closed rule (Mode B works without this key).
 - **Handoff notes.** Already done: the provider trait + raw-reqwest
   fallback (Phase 1 slice 1.1). Read first: plan §4 (Modes A/B), §9.2
   decision 1. Open questions: none — the key is the only blocker.
@@ -7276,7 +7276,7 @@ Five Phase 1 candidates from the bloat + completeness audit (3 Dec 2026, `BLOAT_
 - **Status:** proposed — triage pending (bloat audit, 3 Dec 2026), not approved scope.
 ### DF-7.26 — Headless streaming JSON I/O + driver contract (REA follow-up C1)
 - **Source:** REA follow-up `REA_FOLLOWUP.md` §6.1 (C1); Claude F1, Codex X1, OpenCode O6 (event feed). Highest-value Phase 1 item in the follow-up.
-- **What it does.** Plain: when DefterCode runs headless it speaks newline-delimited JSON over its pipes — a stream of events (text deltas, tool calls, hook lifecycle, subagent text with its parent tool-call id) ending in one final result object — so Jarvis (or any caller) can drive it and read progress as it happens. Technical: an NDJSON event stream over stdio/pipes with a specified event vocabulary; plain-text and single-JSON output modes stay available; a JSON Schema constrains the final response object. The event vocabulary is specified first, before the driver is built on it.
+- **What it does.** Plain: when DefterCode runs headless it speaks newline-delimited JSON over its pipes — a stream of events (text deltas, tool calls, hook lifecycle, subagent text with its parent tool-call id) ending in one final result object — so a coding agent (or any caller) can drive it and read progress as it happens. Technical: an NDJSON event stream over stdio/pipes with a specified event vocabulary; plain-text and single-JSON output modes stay available; a JSON Schema constrains the final response object. The event vocabulary is specified first, before the driver is built on it.
 - **Why deferred:** proposed — Phase 1.5 (triage pending). It is the follow-up's highest-value Phase 1 item, but it is a medium redesign of the just-landed 1.5 driver (which is JSON-RPC request/response, not a streaming event feed); landing it now would invalidate the in-flight benchmark. The triage proposal puts it in Phase 1.5; Peter decides.
 - **When scheduled:** proposed — Phase 1.5 (triage pending).
 - **Implementation details.** *Where it fits:* `defter-driver` (stdio JSON) + `defter-core` event emission (the feed). *Build order:* (1) specify the event vocabulary (event kinds, fields, final-result schema) as a frozen contract; (2) NDJSON emission from the runner; (3) plain-text and single-JSON modes preserved; (4) schema validation of the final result (C6). *Dependencies/crates:* none new. *Config surface:* output mode (streaming JSON / plain text / single JSON). *Tests + acceptance:* a scripted headless run produces a parseable event stream and exactly one valid final result object; every event kind in the vocabulary appears in a run that exercises it; plain-text and single-JSON modes still work unchanged. *Must NOT break:* the frozen driver contract v1.0 (the vocabulary is specified before the driver is rebuilt on it — follow-up §7 gate 7); the driver never calls a model; no secret value ever reaches the stream.
@@ -7294,7 +7294,7 @@ Five Phase 1 candidates from the bloat + completeness audit (3 Dec 2026, `BLOAT_
 
 ### DF-7.28 — Spend cap + token-budget abort (REA follow-up C5)
 - **Source:** REA follow-up `REA_FOLLOWUP.md` §6.1 (C5); corroborated inside the follow-up by two tracks (spend cap; token-budget awareness gate).
-- **What it does.** Plain: Peter (or Jarvis driving DefterCode) sets a maximum spend for a run, in dollars and, for Peter's allowance, in tokens; DefterCode stops when the cap is hit and reports what it spent and what was left undone. Technical: a per-run spend cap (dollars) and token budget, checked before each model call; on hitting the cap the run stops cleanly, the session stays resumable, and the final report names the spend, the cap, and the work not done. A zero cap stops before the first model call.
+- **What it does.** Plain: Peter (or a coding agent driving DefterCode) sets a maximum spend for a run, in dollars and, for Peter's allowance, in tokens; DefterCode stops when the cap is hit and reports what it spent and what was left undone. Technical: a per-run spend cap (dollars) and token budget, checked before each model call; on hitting the cap the run stops cleanly, the session stays resumable, and the final report names the spend, the cap, and the work not done. A zero cap stops before the first model call.
 - **Why deferred:** proposed — Phase 1, triage pending. It is a Phase 1 addition from the follow-up, not approved Phase 1 scope; the triage proposal (before-benchmark vs Phase 1.5) is pending Peter's decision (see PHASE1.md).
 - **When scheduled:** proposed — Phase 1 (triage pending).
 - **Implementation details.** *Where it fits:* `defter-core` runner + driver contract (the cap is a run parameter; the stop report is part of the final result object). *Build order:* (1) cap/budget parameters on the run; (2) pre-call check + clean stop; (3) stop report (spend, cap, undone work); (4) zero-cap path. *Dependencies/crates:* none new (uses the per-step usage accounting from E10 once it exists; until then, counts from the provider usage response). *Config surface:* per-run cap/budget (flags); an optional default cap in config. *Tests + acceptance:* a run with a tiny cap stops mid-task and reports spend + undone work; a zero cap makes zero model calls; the session resumes after a cap stop. *Must NOT break:* the driver contract (the stop is a normal result, not a crash); no silent partial work — undone work is always named.
@@ -7442,7 +7442,7 @@ Phase 1 additions from the updates audit (§3, window 3 Sep – 3 Dec 2026), con
   approved is refused; enabling the sandbox alone never approves
   anything; the auto-approval setting is findable by grep and off by
   default. *Must NOT break:* the permission policy; the fail-closed
-  rule; Jarvis-driver mode (no LLM call inside the driver path).
+  rule; agent-driver mode (no LLM call inside the driver path).
 - **Handoff notes.** Gaps: the audit gives no name for the opt-in
   setting and no list of which sandbox flags exist today — the builder
   names the setting from DefterCode's own config vocabulary at build
@@ -7577,7 +7577,7 @@ Phase 1 additions from the updates audit (§3, window 3 Sep – 3 Dec 2026), con
   persisted; headless with no trust decision exits non-zero instead of
   trusting; resume/fork after a lost permission change reopens safe.
   *Must NOT break:* the permission policy; the fail-closed rule;
-  Jarvis-driver mode; existing trusted workspaces (no re-prompt storm
+  agent-driver mode; existing trusted workspaces (no re-prompt storm
   on folders already trusted under the old behaviour — the builder
   records the migration decision).
 - **Handoff notes.** Cross-reference: this is the trust gate the audit
@@ -7681,7 +7681,7 @@ Phase 1 additions from the updates audit (§3, window 3 Sep – 3 Dec 2026), con
   policy-blocked server errors naming the server and the reason; plan
   approval returns to the permission mode it came from. *Must NOT
   break:* the permission policy; the driver protocol (approval cards
-  are a Jarvis-driver surface); the fail-closed rule.
+  are an agent-driver surface); the fail-closed rule.
 - **Handoff notes.** Gaps: the audit does not specify the card-stack
   behaviour when two cards are legitimately queued — the builder
   records the queueing rule from DefterCode's own UI at build time.
@@ -7766,10 +7766,10 @@ Phase 1 additions from the updates audit (§3, window 3 Sep – 3 Dec 2026), con
 ### DF-7.51 — Machine-readable spend-limit / provider errors, surfaced immediately (updates audit P1-11)
 - **Source:** Updates audit 3 Dec 2026 (`UPDATES_AUDIT.md` §3.3). Extract `UP-P1-11`. Audit sources: Claude Code N-05; Codex CX-04; Cursor CU-07. Type: IMPROVE.
 - **What it does.** Plain: when DefterCode stops because the spend or
-  token cap is hit, Jarvis can tell that apart from every other failure
+  token cap is hit, a coding agent can tell that apart from every other failure
   — and usage is never lost just because a turn was cancelled. Technical:
   when DefterCode stops at a spend/token cap, the stop carries a stable
-  machine-readable code so Jarvis can distinguish "out of budget" from
+  machine-readable code so a coding agent can distinguish "out of budget" from
   any other failure; provider errors arrive as soon as they occur in
   the stream, naming the limit reached; usage from completed model
   calls is recorded durably as it completes, so a cancelled/failed turn
@@ -7786,7 +7786,7 @@ Phase 1 additions from the updates audit (§3, window 3 Sep – 3 Dec 2026), con
   and the exit code must agree) and P1-17 (driver event feed).
   *Dependencies/crates:* none new. *Config surface:* the spend/token
   cap itself (already a concept); no new setting named by the audit.
-  *Tests + acceptance:* a cap stop carries the stable code and Jarvis
+  *Tests + acceptance:* a cap stop carries the stable code and a coding agent
   can branch on it without parsing text; a provider error names the
   limit in the stream the moment it occurs; a cancelled turn reports
   its completed-call usage as a lower bound, never empty. *Must NOT
@@ -7826,7 +7826,7 @@ Phase 1 additions from the updates audit (§3, window 3 Sep – 3 Dec 2026), con
   quiet headless run is stopped at the watchdog period, exits non-zero,
   and names what was left undone; a finished headless run exits
   promptly instead of hanging; every provider request type has a
-  timeout. *Must NOT break:* the P1-14 exit-code contract; Jarvis-driver
+  timeout. *Must NOT break:* the P1-14 exit-code contract; agent-driver
   mode (the watchdog is in the runner, not the model path); long
   legitimate runs (the period is configurable).
 - **Handoff notes.** Gaps: the audit names the 5-minute default but no
@@ -7855,7 +7855,7 @@ Phase 1 additions from the updates audit (§3, window 3 Sep – 3 Dec 2026), con
   reference that resolves to a real log line; invalid CLI input fails
   early with a clear message and no stack trace. *Must NOT break:* the
   P1-14 exit-code contract; the driver protocol; existing error
-  wording Jarvis already branches on.
+  wording a coding agent already branches on.
 - **Handoff notes.** Gaps: the audit gives no code list and no log
   reference format — the builder defines both from DefterCode's own
   error vocabulary. Read first: audit §3.3 P1-13.
@@ -7863,7 +7863,7 @@ Phase 1 additions from the updates audit (§3, window 3 Sep – 3 Dec 2026), con
 
 ### DF-7.54 — Exit-code contract for the binary (updates audit P1-14)
 - **Source:** Updates audit 3 Dec 2026 (`UPDATES_AUDIT.md` §3.3). Extract `UP-P1-14`. Audit sources: Antigravity AG-3; fx F2. Type: ADOPT.
-- **What it does.** Plain: a written table of exit codes so Jarvis can
+- **What it does.** Plain: a written table of exit codes so a coding agent can
   branch on the result of a run without parsing text. Technical: a
   documented exit-code table (0 ok, 1 failed check/turn, 2 usage error,
   distinct code for save failure), honoured by the driver runner; a
@@ -7886,7 +7886,7 @@ Phase 1 additions from the updates audit (§3, window 3 Sep – 3 Dec 2026), con
   a denied tool or incomplete run exits non-zero with a
   machine-readable reason; a timeout yields partial output plus a
   warning, never a bare failure or a false success. *Must NOT break:*
-  any existing exit-code behaviour Jarvis already depends on (the table
+  any existing exit-code behaviour a coding agent already depends on (the table
   documents it, it does not silently change it); the driver protocol.
 - **Handoff notes.** Cross-reference: this is the exit-code contract
   the audit names; P1-09, P1-11, and P1-12 all feed codes into it.
@@ -7973,7 +7973,7 @@ Phase 1 additions from the updates audit (§3, window 3 Sep – 3 Dec 2026), con
 
 ### DF-7.57 — Headless event feed: all producers, image payloads, failure preservation, first-delta latency (updates audit P1-17)
 - **Source:** Updates audit 3 Dec 2026 (`UPDATES_AUDIT.md` §3.5). Extract `UP-P1-17`. Audit sources: Grok G1; Cursor CU-06; fx F4. Type: IMPROVE.
-- **What it does.** Plain: the headless event stream tells Jarvis
+- **What it does.** Plain: the headless event stream tells a coding agent
   everything, as it happens — every producer, every shell-output
   chunk, every model-call step, images included — and nothing printed
   before a failure is lost. Technical: extend the C1 event vocabulary
@@ -8005,7 +8005,7 @@ Phase 1 additions from the updates audit (§3, window 3 Sep – 3 Dec 2026), con
   against the fixed threshold. *Must NOT break:* the C1 contract (v1.0
   frozen — new events are additive, never a change to an existing event
   shape without Peter's approval and a version bump); the driver
-  protocol; Jarvis-driver mode.
+  protocol; agent-driver mode.
 - **Handoff notes.** Cross-reference: this is the driver event feed the
   audit names. Gaps: the audit gives no first-delta threshold value and
   no producer list — the builder takes the producer list from

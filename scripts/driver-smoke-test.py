@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Jarvis-side smoke test for DefterCode driver mode (Mode B, slice 1.5).
+"""Coding-agent-side smoke test for DefterCode driver mode (Mode B, slice 1.5).
 
 Drives the built `defter-driver` binary over stdio NDJSON on a REAL
 coding task in a throwaway fixture repo:
@@ -102,7 +102,7 @@ def main():
     try:
         send(proc, {"jsonrpc": "2.0", "id": 1, "method": "initialize",
                     "params": {"protocol_version": "1.0",
-                               "client_name": "jarvis-smoke-test",
+                               "client_name": "agent-smoke-test",
                                "client_version": "1.0"}})
         init = recv(proc)
         assert "error" not in init, init
