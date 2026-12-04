@@ -57,9 +57,16 @@ echo "== clean-room grep =="
 # the benchmark record — measurement data (result tables + the verbatim
 # command block), same class as bench/; the naming rule confines
 # comparator names to exactly those places.
+# EXCEPTION (coordinator decision, 4 Dec 2026 — same class as bench/ and
+# docs/deferred/): skills/ is excluded. It holds bundled skill prose
+# (reference data, loaded from disk at runtime, never compiled into the
+# Rust binary) — including a vendored install-guide skill that must name
+# the harnesses it wires (the command differs per harness; rewriting it
+# would break the skill). The binary-strings step below remains the
+# release gate for anything that ships in the binary.
 PATTERN="open""code|her""mes|no""us|ze""n|darwin""ian|hon""cho|me""m0"
 if grep -riw -E "$PATTERN" \
-    --exclude-dir=target --exclude-dir=bench --exclude-dir=deferred --exclude-dir=.git --exclude-dir=__pycache__ --exclude=Cargo.lock --exclude=AGENTS.md --exclude=BENCHMARK.md --exclude=*.pyc . ; then
+    --exclude-dir=target --exclude-dir=bench --exclude-dir=deferred --exclude-dir=.git --exclude-dir=__pycache__ --exclude-dir=skills --exclude=Cargo.lock --exclude=AGENTS.md --exclude=BENCHMARK.md --exclude=*.pyc . ; then
     echo "CI FAIL: clean-room grep found a forbidden name (see above)" >&2
     exit 1
 fi

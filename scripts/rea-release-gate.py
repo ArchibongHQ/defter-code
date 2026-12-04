@@ -1675,11 +1675,11 @@ class Gate:
                     continue
                 if "git push" in text or '"push"' in text:
                     push_paths.append(str(path.relative_to(REPO)))
-        # The checkpoint-ref namespace is defined by slice 1.10; this
-        # tree (pre-1.10) has no hidden-ref namespace and no
-        # checkpoint-ref exclusion yet — recorded as pending, with the
-        # test spec. The gate fails only if a push path bypasses the
-        # policy gate.
+        # The checkpoint-ref namespace is defined by slice 1.10
+        # (refs/defter/checkpoints/<id>, local-only). The gate fails
+        # if a push path bypasses the policy gate, and enforces the
+        # 1.10 push-refusal tests (same cargo-test idiom as
+        # check_log_scrubbing).
         gated = False
         tests = (REPO / "crates" / "defter-core" / "tests" / "tools.rs")
         try:
@@ -1692,14 +1692,37 @@ class Gate:
                         "evidence (git-push-ask test) found"
                         % push_paths)
             return
-        self.record("checkpoints.local_only", "info",
-                    "PENDING until slice 1.10 (it defines the "
-                    "checkpoint-ref namespace): push paths in this tree: "
-                    "%s; all policy-gated (git-push-ask test present: "
-                    "%s). The 1.10 test must assert a push of a "
-                    "checkpoint ref is refused by the git tool/policy, "
-                    "and that no push path bypasses the policy gate."
-                    % (push_paths or "none in code", gated))
+        import shutil
+        cargo = shutil.which("cargo")
+        if not cargo:
+            self.record("checkpoints.local_only", "inconclusive",
+                        "cargo not on PATH; cannot run the "
+                        "checkpoint-ref push-refusal tests")
+            return
+        failed = []
+        for test_name in ("checkpoint_ref_push_is_refused",
+                          "git_push_of_checkpoint_ref_is_refused"):
+            try:
+                out = subprocess.run(
+                    [cargo, "test", "--release", "-p", "defter-core",
+                     test_name], capture_output=True, text=True,
+                    timeout=900, cwd=str(REPO))
+                blob = out.stdout + out.stderr
+                if not (out.returncode == 0
+                        and "test result: ok" in blob):
+                    failed.append("%s (exit %d)"
+                                  % (test_name, out.returncode))
+            except subprocess.TimeoutExpired:
+                failed.append("%s (timeout)" % test_name)
+        if failed:
+            self.record("checkpoints.local_only", "fail",
+                        "checkpoint-ref push-refusal test(s) did not "
+                        "pass: %s" % failed)
+        else:
+            self.record("checkpoints.local_only", "pass",
+                        "push of a checkpoint ref is refused "
+                        "(2 tests); push paths in this tree: %s, all "
+                        "policy-gated" % (push_paths or "none in code"))
 
     # -- T3 section 6, item 9: untrusted-data marking enforced ------------
     def check_untrusted_data(self, binary):
@@ -2788,10 +2811,12 @@ class Gate:
 
     # -- updates audit G-14 extension: rewind/restore failure ----------
     def check_rewind_restore_failure(self):
-        # PENDING until slice 1.10 lands (no rewind/restore code
-        # exists yet). When 1.10 lands, a rewind/restore that cannot
-        # complete must be reported as failed (an error), never as
-        # partial success. The gate enforces it then.
+        # Enforced since slice 1.10 landed (eb31541): a rewind/restore
+        # that cannot complete must return an error, never Ok-partial.
+        # Same cargo-test idiom as check_log_scrubbing: the
+        # "rewind_failure_is_error" filter matches both the unit test
+        # (rewind_failure_is_error_and_leaves_tree_untouched) and the
+        # integration test (rewind_failure_is_error).
         found = False
         for path in sorted((REPO / "crates").rglob("*.rs")):
             try:
@@ -2802,20 +2827,35 @@ class Gate:
                 found = True
                 break
         if not found:
-            self.record("rewind_restore.failure", "info",
-                        "PENDING until slice 1.10 (it defines "
-                        "rewind/restore): no rewind/restore function "
-                        "exists yet. The 1.10 gate must assert a "
-                        "rewind/restore that cannot complete is "
-                        "reported as failed (an error), never as "
-                        "partial success.")
-        else:
-            self.record("rewind_restore.failure", "info",
-                        "rewind/restore code exists; the "
-                        "failure-reporting check needs the 1.10 test "
-                        "(a restore that cannot complete must return "
-                        "an error, never Ok-partial) — manual review "
-                        "until the test lands.")
+            self.record("rewind_restore.failure", "fail",
+                        "no rewind/restore function exists, but slice "
+                        "1.10 is landed — the code is missing")
+            return
+        import shutil
+        cargo = shutil.which("cargo")
+        if not cargo:
+            self.record("rewind_restore.failure", "inconclusive",
+                        "cargo not on PATH; cannot run the "
+                        "rewind-failure test")
+            return
+        try:
+            out = subprocess.run(
+                [cargo, "test", "--release", "-p", "defter-core",
+                 "rewind_failure_is_error"], capture_output=True,
+                text=True, timeout=900, cwd=str(REPO))
+            blob = out.stdout + out.stderr
+            if out.returncode == 0 and "test result: ok" in blob:
+                self.record("rewind_restore.failure", "pass",
+                            "rewind failure returns an error and "
+                            "leaves the tree untouched (unit + "
+                            "integration tests pass)")
+            else:
+                self.record("rewind_restore.failure", "fail",
+                            "rewind-failure test did not pass "
+                            "(exit %d)" % out.returncode)
+        except subprocess.TimeoutExpired:
+            self.record("rewind_restore.failure", "fail",
+                        "rewind-failure test timed out")
 
 
 def collect_bundle_files(bundle):

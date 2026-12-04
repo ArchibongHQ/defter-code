@@ -334,7 +334,7 @@ mod tests {
         let text = fs::read_to_string(&path).expect("copied file reads");
         assert!(text.contains("source: copied:seed/skills/git-workflow"));
         assert!(
-            text.contains("revised_at: 2026-12-03"),
+            text.contains(&format!("revised_at: {}", utc_today())),
             "revision date recorded"
         );
         assert!(text.contains("Revised for this box."));
