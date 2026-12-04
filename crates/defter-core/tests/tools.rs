@@ -599,5 +599,37 @@ async fn read_latency_is_small_on_a_10kb_file() {
     assert!(out.duration_ms < 1_000, "read took {}ms", out.duration_ms);
 }
 
+#[tokio::test]
+async fn git_push_of_checkpoint_ref_is_refused() {
+    // Slice 1.10 (DF-1.03): checkpoint refs are local-only and are
+    // never pushed. The refusal fires in the git dispatch even for an
+    // approved push (second layer under the `git-push-ask` policy
+    // gate, which runs before dispatch).
+    let tmp = fixture_root();
+    let reg = registry_for(&tmp);
+    let mut push = call(
+        "git",
+        json!({
+            "subcommand": "push",
+            "args": "origin refs/defter/checkpoints/abc-123",
+        }),
+    );
+    push.approved = true;
+    let out = reg.dispatch(&push).await;
+    assert!(out.is_error, "{}", out.content);
+    assert!(
+        out.content.contains("checkpoint ref"),
+        "refusal must name the checkpoint ref: {}",
+        out.content
+    );
+    // An ordinary approved push is NOT refused by this check (it
+    // proceeds to the shell runner and fails there only because the
+    // fixture has no remote — the error must not mention checkpoints).
+    let mut plain = call("git", json!({"subcommand": "push", "args": "origin main"}));
+    plain.approved = true;
+    let out = reg.dispatch(&plain).await;
+    assert!(!out.content.contains("checkpoint ref"), "{}", out.content);
+}
+
 #[allow(dead_code)]
 fn _unused(_p: PathBuf) {}

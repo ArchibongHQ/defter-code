@@ -991,6 +991,16 @@ impl ToolRegistry {
         // same pinned-cwd, process-group-killed shell runner as `bash`.
         if git::SHELL_SUBCOMMANDS.contains(&subcommand.as_str()) {
             let extra = arg_str(args, "args").unwrap_or("");
+            // Slice 1.10: checkpoint refs are local-only and are never
+            // pushed. This is a second layer under the `git-push-ask`
+            // policy gate (which runs before dispatch): even an approved
+            // push naming a checkpoint ref is refused here.
+            if subcommand == "push" {
+                let push_args: Vec<String> = extra.split_whitespace().map(str::to_string).collect();
+                if let Err(e) = crate::safety::refuse_push_of_ref(&push_args) {
+                    return ToolResult::err(format!("`git push`: {e}"), duration());
+                }
+            }
             let shell_cmd = if extra.is_empty() {
                 format!("git {subcommand}")
             } else {

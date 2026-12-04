@@ -18,6 +18,7 @@ use defter_core::llm::{
     AgentConfig, AgentLoop, LoopSubagentRunner, MockProvider, load_config, load_config_or_default,
     provider_for,
 };
+use defter_core::safety::{CheckpointStore, RewindMode};
 use defter_core::skills::{SkillIndex, load_user_or_bundled};
 use defter_core::store::Store;
 use defter_core::tools::dispatchers::{SkillIndexLoader, StoreSessionSearcher};
@@ -86,6 +87,68 @@ enum Command {
         #[arg(long)]
         config: Option<PathBuf>,
     },
+    /// Per-turn checkpoints (slice 1.10): capture the working tree at
+    /// a turn boundary, or list the checkpoints for a session.
+    Checkpoint {
+        #[command(subcommand)]
+        command: CheckpointCommand,
+    },
+    /// Rewind to a checkpoint (slice 1.10). Two modes: `revert-files`
+    /// restores the working tree to the checkpoint; `keep-files`
+    /// restores session/state only and leaves files on disk as they
+    /// are. A rewind that cannot complete fails with an error, never
+    /// partial success; a rewind is refused when another active
+    /// session shares the checkpoint's directory.
+    Rewind {
+        /// Checkpoint id to rewind to.
+        checkpoint: String,
+        /// `revert-files` or `keep-files`.
+        #[arg(long)]
+        mode: String,
+        /// Project root / worktree (default: current directory).
+        #[arg(long)]
+        project_root: Option<PathBuf>,
+        /// Data directory holding the checkpoint store + session store
+        /// (default: `~/.local/share/deftercode`).
+        #[arg(long)]
+        data_dir: Option<PathBuf>,
+        /// Session id doing the rewind (excluded from the
+        /// shared-directory check; default: the checkpoint's session).
+        #[arg(long)]
+        session: Option<String>,
+    },
+}
+
+/// `defter checkpoint` subcommands.
+#[derive(Subcommand)]
+enum CheckpointCommand {
+    /// Capture a checkpoint of the working tree for a session turn.
+    Create {
+        /// Owning session id.
+        #[arg(long)]
+        session: String,
+        /// Turn index within the session (default 0).
+        #[arg(long, default_value_t = 0)]
+        turn: u64,
+        /// Project root / worktree (default: current directory).
+        #[arg(long)]
+        project_root: Option<PathBuf>,
+        /// Data directory holding the checkpoint store + session store
+        /// (default: `~/.local/share/deftercode`).
+        #[arg(long)]
+        data_dir: Option<PathBuf>,
+    },
+    /// List checkpoints, newest last. With `--session`, only that
+    /// session's checkpoints.
+    List {
+        /// Only this session's checkpoints.
+        #[arg(long)]
+        session: Option<String>,
+        /// Data directory holding the checkpoint store
+        /// (default: `~/.local/share/deftercode`).
+        #[arg(long)]
+        data_dir: Option<PathBuf>,
+    },
 }
 
 fn main() -> Result<()> {
@@ -121,6 +184,22 @@ fn main() -> Result<()> {
             mock,
         }) => run_print(prompt, provider, model, config, project_root, mock),
         Some(Command::ConfigCheck { config }) => run_config_check(config),
+        Some(Command::Checkpoint { command }) => match command {
+            CheckpointCommand::Create {
+                session,
+                turn,
+                project_root,
+                data_dir,
+            } => run_checkpoint_create(session, turn, project_root, data_dir),
+            CheckpointCommand::List { session, data_dir } => run_checkpoint_list(session, data_dir),
+        },
+        Some(Command::Rewind {
+            checkpoint,
+            mode,
+            project_root,
+            data_dir,
+            session,
+        }) => run_rewind(checkpoint, mode, project_root, data_dir, session),
     }
 }
 
@@ -188,6 +267,205 @@ fn data_dir_for(config: &defter_core::llm::AppConfig) -> PathBuf {
         Some(h) => h.join(".local/share/deftercode"),
         None => PathBuf::from(".deftercode-data"),
     }
+}
+
+/// Slice 1.10 — default data directory (same default as
+/// `data_dir_for` without needing a provider config).
+fn default_data_dir() -> PathBuf {
+    let home = std::env::var_os("HOME").map(PathBuf::from);
+    match home {
+        Some(h) => h.join(".local/share/deftercode"),
+        None => PathBuf::from(".deftercode-data"),
+    }
+}
+
+fn checkpoint_store_for(data_dir: &Option<PathBuf>) -> Result<CheckpointStore> {
+    let dir = data_dir.clone().unwrap_or_else(default_data_dir);
+    CheckpointStore::new(dir.join("checkpoints"))
+        .with_context(|| format!("opening checkpoint store at {}", dir.display()))
+}
+
+/// Slice 1.10 — record a checkpoint/rewind event in the session
+/// store's ledger (best-effort: a ledger failure is warned on stderr
+/// and never fails the checkpoint/rewind itself — the checkpoint is
+/// the record; the ledger row is the cross-reference). The ledger's
+/// `session_id` is a foreign key, so a session the store has never
+/// seen (e.g. a CLI-only checkpoint for a session id with no messages
+/// yet) falls back to an unlinked row whose detail still names the
+/// session — the event is kept, never dropped.
+fn record_checkpoint_ledger(data_dir: &Option<PathBuf>, session: &str, kind: &str, detail: &str) {
+    let dir = data_dir.clone().unwrap_or_else(default_data_dir);
+    match Store::open(dir.join("deftercode.db")) {
+        Ok(store) => {
+            if store.record_ledger(Some(session), kind, detail).is_err()
+                && let Err(e) = store.record_ledger(None, kind, detail)
+            {
+                eprintln!("warning: ledger record failed ({e}); continuing");
+            }
+        }
+        Err(e) => eprintln!("warning: session store unavailable ({e}); continuing"),
+    }
+}
+
+fn run_checkpoint_create(
+    session: String,
+    turn: u64,
+    project_root: Option<PathBuf>,
+    data_dir: Option<PathBuf>,
+) -> Result<()> {
+    let worktree = project_root
+        .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
+    let store = checkpoint_store_for(&data_dir)?;
+    // Message count at capture time, from the session store when it
+    // opens; 0 when the session has no messages yet.
+    let message_count = data_dir
+        .clone()
+        .map(|d| d.join("deftercode.db"))
+        .and_then(|db| Store::open(db).ok())
+        .and_then(|s| s.message_count(&session).ok())
+        .unwrap_or(0);
+    let checkpoint = store.create(&session, turn, message_count, &worktree)?;
+    record_checkpoint_ledger(
+        &data_dir,
+        &session,
+        "checkpoint",
+        &format!(
+            "{{\"id\":\"{}\",\"session\":\"{}\",\"turn\":{},\"worktree\":\"{}\",\"ref\":{}}}",
+            checkpoint.id,
+            checkpoint.session_id,
+            checkpoint.turn_index,
+            checkpoint.worktree.display(),
+            checkpoint
+                .git_ref
+                .as_deref()
+                .map(|r| format!("\"{r}\""))
+                .unwrap_or_else(|| "null".to_string()),
+        ),
+    );
+    println!(
+        "checkpoint {} created for session {} turn {} ({} entries{})",
+        checkpoint.id,
+        checkpoint.session_id,
+        checkpoint.turn_index,
+        checkpoint.entries.len(),
+        checkpoint
+            .git_ref
+            .as_deref()
+            .map(|r| format!(", ref {r}"))
+            .unwrap_or_default(),
+    );
+    Ok(())
+}
+
+fn run_checkpoint_list(session: Option<String>, data_dir: Option<PathBuf>) -> Result<()> {
+    let store = checkpoint_store_for(&data_dir)?;
+    let checkpoints = match &session {
+        Some(id) => store.list(id)?,
+        None => store.list_all()?,
+    };
+    if checkpoints.is_empty() {
+        println!("No checkpoints.");
+        return Ok(());
+    }
+    for checkpoint in checkpoints {
+        println!(
+            "{} session={} turn={} {} worktree={}{}",
+            checkpoint.id,
+            checkpoint.session_id,
+            checkpoint.turn_index,
+            checkpoint.created_at,
+            checkpoint.worktree.display(),
+            checkpoint
+                .git_ref
+                .as_deref()
+                .map(|r| format!(" ref={r}"))
+                .unwrap_or_default(),
+        );
+    }
+    Ok(())
+}
+
+fn run_rewind(
+    checkpoint_id: String,
+    mode: String,
+    project_root: Option<PathBuf>,
+    data_dir: Option<PathBuf>,
+    session: Option<String>,
+) -> Result<()> {
+    let mode = RewindMode::parse(&mode).map_err(|e| anyhow!("{e}"))?;
+    let store = checkpoint_store_for(&data_dir)?;
+    // `--project-root`, when given, must be the checkpoint's worktree:
+    // rewinding from the wrong directory is refused rather than
+    // applied to a tree the caller did not mean.
+    if let Some(root) = &project_root {
+        let checkpoint = store.get(&checkpoint_id)?;
+        let given = std::fs::canonicalize(root).unwrap_or_else(|_| root.clone());
+        if given != checkpoint.worktree {
+            return Err(anyhow!(
+                "checkpoint {} belongs to worktree {}, not {}",
+                checkpoint_id,
+                checkpoint.worktree.display(),
+                given.display()
+            ));
+        }
+    }
+    // Other active sessions' working directories, for the
+    // shared-directory refusal. The rewinding session itself (the
+    // checkpoint's session, or `--session` when given) is excluded.
+    let mut other_active_cwds: Vec<PathBuf> = Vec::new();
+    let dir = data_dir.clone().unwrap_or_else(default_data_dir);
+    match Store::open(dir.join("deftercode.db")) {
+        Ok(session_store) => {
+            if let Ok(checkpoint) = store.get(&checkpoint_id) {
+                let self_id = session
+                    .clone()
+                    .unwrap_or_else(|| checkpoint.session_id.clone());
+                if let Ok(sessions) = session_store.list_sessions(Some("active")) {
+                    for s in sessions {
+                        if s.id != self_id && !s.cwd.is_empty() {
+                            other_active_cwds.push(PathBuf::from(s.cwd));
+                        }
+                    }
+                }
+            }
+        }
+        // The shared-directory refusal depends on the session store:
+        // if it cannot be opened, say so loudly rather than silently
+        // rewinding without the check.
+        Err(e) => {
+            eprintln!("warning: session store unavailable ({e}); shared-directory check skipped")
+        }
+    }
+    // A rewind that cannot complete returns an error (never Ok-partial)
+    // — `?` propagates it and this function prints no success line.
+    let outcome = store.rewind(&checkpoint_id, mode, &other_active_cwds)?;
+    let session_id = session.unwrap_or_else(|| {
+        store
+            .get(&checkpoint_id)
+            .map(|c| c.session_id)
+            .unwrap_or_default()
+    });
+    record_checkpoint_ledger(
+        &data_dir,
+        &session_id,
+        "rewind",
+        &format!(
+            "{{\"id\":\"{}\",\"session\":\"{}\",\"mode\":\"{}\",\"restored\":{},\"removed\":{}}}",
+            outcome.checkpoint_id,
+            session_id,
+            outcome.mode.as_str(),
+            outcome.files_restored,
+            outcome.files_removed,
+        ),
+    );
+    println!(
+        "rewound to checkpoint {} (mode {}, {} file(s) restored, {} removed)",
+        outcome.checkpoint_id,
+        outcome.mode.as_str(),
+        outcome.files_restored,
+        outcome.files_removed,
+    );
+    Ok(())
 }
 
 fn run_config_check(config: Option<PathBuf>) -> Result<()> {
@@ -386,6 +664,46 @@ mod tests {
         assert!(matches!(cli.command, Some(Command::ConfigCheck { .. })));
     }
 
+    #[test]
+    fn cli_parses_rewind_modes() {
+        for mode in ["revert-files", "keep-files"] {
+            let cli = Cli::try_parse_from(["defter", "rewind", "abc-123", "--mode", mode])
+                .expect("defter rewind must parse");
+            assert!(matches!(
+                cli.command,
+                Some(Command::Rewind { checkpoint, .. }) if checkpoint == "abc-123"
+            ));
+        }
+    }
+
+    #[test]
+    fn cli_parses_checkpoint_create_and_list() {
+        let cli = Cli::try_parse_from([
+            "defter",
+            "checkpoint",
+            "create",
+            "--session",
+            "sess-1",
+            "--turn",
+            "3",
+        ])
+        .expect("defter checkpoint create must parse");
+        assert!(matches!(
+            cli.command,
+            Some(Command::Checkpoint {
+                command: CheckpointCommand::Create { turn: 3, .. }
+            })
+        ));
+        let cli = Cli::try_parse_from(["defter", "checkpoint", "list", "--session", "sess-1"])
+            .expect("defter checkpoint list must parse");
+        assert!(matches!(
+            cli.command,
+            Some(Command::Checkpoint {
+                command: CheckpointCommand::List { .. }
+            })
+        ));
+    }
+
     // Plan §8.3 B8: CLI options are scoped per command. The model /
     // prompt flags (--provider, --model, --mock) live only on `print`;
     // lifecycle commands (tui, config-check, version) must reject
@@ -393,7 +711,7 @@ mod tests {
     // forwards the flags verbatim and the driver binary rejects them.
     #[test]
     fn cli_options_scoped_per_command() {
-        for sub in ["tui", "config-check", "version"] {
+        for sub in ["tui", "config-check", "version", "rewind"] {
             for flag in ["--model", "--provider", "--mock"] {
                 assert!(
                     Cli::try_parse_from(["defter", sub, flag, "x"]).is_err(),

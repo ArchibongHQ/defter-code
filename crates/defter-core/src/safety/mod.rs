@@ -17,13 +17,20 @@
 //!   byte-identically with [`snapshot::rollback`].
 //! * [`diff::DiffReview`] — render a [`diff::FileDiff`] as a unified diff
 //!   for per-turn review before a write lands.
+//! * [`checkpoint::CheckpointStore`] — per-turn checkpoints on top of the
+//!   snapshot machinery, with two-mode rewind (slice 1.10).
 
+pub mod checkpoint;
 pub mod diff;
 pub mod glob;
 pub mod policy;
 pub mod sandbox;
 pub mod snapshot;
 
+pub use checkpoint::{
+    CHECKPOINT_REF_PREFIX, Checkpoint, CheckpointError, CheckpointStore,
+    MAX_CHECKPOINTS_PER_SESSION, RewindMode, RewindOutcome, is_checkpoint_ref, refuse_push_of_ref,
+};
 pub use diff::{DiffReview, DiffSummary, FileDiff, ReviewOutcome};
 pub use glob::{glob_match, glob_match_path};
 pub use policy::{
