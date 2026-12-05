@@ -1,9 +1,11 @@
 # DefterCode
 
-A lean Rust coding agent owned by Defter Technologies: one static binary,
-any OpenAI-compatible endpoint, a full-screen TUI with zero flicker, and
-fast shell / file / web tools — plus a self-improving loop (skills it writes
-and improves, a capped memory, past sessions it can search).
+A lean Rust coding agent: one static binary, any OpenAI-compatible
+endpoint, a full-screen TUI with zero flicker, and fast shell / file /
+web tools — plus a self-improving loop (skills it writes and improves,
+a capped memory, past sessions it can search).
+
+Maintained by Peter Archibong ([@ArchibongHQ](https://github.com/ArchibongHQ)).
 
 **Status: Phase 0 complete; Phase 1 slices 1.1–1.7 implemented.** The
 workspace builds, the full-screen TUI runs (interactive and

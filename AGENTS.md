@@ -24,22 +24,20 @@ it, **always rebuild from scratch — never a port.**
   reproduced or rebuilt from scratch in our own wordings and
   personalized to him**. The rule therefore stands as: REA findings
   are understood, then everything covered is rebuilt from scratch in
-  DefterCode's own wordings, personalized to Peter Archibong (Defter
-  Technologies). No verbatim reproduction anywhere; full from-scratch
-  rebuild of every covered feature. A feature is never dropped only
-  because its text cannot be copied — it is rebuilt in our own words.
-  Carry this through Phase 1 and every later phase.
+  DefterCode's own wordings, personalized to Peter Archibong. No
+  verbatim reproduction anywhere; full from-scratch rebuild of every
+  covered feature. A feature is never dropped only because its text
+  cannot be copied — it is rebuilt in our own words. Carry this
+  through Phase 1 and every later phase.
 
 ## 2. Personalization and licence
 
 - Everything built and pushed from this repo is **Peter Archibong's
-  own build** (Defter Technologies), modified and improved with his
-  personal touch.
+  own build**, modified and improved with his personal touch.
 - No original author's name and no origin project's name in the
   deliverable's prose, headers, manifests, or demo.
 - For from-scratch work, the `LICENSE` carries **Peter Archibong's
-  copyright only** (currently: `Copyright (c) 2026 Defter
-  Technologies`).
+  copyright only** (currently: `Copyright (c) 2026 Peter Archibong`).
 - The one exception, by law not by choice: if a piece of work is ever
   a port of MIT-licensed code despite §1, the `LICENSE` must keep the
   original MIT copyright notice, because the MIT licence requires it

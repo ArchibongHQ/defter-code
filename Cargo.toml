@@ -11,6 +11,7 @@ members = [
 version = "0.1.0"
 edition = "2024"
 license = "MIT"
+authors = ["Peter Archibong"]
 # Slice 1.8: cargo-dist's github CI backend requires a repository URL.
 # This is the live remote (private ArchibongHQ/DefterCode, per PHASE1.md).
 repository = "https://github.com/ArchibongHQ/DefterCode"
