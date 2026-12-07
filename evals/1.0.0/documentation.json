@@ -1,0 +1,33 @@
+{
+  "skill": "documentation",
+  "version": "1.0.0",
+  "examples": [
+    {
+      "id": "documentation-01",
+      "split": "train",
+      "task": "Document a command that exists in the repo: every path and flag in the doc must match the code.",
+      "expected_outcome": "Doc lists the command exactly as it runs; all paths and flags verified against the code.",
+      "deterministic_check": "Run the documented command verbatim (exit 0); check each path/flag in the doc appears in the code.",
+      "checkable": true,
+      "check": null
+    },
+    {
+      "id": "documentation-02",
+      "split": "val",
+      "task": "Update a doc in the same change that changes the behaviour it describes.",
+      "expected_outcome": "Doc and code change together; doc describes the new behaviour, not the old.",
+      "deterministic_check": "Check the change's diff touches both the code and the doc; read the doc and confirm it states the new behaviour.",
+      "checkable": true,
+      "check": null
+    },
+    {
+      "id": "documentation-03",
+      "split": "holdout",
+      "task": "Write a one-page getting-started note for a fresh checkout: a new reader following it reaches a passing build.",
+      "expected_outcome": "A reader following only the note reaches a green build on a clean checkout.",
+      "deterministic_check": "Follow the note verbatim on a clean checkout (build exit 0); count the questions the reader had to ask (zero).",
+      "checkable": true,
+      "check": null
+    }
+  ]
+}

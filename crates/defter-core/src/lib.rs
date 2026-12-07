@@ -2,10 +2,12 @@
 //!
 //! Phase 0 complete; Phase 1 slices 1.1–1.7 implemented (provider +
 //! agent loop, prompt architecture, TUI, tools, store + memory, driver,
-//! skills, safety). The library must stay UI-free: no
+//! skills, safety). Phase 2 DF-2.02 adds the frozen deterministic
+//! evaluator (`eval`). The library must stay UI-free: no
 //! ratatui/crossterm dependency is allowed in this crate.
 
 pub mod driver;
+pub mod eval;
 pub mod llm;
 pub mod memory;
 pub mod safety;

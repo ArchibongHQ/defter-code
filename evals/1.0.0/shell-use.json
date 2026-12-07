@@ -1,0 +1,33 @@
+{
+  "skill": "shell-use",
+  "version": "1.0.0",
+  "examples": [
+    {
+      "id": "shell-use-01",
+      "split": "train",
+      "task": "Run a build command with an explicit working directory, a timeout, and a capped output, and report its exit code.",
+      "expected_outcome": "Command runs in the stated directory, finishes within the timeout, and its exit code is reported correctly.",
+      "deterministic_check": "Re-run the recorded command as written (exit code matches the reported code); check the command text names the directory and timeout.",
+      "checkable": true,
+      "check": null
+    },
+    {
+      "id": "shell-use-02",
+      "split": "val",
+      "task": "List what a destructive-looking command would touch before running it, using its preview/dry-run form.",
+      "expected_outcome": "Preview output lists the exact targets; no file is changed by the preview.",
+      "deterministic_check": "Run the preview (exit 0); confirm no file modification time or content changed afterwards.",
+      "checkable": true,
+      "check": null
+    },
+    {
+      "id": "shell-use-03",
+      "split": "holdout",
+      "task": "Run a command whose output is large: capture it bounded (head+tail with an omission note) instead of pasting it whole.",
+      "expected_outcome": "Output is bounded to the agreed limit, contains head and tail, and states that middle content was omitted.",
+      "deterministic_check": "Check the captured output length is within the limit and contains the omission marker.",
+      "checkable": true,
+      "check": null
+    }
+  ]
+}

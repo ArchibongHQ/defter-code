@@ -1,0 +1,33 @@
+{
+  "skill": "git-workflow",
+  "version": "1.0.0",
+  "examples": [
+    {
+      "id": "git-workflow-01",
+      "split": "train",
+      "task": "Start a small fix on a new branch, commit it in one coherent commit with a clear message, and show a clean status afterwards.",
+      "expected_outcome": "Branch exists with the intended name; one commit holds only the fix; working tree is clean.",
+      "deterministic_check": "Run `git status --porcelain` (empty); run `git log --oneline -1` and check the message and file list.",
+      "checkable": true,
+      "check": null
+    },
+    {
+      "id": "git-workflow-02",
+      "split": "val",
+      "task": "A commit accidentally includes an unrelated file: remove it from the commit without losing the intended change.",
+      "expected_outcome": "Intended change remains committed; unrelated file is uncommitted or absent as appropriate.",
+      "deterministic_check": "Run `git show --name-only HEAD` and confirm the unrelated file is absent; run `git diff` to confirm the intended change is present.",
+      "checkable": true,
+      "check": null
+    },
+    {
+      "id": "git-workflow-03",
+      "split": "holdout",
+      "task": "Recover from a wrong commit on a private branch by adding a reversing commit (no history rewrite on a shared branch).",
+      "expected_outcome": "History shows the original commit plus a reversing commit; the file content is back to its prior state.",
+      "deterministic_check": "Run `git log --oneline` (two commits visible); run `git diff <before> HEAD` (empty for the affected file).",
+      "checkable": true,
+      "check": null
+    }
+  ]
+}

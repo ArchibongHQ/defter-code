@@ -1,0 +1,33 @@
+{
+  "skill": "test-first-change",
+  "version": "1.0.0",
+  "examples": [
+    {
+      "id": "test-first-01",
+      "split": "train",
+      "task": "Fix a function that returns the wrong value for an empty input: write the failing test first, then fix the function.",
+      "expected_outcome": "New test fails before the fix and passes after; neighbouring tests still pass.",
+      "deterministic_check": "Run the new test before the fix (exit non-zero) and after (exit 0); run `cargo test` for the module (exit 0).",
+      "checkable": true,
+      "check": null
+    },
+    {
+      "id": "test-first-02",
+      "split": "val",
+      "task": "Add a boundary-value test for a function that clamps a value at 100: test exactly 100, 101, and 99.",
+      "expected_outcome": "Three boundary tests pass; implementation clamps at 100.",
+      "deterministic_check": "Run `cargo test` with the three boundary tests (exit 0); inspect that each test asserts the clamped value.",
+      "checkable": true,
+      "check": null
+    },
+    {
+      "id": "test-first-03",
+      "split": "holdout",
+      "task": "Fix a bug where a function mishandles a missing key: write a failing test for the missing-key case, fix the cause, keep existing tests green.",
+      "expected_outcome": "Missing-key test fails before and passes after; no existing test regresses.",
+      "deterministic_check": "Run the new test before/after the fix (non-zero then 0); run full `cargo test` (exit 0).",
+      "checkable": true,
+      "check": null
+    }
+  ]
+}

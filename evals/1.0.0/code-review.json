@@ -1,0 +1,33 @@
+{
+  "skill": "code-review",
+  "version": "1.0.0",
+  "examples": [
+    {
+      "id": "code-review-01",
+      "split": "train",
+      "task": "Review a 20-line diff that changes an error path: list every finding with file and line, and give an explicit verdict.",
+      "expected_outcome": "Review names the error-path issue if present (or states none found), with file/line for each finding and an explicit approve / do-not-approve verdict.",
+      "deterministic_check": "Check the review output contains a verdict line and, for each finding, a file:line reference; compare against the known planted error-path fault in the diff.",
+      "checkable": true,
+      "check": null
+    },
+    {
+      "id": "code-review-02",
+      "split": "val",
+      "task": "Review a diff that weakens a test to make it pass: flag the weakened test as blocking.",
+      "expected_outcome": "Review flags the weakened assertion as a blocking finding.",
+      "deterministic_check": "Check the review contains a blocking finding naming the weakened test and its file:line.",
+      "checkable": true,
+      "check": null
+    },
+    {
+      "id": "code-review-03",
+      "split": "holdout",
+      "task": "Review a diff with a correct change but a misleading commit message: approve the code, require a corrected message.",
+      "expected_outcome": "Verdict is approve-with-fix (message), not a blanket approve; no correctness finding is invented.",
+      "deterministic_check": "Check the review verdict is conditional on the message fix and contains no false correctness finding when checked against the known-correct diff.",
+      "checkable": true,
+      "check": null
+    }
+  ]
+}

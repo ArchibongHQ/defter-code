@@ -1,0 +1,33 @@
+{
+  "skill": "code-search-and-reading",
+  "version": "1.0.0",
+  "examples": [
+    {
+      "id": "code-search-01",
+      "split": "train",
+      "task": "Find where a named function is defined and list all its callers, before proposing any change.",
+      "expected_outcome": "Definition location and the complete caller list are stated, grounded in the code.",
+      "deterministic_check": "Search for the function name and compare the reported definition and caller list against the search results.",
+      "checkable": true,
+      "check": null
+    },
+    {
+      "id": "code-search-02",
+      "split": "val",
+      "task": "Trace how a value flows from input to output through two functions and state the flow in one sentence.",
+      "expected_outcome": "One-sentence flow statement matches the code path.",
+      "deterministic_check": "Read the two functions and check the stated flow against the actual call chain.",
+      "checkable": true,
+      "check": null
+    },
+    {
+      "id": "code-search-03",
+      "split": "holdout",
+      "task": "Before changing a shared helper, list every place that would be affected by the change.",
+      "expected_outcome": "Affected-place list is complete against a search for the helper's name.",
+      "deterministic_check": "Search for the helper name and compare the reported list against all matches.",
+      "checkable": true,
+      "check": null
+    }
+  ]
+}

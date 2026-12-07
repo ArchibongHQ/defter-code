@@ -14,6 +14,10 @@ use anyhow::{Context, Result, anyhow};
 use clap::{Parser, Subcommand};
 use tracing_subscriber::{EnvFilter, fmt};
 
+use defter_core::eval::{
+    CheckRunner, CommandCheckRunner, DEFAULT_CHECK_TIMEOUT, EvalSet, EvaluatorVersion,
+    MachineCheck, Outcome, canonical_eval_sets, load_eval_sets, score_variant, verify_seed,
+};
 use defter_core::llm::{
     AgentConfig, AgentLoop, LoopSubagentRunner, MockProvider, load_config, load_config_or_default,
     provider_for,
@@ -117,6 +121,88 @@ enum Command {
         #[arg(long)]
         session: Option<String>,
     },
+    /// Seed commands (Phase 2, DF-2.02): verify the approved seed
+    /// against its manifest. Read-only; never runs an eval or changes
+    /// a file.
+    Seed {
+        #[command(subcommand)]
+        command: SeedCommand,
+    },
+    /// Frozen-evaluator commands (Phase 2, DF-2.02): score a skill
+    /// variant against the versioned eval sets, or show the evaluator
+    /// pin. The evaluator never writes a skill itself.
+    Eval {
+        #[command(subcommand)]
+        command: EvalCommand,
+    },
+}
+
+/// `defter seed` subcommands.
+#[derive(Subcommand)]
+enum SeedCommand {
+    /// Verify the approved seed: every file matches the manifest
+    /// (size + SHA-256), skill files are well-formed, eval files have
+    /// the recorded splits, memory files are within caps. Exit 0 when
+    /// the seed verifies, 1 when it does not.
+    Verify {
+        /// Repo root holding `seed/` (default: current directory).
+        #[arg(long)]
+        repo_root: Option<PathBuf>,
+    },
+}
+
+/// `defter eval` subcommands.
+#[derive(Subcommand)]
+enum EvalCommand {
+    /// Score a skill variant against the versioned eval sets.
+    /// Exit 0 when the variant is kept, 2 when it is discarded, 1 on
+    /// error. The verdict and the per-category table are printed, and
+    /// the run is recorded in the experiment log (the store's ledger).
+    Run {
+        /// Skill (category) the variant belongs to.
+        #[arg(long)]
+        skill: String,
+        /// Skill file holding the variant text (frontmatter + body).
+        #[arg(long)]
+        variant: PathBuf,
+        /// Skill file holding the original (baseline) text. Defaults
+        /// to the skill's live file from the skill library.
+        #[arg(long)]
+        original: Option<PathBuf>,
+        /// Eval sets directory (default: `<repo-root>/evals/1.0.0`).
+        #[arg(long)]
+        evals_dir: Option<PathBuf>,
+        /// Repo root (default: current directory). The suite command
+        /// runs here.
+        #[arg(long)]
+        repo_root: Option<PathBuf>,
+        /// Full test suite command, run as the suite gate (default:
+        /// `cargo test -p defter-core`). A keep requires it to pass.
+        #[arg(long, default_value = "cargo test -p defter-core")]
+        suite_command: String,
+        /// Skip the suite gate. A keep is then impossible (the run is
+        /// recorded as suite-not-run); use only for a dry scoring.
+        #[arg(long)]
+        no_suite: bool,
+        /// What changed: `skill text` (default), `tool`, `data`, or
+        /// `harness`. A non-skill mechanism is flagged in the report.
+        #[arg(long, default_value = "skill text")]
+        mechanism: String,
+        /// Data directory holding the session store (default:
+        /// `~/.local/share/deftercode`). The run is recorded there.
+        #[arg(long)]
+        data_dir: Option<PathBuf>,
+    },
+    /// Show the frozen evaluator: version, pin, thresholds, and the
+    /// eval sets loaded.
+    Show {
+        /// Eval sets directory (default: `<repo-root>/evals/1.0.0`).
+        #[arg(long)]
+        evals_dir: Option<PathBuf>,
+        /// Repo root (default: current directory).
+        #[arg(long)]
+        repo_root: Option<PathBuf>,
+    },
 }
 
 /// `defter checkpoint` subcommands.
@@ -200,6 +286,36 @@ fn main() -> Result<()> {
             data_dir,
             session,
         }) => run_rewind(checkpoint, mode, project_root, data_dir, session),
+        Some(Command::Seed { command }) => match command {
+            SeedCommand::Verify { repo_root } => run_seed_verify(repo_root),
+        },
+        Some(Command::Eval { command }) => match command {
+            EvalCommand::Run {
+                skill,
+                variant,
+                original,
+                evals_dir,
+                repo_root,
+                suite_command,
+                no_suite,
+                mechanism,
+                data_dir,
+            } => run_eval_run(
+                skill,
+                variant,
+                original,
+                evals_dir,
+                repo_root,
+                suite_command,
+                no_suite,
+                mechanism,
+                data_dir,
+            ),
+            EvalCommand::Show {
+                evals_dir,
+                repo_root,
+            } => run_eval_show(evals_dir, repo_root),
+        },
     }
 }
 
@@ -498,6 +614,234 @@ fn run_config_check(config: Option<PathBuf>) -> Result<()> {
     Ok(())
 }
 
+/// Phase 2, DF-2.02 — `defter seed verify`: the full seed check
+/// (read-only). Prints one line per check plus the overall verdict;
+/// exits 1 when the seed does not verify.
+fn run_seed_verify(repo_root: Option<PathBuf>) -> Result<()> {
+    let root =
+        repo_root.unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
+    let report = verify_seed(&root);
+    for check in &report.checks {
+        println!(
+            "{} {} {}",
+            if check.passed { "PASS" } else { "FAIL" },
+            check.name,
+            check.detail
+        );
+    }
+    println!("{}", report.verdict);
+    if report.passed {
+        Ok(())
+    } else {
+        std::process::exit(1);
+    }
+}
+
+/// Phase 2, DF-2.02 — `defter eval show`: the frozen evaluator's
+/// version, pin, thresholds, and the loaded eval sets.
+fn run_eval_show(evals_dir: Option<PathBuf>, repo_root: Option<PathBuf>) -> Result<()> {
+    let root =
+        repo_root.unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
+    let dir = evals_dir.unwrap_or_else(|| root.join("evals/1.0.0"));
+    let sets: Vec<EvalSet> = load_eval_sets(&dir)
+        .map_err(|e| anyhow!("loading eval sets from {}: {e}", dir.display()))?;
+    let evaluator = EvaluatorVersion::v1_0_0(&canonical_eval_sets(&sets));
+    println!("evaluator version {}", evaluator.version);
+    println!("pin sha256 {}", evaluator.sha256);
+    println!(
+        "thresholds: noise_discard_limit={} drift_threshold={:.2} static_checks_version={}",
+        evaluator.noise_discard_limit, evaluator.drift_threshold, evaluator.static_checks_version
+    );
+    println!("eval sets: {} (from {})", sets.len(), dir.display());
+    for set in &sets {
+        println!(
+            "  {}: {} examples (train {}, val {}, holdout {})",
+            set.skill,
+            set.examples.len(),
+            set.examples.iter().filter(|e| e.split == "train").count(),
+            set.val().len(),
+            set.holdout().len()
+        );
+    }
+    Ok(())
+}
+
+/// Phase 2, DF-2.02 — `defter eval run`: score one skill variant
+/// against the versioned eval sets.
+///
+/// Machine-executable example checks run in scratch directories under
+/// the data dir; the suite command runs in the repo root. Outcomes for
+/// prose-only checks are `NotRun` (never counted as passes). The run
+/// is recorded in the experiment log (the store's ledger, kind
+/// `eval_run`). Exit 0 on keep, 2 on discard, 1 on error.
+#[allow(clippy::too_many_arguments)]
+fn run_eval_run(
+    skill: String,
+    variant: PathBuf,
+    original: Option<PathBuf>,
+    evals_dir: Option<PathBuf>,
+    repo_root: Option<PathBuf>,
+    suite_command: String,
+    no_suite: bool,
+    mechanism: String,
+    data_dir: Option<PathBuf>,
+) -> Result<()> {
+    let root =
+        repo_root.unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
+    let dir = evals_dir.unwrap_or_else(|| root.join("evals/1.0.0"));
+    let sets: Vec<EvalSet> = load_eval_sets(&dir)
+        .map_err(|e| anyhow!("loading eval sets from {}: {e}", dir.display()))?;
+    let evaluator = EvaluatorVersion::v1_0_0(&canonical_eval_sets(&sets));
+    let variant_content = std::fs::read_to_string(&variant)
+        .with_context(|| format!("reading variant file {}", variant.display()))?;
+    let original_path = match original {
+        Some(path) => path,
+        None => match load_user_or_bundled() {
+            Ok(index) => index
+                .get(&skill)
+                .map(|entry| entry.path.clone())
+                .ok_or_else(|| anyhow!("skill `{skill}` not found in the skill library"))?,
+            Err(e) => {
+                return Err(anyhow!(
+                    "skill library unavailable ({e}); pass --original explicitly"
+                ));
+            }
+        },
+    };
+    let original_content = std::fs::read_to_string(&original_path)
+        .with_context(|| format!("reading original file {}", original_path.display()))?;
+
+    // Machine-executable example checks (v1.0.0 has none — every
+    // example is prose-only, so every outcome here is NotRun until a
+    // later evaluator version adds executable checks).
+    let data = data_dir.unwrap_or_else(default_data_dir);
+    let runner = CommandCheckRunner;
+    let mut variant_outcomes: Vec<(String, Outcome)> = Vec::new();
+    for set in &sets {
+        for example in &set.examples {
+            match &example.check {
+                Some(MachineCheck::Command { .. }) => {
+                    let scratch = data.join("eval-runs").join(&set.skill).join(&example.id);
+                    std::fs::create_dir_all(&scratch)
+                        .with_context(|| format!("creating scratch dir {}", scratch.display()))?;
+                    let outcome = runner.run(
+                        example.check.as_ref().expect("checked above"),
+                        &scratch,
+                        DEFAULT_CHECK_TIMEOUT,
+                    );
+                    match outcome {
+                        defter_core::eval::CheckOutcome::Pass { .. } => {
+                            variant_outcomes.push((example.id.clone(), Outcome::Pass));
+                        }
+                        defter_core::eval::CheckOutcome::Fail { reason, .. } => {
+                            eprintln!("check {} failed: {reason}", example.id);
+                            variant_outcomes.push((example.id.clone(), Outcome::Fail));
+                        }
+                    }
+                }
+                None => {
+                    variant_outcomes.push((example.id.clone(), Outcome::NotRun));
+                }
+            }
+        }
+    }
+    // Baseline outcomes: the original skill has no harness run in this
+    // invocation, so its behavioural outcomes are NotRun too — the
+    // comparison rests on the static scores (measurable) plus any
+    // machine checks that ran above.
+    let baseline_outcomes: Vec<(String, Outcome)> = variant_outcomes
+        .iter()
+        .map(|(id, _)| (id.clone(), Outcome::NotRun))
+        .collect();
+
+    let suite_passed = if no_suite {
+        None
+    } else {
+        let argv: Vec<String> = suite_command
+            .split_whitespace()
+            .map(str::to_string)
+            .collect();
+        let check = MachineCheck::Command {
+            argv,
+            expect_exit: 0,
+            output_contains: None,
+        };
+        match runner.run(&check, &root, std::time::Duration::from_secs(600)) {
+            defter_core::eval::CheckOutcome::Pass { .. } => Some(true),
+            defter_core::eval::CheckOutcome::Fail { reason, .. } => {
+                eprintln!("suite gate failed: {reason}");
+                Some(false)
+            }
+        }
+    };
+
+    let report = score_variant(
+        &evaluator,
+        &skill,
+        &original_content,
+        &variant_content,
+        &baseline_outcomes,
+        &variant_outcomes,
+        &sets,
+        suite_passed,
+        false,
+        &mechanism,
+    );
+    // Record the run in the experiment log (best-effort: a ledger
+    // failure is warned, never fails the scoring itself — the printed
+    // report is the record).
+    match Store::open(data.join("deftercode.db")) {
+        Ok(store) => {
+            if let Err(e) = defter_core::eval::score::record_eval_run(&store, &report) {
+                eprintln!("warning: experiment-log record failed ({e})");
+            }
+        }
+        Err(e) => eprintln!("warning: session store unavailable ({e}); run not logged"),
+    }
+
+    println!(
+        "evaluator {} (pin {})",
+        report.evaluator_version, report.evaluator_sha256
+    );
+    println!(
+        "skill {skill}: static {}/{} (baseline {}/{}) drift {:.2} suite {:?}",
+        report.static_report.score.0,
+        report.static_report.score.1,
+        report.static_baseline.score.0,
+        report.static_baseline.score.1,
+        report.drift.similarity,
+        report.suite_passed
+    );
+    for category in &report.categories {
+        println!(
+            "  {}: val {}/{} -> {}/{} holdout {}/{} -> {}/{} static {}/{} -> {}/{}",
+            category.skill,
+            category.val_baseline.0,
+            category.val_baseline.1,
+            category.val_variant.0,
+            category.val_variant.1,
+            category.holdout_baseline.0,
+            category.holdout_baseline.1,
+            category.holdout_variant.0,
+            category.holdout_variant.1,
+            category.static_baseline.0,
+            category.static_baseline.1,
+            category.static_variant.0,
+            category.static_variant.1,
+        );
+    }
+    match &report.verdict {
+        defter_core::eval::EvalVerdict::Keep { reason } => {
+            println!("verdict: KEEP — {reason}");
+            Ok(())
+        }
+        defter_core::eval::EvalVerdict::Discard { reason } => {
+            println!("verdict: DISCARD — {reason}");
+            std::process::exit(2);
+        }
+    }
+}
+
 fn run_print(
     prompt: String,
     provider_name: Option<String>,
@@ -700,6 +1044,42 @@ mod tests {
             cli.command,
             Some(Command::Checkpoint {
                 command: CheckpointCommand::List { .. }
+            })
+        ));
+    }
+
+    #[test]
+    fn cli_parses_seed_verify_and_eval() {
+        let cli = Cli::try_parse_from(["defter", "seed", "verify"])
+            .expect("defter seed verify must parse");
+        assert!(matches!(
+            cli.command,
+            Some(Command::Seed {
+                command: SeedCommand::Verify { .. }
+            })
+        ));
+        let cli = Cli::try_parse_from([
+            "defter",
+            "eval",
+            "run",
+            "--skill",
+            "test-first-change",
+            "--variant",
+            "/tmp/variant.md",
+        ])
+        .expect("defter eval run must parse");
+        assert!(matches!(
+            cli.command,
+            Some(Command::Eval {
+                command: EvalCommand::Run { .. }
+            })
+        ));
+        let cli =
+            Cli::try_parse_from(["defter", "eval", "show"]).expect("defter eval show must parse");
+        assert!(matches!(
+            cli.command,
+            Some(Command::Eval {
+                command: EvalCommand::Show { .. }
             })
         ));
     }
