@@ -2,7 +2,9 @@
 //!
 //! The registry is the single entry point for tool execution:
 //! `ToolRegistry::dispatch(&self, call: &ToolCall) -> ToolResult` (async).
-//! Approval is checked by `dispatch` itself, via
+//! Two gates run in `dispatch`, in order: the mode gate (slice 1.9 —
+//! plan mode denies mutating tools until the draft plan is approved,
+//! the permission mode tightens further), then approval checked via
 //! `safety::Policy::decide` over the reconciled shipped default policy
 //! (slice 1.5; see `docs/contracts/05-permission-policy.md` §7.5): the
 //! registry holds a `Policy::default_policy()`, overridable per
@@ -30,14 +32,18 @@ pub mod task;
 pub mod web;
 
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use anyhow::anyhow;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::safety::{Decision, Policy};
+use crate::llm::agent::Plan;
+use crate::safety::{
+    Decision, InteractionMode, ModeGate, PERMISSION_MODE_RULE_ID, PLAN_MODE_RULE_ID,
+    PermissionMode, PlanModeError, PlanModeState, Policy,
+};
 use bounding::DEFAULT_MAX_OUTPUT_BYTES;
 use dispatchers::{
     MemoryWebSearchCache, SessionSearcher, SkillLoader, SubagentRunner, WebSearchCache,
@@ -255,6 +261,11 @@ pub struct ToolRegistry {
     /// `safety::Policy::decide` over the reconciled shipped default).
     /// Shared by child registries; see [`ToolRegistry::with_policy`].
     policy: Arc<Policy>,
+    /// Plan mode + permission mode (slice 1.9): the two switches
+    /// the mode gate in `dispatch` reads. Shared by child
+    /// registries, so a `task` sub-loop sees the same switches —
+    /// a subagent cannot escape plan mode by nesting.
+    plan_mode: Arc<Mutex<PlanModeState>>,
     /// Depth of this registry in a `task` nesting chain (0 = top level).
     task_depth: u8,
 }
@@ -274,6 +285,7 @@ impl ToolRegistry {
             web_cache: MemoryWebSearchCache::new(),
             subagent: None,
             policy: Arc::new(Policy::default_policy()),
+            plan_mode: Arc::new(Mutex::new(PlanModeState::new())),
             task_depth: 0,
         }
     }
@@ -290,6 +302,79 @@ impl ToolRegistry {
     /// The approval policy this registry gates on.
     pub fn policy(&self) -> &Policy {
         &self.policy
+    }
+
+    /// Snapshot of the plan-mode + permission-mode state (slice 1.9).
+    pub fn plan_mode_state(&self) -> PlanModeState {
+        self.plan_mode.lock().expect("plan-mode state lock").clone()
+    }
+
+    /// Current interaction mode (how the agent works: normal / plan).
+    pub fn interaction_mode(&self) -> InteractionMode {
+        self.plan_mode_state().interaction()
+    }
+
+    /// Current permission mode (what the agent may do).
+    pub fn permission_mode(&self) -> PermissionMode {
+        self.plan_mode_state().permission()
+    }
+
+    /// Set the interaction mode directly (the driver uses this for
+    /// its `--plan-mode` startup flag; no draft plan is held).
+    pub fn set_interaction_mode(&self, mode: InteractionMode) {
+        self.plan_mode
+            .lock()
+            .expect("plan-mode state lock")
+            .set_interaction_mode(mode);
+    }
+
+    /// Set the permission mode. Independent of the interaction mode.
+    pub fn set_permission_mode(&self, mode: PermissionMode) {
+        self.plan_mode
+            .lock()
+            .expect("plan-mode state lock")
+            .set_permission_mode(mode);
+    }
+
+    /// Enter plan mode with a draft plan (the loop's
+    /// `enter_plan_mode` owns this; the registry only holds state).
+    pub fn enter_plan_mode(&self, plan: Plan) {
+        self.plan_mode
+            .lock()
+            .expect("plan-mode state lock")
+            .enter_plan_mode(plan);
+    }
+
+    /// Replace the stored draft plan (the loop refreshes it as files
+    /// are touched during exploration). A no-op outside plan mode.
+    pub fn set_plan(&self, plan: Plan) {
+        self.plan_mode
+            .lock()
+            .expect("plan-mode state lock")
+            .set_plan(plan);
+    }
+
+    /// Approve the draft plan: plan mode exits, writes unblock.
+    /// Approval covers this plan only.
+    pub fn approve_plan(&self) -> Result<Plan, PlanModeError> {
+        self.plan_mode
+            .lock()
+            .expect("plan-mode state lock")
+            .approve_plan()
+    }
+
+    /// Abandon the draft plan without approval. Returns the draft
+    /// for the caller to record, or `None` outside plan mode.
+    pub fn abandon_plan(&self) -> Option<Plan> {
+        self.plan_mode
+            .lock()
+            .expect("plan-mode state lock")
+            .abandon_plan()
+    }
+
+    /// The draft plan held in plan mode, if any.
+    pub fn current_plan(&self) -> Option<Plan> {
+        self.plan_mode_state().plan().cloned()
     }
 
     /// Plug in slice 1.6's skill loader at integration.
@@ -332,6 +417,7 @@ impl ToolRegistry {
             web_cache: self.web_cache.clone(),
             subagent: self.subagent.clone(),
             policy: self.policy.clone(),
+            plan_mode: self.plan_mode.clone(),
             task_depth: self.task_depth + 1,
         }
     }
@@ -604,6 +690,44 @@ impl ToolRegistry {
             );
         }
         let cwd = self.resolve_cwd(call);
+        // Mode gate (slice 1.9): plan mode denies mutating tools
+        // until the draft plan is approved; the permission mode
+        // tightens further. Runs BEFORE the policy gate. A mode
+        // `Deny` ignores the per-call `approved` flag (a Deny is
+        // never overturned); a mode `Ask` is satisfied by it for
+        // this call only. The firing switch is carried on
+        // `policy_rule` so the driver reports it under the existing
+        // `PERMISSION_DENIED` mapping.
+        let mode_gate = {
+            let state = self.plan_mode.lock().expect("plan-mode state lock");
+            state.gate(&call.name, &call.arguments)
+        };
+        match mode_gate {
+            ModeGate::Allow => {}
+            ModeGate::Ask(reason) if call.approved => {
+                let _ = reason;
+            }
+            ModeGate::Ask(reason) => {
+                let mut result = ToolResult::err(
+                    format!("approval required: {reason} (re-run with approved=true)"),
+                    duration(),
+                );
+                result.policy_rule = Some(PERMISSION_MODE_RULE_ID.to_string());
+                return result;
+            }
+            ModeGate::Deny(reason) => {
+                // Plan mode is checked first in the gate, so a Deny
+                // while in plan mode came from plan mode.
+                let rule = if self.interaction_mode() == InteractionMode::Plan {
+                    PLAN_MODE_RULE_ID
+                } else {
+                    PERMISSION_MODE_RULE_ID
+                };
+                let mut result = ToolResult::err(format!("denied by mode: {reason}"), duration());
+                result.policy_rule = Some(rule.to_string());
+                return result;
+            }
+        }
         // Approval gate (slice 1.5 swap): `safety::Policy::decide`
         // over the reconciled shipped default policy. `decide_as`
         // returns the firing rule id alongside the decision, so a
@@ -1441,5 +1565,227 @@ mod tests {
         let call: ToolCall = serde_json::from_value(json!({"name": "bash"})).unwrap();
         assert_eq!(call.timeout_ms, DEFAULT_TIMEOUT_MS);
         assert!(!call.approved);
+    }
+
+    // --- Slice 1.9: plan mode + permission mode at the registry ----
+
+    fn test_registry() -> (ToolRegistry, tempfile::TempDir) {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let registry = ToolRegistry::new(ToolConfig {
+            project_root: dir.path().to_path_buf(),
+            ..ToolConfig::default()
+        });
+        (registry, dir)
+    }
+
+    fn plan_mode_registry() -> (ToolRegistry, tempfile::TempDir) {
+        let (registry, dir) = test_registry();
+        registry.enter_plan_mode(Plan::new("test plan"));
+        (registry, dir)
+    }
+
+    #[tokio::test]
+    async fn plan_mode_blocks_every_write_tool_even_when_approved() {
+        let (registry, _dir) = plan_mode_registry();
+        // Every mutating tool, even carrying approved=true (a mode
+        // Deny is never overturned), must be denied with the
+        // plan-mode rule id — and nothing may be executed.
+        let cases: &[(&str, Value)] = &[
+            ("write", json!({"path": "a.txt", "content": "x"})),
+            (
+                "edit",
+                json!({"path": "a.txt", "old_text": "x", "new_text": "y"}),
+            ),
+            ("bash", json!({"command": "ls"})),
+            ("bash", json!({"command": "cargo test"})),
+            ("git", json!({"subcommand": "add", "path": "a.txt"})),
+            ("git", json!({"subcommand": "commit", "message": "m"})),
+            ("git", json!({"subcommand": "push", "args": "origin main"})),
+            ("git", json!({"subcommand": "pull"})),
+            ("git", json!({"subcommand": "fetch"})),
+            ("git", json!({"subcommand": "stash"})),
+            ("task", json!({"prompt": "do it"})),
+            ("mcp", json!({"server": "s", "tool": "t", "arguments": {}})),
+        ];
+        for (name, args) in cases {
+            let mut call = ToolCall::new(name, args.clone());
+            call.approved = true;
+            let result = registry.dispatch(&call).await;
+            assert!(
+                result.is_error,
+                "{name} must be denied in plan mode, got: {}",
+                result.content
+            );
+            assert_eq!(
+                result.policy_rule.as_deref(),
+                Some(PLAN_MODE_RULE_ID),
+                "{name} denial must name the plan-mode rule"
+            );
+            assert!(
+                result.content.contains("plan mode"),
+                "{name} denial must say plan mode: {}",
+                result.content
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn plan_mode_allows_read_tools_and_read_only_git() {
+        let (registry, _dir) = plan_mode_registry();
+        let root = registry.config().project_root.clone();
+        std::fs::write(root.join("a.txt"), "hello\n").expect("write fixture");
+        // `read` runs for real.
+        let result = registry
+            .dispatch(&ToolCall::new("read", json!({"path": "a.txt"})))
+            .await;
+        assert!(!result.is_error, "read must run: {}", result.content);
+        assert!(result.content.contains("hello"));
+        // `search` runs for real.
+        let result = registry
+            .dispatch(&ToolCall::new(
+                "search",
+                json!({"pattern": "hello", "path": "."}),
+            ))
+            .await;
+        assert!(!result.is_error, "search must run: {}", result.content);
+        // `git status` is read-only and runs for real (the fixture
+        // dir is not a repo, so git reports that — the point is the
+        // mode gate let it through, not the git result).
+        let result = registry
+            .dispatch(&ToolCall::new("git", json!({"subcommand": "status"})))
+            .await;
+        assert_ne!(
+            result.policy_rule.as_deref(),
+            Some(PLAN_MODE_RULE_ID),
+            "git status must pass the mode gate"
+        );
+        // `question` needs no fixture and runs for real.
+        let result = registry
+            .dispatch(&ToolCall::new(
+                "question",
+                json!({"question": "which?", "options": ["a", "b"]}),
+            ))
+            .await;
+        assert!(!result.is_error, "question must run: {}", result.content);
+        // `skill` without a loader fails in the tool, not the gate.
+        let result = registry
+            .dispatch(&ToolCall::new("skill", json!({"list": true})))
+            .await;
+        assert_ne!(
+            result.policy_rule.as_deref(),
+            Some(PLAN_MODE_RULE_ID),
+            "skill must pass the mode gate"
+        );
+    }
+
+    #[tokio::test]
+    async fn plan_approval_unblocks_writes_and_is_per_plan() {
+        let (registry, _dir) = plan_mode_registry();
+        let root = registry.config().project_root.clone();
+        // Before approval: denied even with approved=true.
+        let mut denied = ToolCall::new("write", json!({"path": "a.txt", "content": "x"}));
+        denied.approved = true;
+        assert!(registry.dispatch(&denied).await.is_error);
+        // Approve the plan: the same write runs (policy Ask for
+        // writes is satisfied by approved=true).
+        let approved = registry.approve_plan().expect("approve must succeed");
+        assert_eq!(approved.goal, "test plan");
+        let mut call = ToolCall::new("write", json!({"path": "a.txt", "content": "written\n"}));
+        call.approved = true;
+        let result = registry.dispatch(&call).await;
+        assert!(
+            !result.is_error,
+            "write must run after approval: {}",
+            result.content
+        );
+        assert_eq!(
+            std::fs::read_to_string(root.join("a.txt")).expect("written file"),
+            "written\n"
+        );
+        // A second plan needs a second approval.
+        registry.enter_plan_mode(Plan::new("second plan"));
+        let mut call = ToolCall::new("write", json!({"path": "b.txt", "content": "x"}));
+        call.approved = true;
+        let result = registry.dispatch(&call).await;
+        assert!(result.is_error, "second plan must need its own approval");
+        assert_eq!(result.policy_rule.as_deref(), Some(PLAN_MODE_RULE_ID));
+    }
+
+    #[tokio::test]
+    async fn permission_mode_ask_and_deny_apply_in_normal_mode() {
+        let (registry, _dir) = test_registry();
+        let root = registry.config().project_root.clone();
+        // Ask: a policy-Allowed mutating call (bash `ls` is allowed
+        // by the default policy) becomes Ask.
+        registry.set_permission_mode(PermissionMode::Ask);
+        let result = registry
+            .dispatch(&ToolCall::new("bash", json!({"command": "ls"})))
+            .await;
+        assert!(result.is_error, "Ask mode must ask for bash");
+        assert_eq!(result.policy_rule.as_deref(), Some(PERMISSION_MODE_RULE_ID));
+        // ... and approved=true satisfies it for this call only.
+        let mut call = ToolCall::new("bash", json!({"command": "ls"}));
+        call.approved = true;
+        let result = registry.dispatch(&call).await;
+        assert!(
+            !result.is_error,
+            "approved bash must run in Ask mode: {}",
+            result.content
+        );
+        // Deny: denied even with approved=true.
+        registry.set_permission_mode(PermissionMode::Deny);
+        let mut call = ToolCall::new("bash", json!({"command": "ls"}));
+        call.approved = true;
+        let result = registry.dispatch(&call).await;
+        assert!(result.is_error, "Deny mode must deny bash");
+        assert_eq!(result.policy_rule.as_deref(), Some(PERMISSION_MODE_RULE_ID));
+        // Read tools are unaffected by the permission mode.
+        std::fs::write(root.join("a.txt"), "hello\n").expect("write fixture");
+        let result = registry
+            .dispatch(&ToolCall::new("read", json!({"path": "a.txt"})))
+            .await;
+        assert!(!result.is_error, "read must run under Deny mode");
+    }
+
+    #[tokio::test]
+    async fn permission_allow_defers_to_the_policy() {
+        // Normal + Allow: the mode gate allows, so the policy
+        // decides — a write without approval asks (default policy
+        // `write-project-ask`), and the denial names the policy
+        // rule, not a mode rule.
+        let (registry, _dir) = test_registry();
+        assert_eq!(registry.permission_mode(), PermissionMode::Allow);
+        let result = registry
+            .dispatch(&ToolCall::new(
+                "write",
+                json!({"path": "a.txt", "content": "x"}),
+            ))
+            .await;
+        assert!(result.is_error, "unapproved write must ask");
+        assert_eq!(
+            result.policy_rule.as_deref(),
+            Some("write-project-ask"),
+            "denial must name the policy rule"
+        );
+    }
+
+    #[tokio::test]
+    async fn child_registry_shares_plan_mode() {
+        // A `task` sub-loop cannot escape plan mode by nesting.
+        let (registry, _dir) = plan_mode_registry();
+        let child = registry.child_registry();
+        let mut call = ToolCall::new("write", json!({"path": "a.txt", "content": "x"}));
+        call.approved = true;
+        let result = child.dispatch(&call).await;
+        assert!(result.is_error);
+        assert_eq!(result.policy_rule.as_deref(), Some(PLAN_MODE_RULE_ID));
+        // And approving through the child unblocks the parent: the
+        // state is shared, not copied.
+        child.approve_plan().expect("approve via child");
+        assert_eq!(
+            registry.interaction_mode(),
+            InteractionMode::Normal,
+            "parent must see the approval"
+        );
     }
 }
