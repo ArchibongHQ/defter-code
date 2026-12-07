@@ -19,13 +19,24 @@
 //!   for per-turn review before a write lands.
 //! * [`checkpoint::CheckpointStore`] — per-turn checkpoints on top of the
 //!   snapshot machinery, with two-mode rewind (slice 1.10).
+//! * [`plan_mode::PlanModeState`] — plan mode + permission mode: two
+//!   independent switches (slice 1.9). Plan mode denies mutating tools
+//!   until the draft plan is approved; the permission mode (allow / ask
+//!   / deny) tightens mutating calls, hardening-only, and never
+//!   loosens a policy `Deny`.
 
 pub mod checkpoint;
 pub mod diff;
 pub mod glob;
+pub mod plan_mode;
 pub mod policy;
 pub mod sandbox;
 pub mod snapshot;
+
+pub use plan_mode::{
+    InteractionMode, ModeGate, PERMISSION_MODE_RULE_ID, PLAN_MODE_RULE_ID, PermissionMode,
+    PlanModeError, PlanModeState, is_mutating_tool,
+};
 
 pub use checkpoint::{
     CHECKPOINT_REF_PREFIX, Checkpoint, CheckpointError, CheckpointStore,
@@ -42,5 +53,5 @@ pub use snapshot::{Snapshot, rollback};
 
 /// Status string for the skeleton wiring (cf. the other modules' `status()`).
 pub fn status() -> &'static str {
-    "safety: permission policy + best-effort sandbox + snapshots/rollback + diff review (Phase 1.7)"
+    "safety: permission policy + best-effort sandbox + snapshots/rollback + diff review + plan mode (Phase 1.7, 1.9)"
 }
