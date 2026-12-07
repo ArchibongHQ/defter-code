@@ -13,7 +13,9 @@ doc says so plainly rather than describing them as landed.
 "Plan" is a switch for *how* the agent works; "permission" is a
 switch for *what* it may do. The two are independent: toggling one
 never moves the other, and each is tested independently of the
-other. The TUI status bar shows both, separately, at all times.
+other. (When the TUI surface lands, its status bar will show both,
+separately, at all times — that is part of the TUI follow-up, not
+of the landed core.)
 
 | Switch | Values | Meaning |
 |---|---|---|
