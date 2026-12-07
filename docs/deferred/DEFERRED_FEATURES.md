@@ -388,7 +388,11 @@ rules apply.
   Hermes research §5. Open questions: convergence threshold N; the
   semantic-drift similarity check's metric/threshold for DF-2.04 (decide at
   build time, record in the evaluator version).
-- **Status:** deferred — Phase 2, slice 2.2.
+- **Status:** implemented — Phase 2, slice 2.2 (frozen evaluator v1.0.0:
+  `crates/defter-core/src/eval/`, `defter eval run|show` + `defter seed
+  verify` CLI, `evals/1.0.0/`; 8 Dec 2026). Open questions decided at
+  build time and recorded in the evaluator version: convergence N = 3,
+  semantic drift = Jaccard word-set similarity, threshold 0.50.
 
 ### DF-2.03 — Deterministic curator (stale → archived, snapshot + rollback)
 - **Source:** Hermes research `RESEARCH_HERMES.md` (§3.1 curator, §6 M5);
