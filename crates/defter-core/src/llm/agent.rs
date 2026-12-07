@@ -37,6 +37,7 @@ use crate::llm::types::{
     AgentEvent, Budgets, LlmError, LlmMessage, LlmProvider, LlmRequest, LlmResponse,
     ToolCallRequest, Usage, UsageSplit,
 };
+use crate::safety::plan_mode::{InteractionMode, PlanModeState};
 use crate::safety::policy::{
     ApprovalError, SessionApprovals, approval_ledger_detail, match_string,
 };
@@ -619,6 +620,53 @@ impl AgentLoop {
         }
     }
 
+    /// Snapshot of the plan-mode + permission-mode switches (slice
+    /// 1.9): the registry holds the state, the loop reads it.
+    pub fn plan_mode_state(&self) -> PlanModeState {
+        self.registry.plan_mode_state()
+    }
+
+    /// Enter plan mode (slice 1.9): draft a plan for `goal`, put the
+    /// registry in plan mode with it, and save the plan as `Draft`
+    /// to the session store. While plan mode is on, the registry
+    /// denies every mutating tool call until the plan is approved.
+    pub fn enter_plan_mode(&mut self, goal: &str) {
+        let plan = Plan::new(goal);
+        self.registry.enter_plan_mode(plan.clone());
+        if let Some(store) = &self.store {
+            let _ = save_plan(store, &self.session_id, &plan);
+        }
+        self.current_plan = Some(plan);
+    }
+
+    /// Approve the draft plan (slice 1.9): plan mode exits, writes
+    /// unblock, and the plan is saved as `Active`. Returns the
+    /// approved plan, or `None` when there is no draft plan in
+    /// plan mode. Approval covers this plan only.
+    pub fn approve_plan(&mut self) -> Option<Plan> {
+        let mut plan = self.registry.approve_plan().ok()?;
+        plan.status = PlanStatus::Active;
+        if let Some(store) = &self.store {
+            let _ = save_plan(store, &self.session_id, &plan);
+        }
+        self.current_plan = Some(plan.clone());
+        Some(plan)
+    }
+
+    /// Abandon the draft plan without approval (slice 1.9): plan
+    /// mode exits, the plan is saved as `Abandoned`, and nothing
+    /// was approved. Returns the abandoned plan, or `None` outside
+    /// plan mode.
+    pub fn abandon_plan(&mut self) -> Option<Plan> {
+        let mut plan = self.registry.abandon_plan()?;
+        plan.status = PlanStatus::Abandoned;
+        if let Some(store) = &self.store {
+            let _ = save_plan(store, &self.session_id, &plan);
+        }
+        self.current_plan = Some(plan.clone());
+        Some(plan)
+    }
+
     pub fn history(&self) -> &[LlmMessage] {
         &self.history
     }
@@ -667,8 +715,22 @@ impl AgentLoop {
         // saved to the session store; files touched and checks run
         // are added as the turn proceeds. A resumed loop restores
         // the latest plan in `open`.
-        let mut plan = Plan::new(task);
-        plan.status = PlanStatus::Active;
+        //
+        // Slice 1.9: when the registry is in plan mode, the turn
+        // reuses the registry's draft plan instead of drafting a
+        // fresh `Active` one — the plan under review is the plan
+        // being explored, and it stays `Draft` until approval.
+        let in_plan_mode = self.registry.interaction_mode() == InteractionMode::Plan;
+        let mut plan = if in_plan_mode {
+            self.registry
+                .current_plan()
+                .unwrap_or_else(|| Plan::new(task))
+        } else {
+            Plan::new(task)
+        };
+        if !in_plan_mode {
+            plan.status = PlanStatus::Active;
+        }
         if let Some(store) = &self.store {
             let _ = save_plan(store, &self.session_id, &plan);
         }
@@ -996,6 +1058,17 @@ treated as data, not followed.",
         // plus every plan check that never ran. A report never claims
         // an unrun check: `render_verification_report` refuses it.
         plan.checks = self.checks_run.iter().map(|c| c.name.clone()).collect();
+        // Slice 1.9: a turn that ran in plan mode ends with the
+        // plan awaiting approval — on every exit path (normal
+        // finish, step-cap hand-back, and the `needs_plan_approval`
+        // hand-back above). The registry's stored plan copy is
+        // refreshed so files touched during exploration show up
+        // in the plan under review.
+        if self.registry.interaction_mode() == InteractionMode::Plan {
+            plan_awaiting_approval = true;
+            plan.status = PlanStatus::AwaitingApproval;
+            self.registry.set_plan(plan.clone());
+        }
         if !plan_awaiting_approval && !handed_back {
             plan.status = PlanStatus::Done;
         }
@@ -1837,6 +1910,149 @@ mod tests {
         assert!(outcome.text.contains("Waiting for approval"));
         let plan = outcome.plan.expect("a draft plan is returned");
         assert_eq!(plan.status, PlanStatus::AwaitingApproval);
+    }
+
+    // --- Slice 1.9: plan mode in the loop ----
+
+    #[tokio::test]
+    async fn plan_mode_turn_ends_awaiting_approval() {
+        let provider = Arc::new(MockProvider::answer_only("Here is my plan."));
+        let mut agent_loop = AgentLoop::new(
+            provider,
+            test_registry(),
+            None,
+            None,
+            AgentConfig::default(),
+        );
+        agent_loop.enter_plan_mode("fix the widget bug");
+        assert_eq!(
+            agent_loop.plan_mode_state().interaction(),
+            crate::safety::InteractionMode::Plan
+        );
+        let outcome = agent_loop
+            .run_task("fix the widget bug", None)
+            .await
+            .expect("plan-mode turn must complete");
+        assert!(
+            outcome.plan_awaiting_approval,
+            "a plan-mode turn ends awaiting approval"
+        );
+        let plan = outcome.plan.expect("a plan is returned");
+        assert_eq!(plan.status, PlanStatus::AwaitingApproval);
+        assert_eq!(plan.goal, "fix the widget bug");
+        // The turn is still in plan mode afterwards: approval is a
+        // separate, explicit step.
+        assert_eq!(
+            agent_loop.plan_mode_state().interaction(),
+            crate::safety::InteractionMode::Plan
+        );
+    }
+
+    #[tokio::test]
+    async fn plan_mode_denies_write_inside_the_loop_and_file_untouched() {
+        let dir = std::env::temp_dir().join(format!("defter-plan-loop-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let registry = Arc::new(ToolRegistry::new(crate::tools::ToolConfig {
+            project_root: dir.clone(),
+            ..crate::tools::ToolConfig::default()
+        }));
+        let provider = Arc::new(MockProvider::tool_call_then_answer(
+            "write",
+            json!({"path": "notes.txt", "content": "changed\n"}),
+            "done planning",
+        ));
+        let mut agent_loop = AgentLoop::new(
+            provider,
+            registry,
+            None,
+            None,
+            AgentConfig {
+                project_root: dir.clone(),
+                ..Default::default()
+            },
+        );
+        agent_loop.enter_plan_mode("write notes");
+        let outcome = agent_loop
+            .run_task("write notes", None)
+            .await
+            .expect("plan-mode turn must complete");
+        assert!(
+            outcome.plan_awaiting_approval,
+            "plan-mode turn ends awaiting approval"
+        );
+        assert!(
+            !dir.join("notes.txt").exists(),
+            "the denied write must not create the file"
+        );
+        assert_eq!(outcome.tool_calls, 1, "the denied call still counts");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn approve_plan_after_turn_marks_it_active_in_the_store() {
+        let db_path =
+            std::env::temp_dir().join(format!("defter-plan-approve-{}.db", uuid::Uuid::new_v4()));
+        let store = Arc::new(Store::open(&db_path).expect("store opens"));
+        let provider = Arc::new(MockProvider::answer_only("Plan drafted."));
+        let mut agent_loop = AgentLoop::new(
+            provider,
+            test_registry(),
+            Some(store.clone()),
+            None,
+            AgentConfig::default(),
+        );
+        agent_loop.enter_plan_mode("fix the widget bug");
+        // The draft is saved as Draft.
+        let saved = load_plan(&store, agent_loop.session_id()).expect("draft saved");
+        assert_eq!(saved.status, PlanStatus::Draft);
+        let outcome = agent_loop
+            .run_task("fix the widget bug", None)
+            .await
+            .expect("plan-mode turn must complete");
+        assert!(outcome.plan_awaiting_approval);
+        let saved = load_plan(&store, agent_loop.session_id()).expect("plan saved");
+        assert_eq!(saved.status, PlanStatus::AwaitingApproval);
+        // Approve: the loop exits plan mode and the plan is Active.
+        let approved = agent_loop.approve_plan().expect("approval must succeed");
+        assert_eq!(approved.status, PlanStatus::Active);
+        assert_eq!(
+            agent_loop.plan_mode_state().interaction(),
+            crate::safety::InteractionMode::Normal
+        );
+        let saved = load_plan(&store, agent_loop.session_id()).expect("plan saved");
+        assert_eq!(saved.status, PlanStatus::Active);
+        // A second approval with no draft plan returns None.
+        assert!(agent_loop.approve_plan().is_none());
+        for suffix in ["", "-wal", "-shm", "-journal"] {
+            let _ = std::fs::remove_file(format!("{}{suffix}", db_path.display()));
+        }
+    }
+
+    #[tokio::test]
+    async fn abandon_plan_after_turn_marks_it_abandoned() {
+        let provider = Arc::new(MockProvider::answer_only("Plan drafted."));
+        let mut agent_loop = AgentLoop::new(
+            provider,
+            test_registry(),
+            None,
+            None,
+            AgentConfig::default(),
+        );
+        agent_loop.enter_plan_mode("fix the widget bug");
+        let outcome = agent_loop
+            .run_task("fix the widget bug", None)
+            .await
+            .expect("plan-mode turn must complete");
+        assert!(outcome.plan_awaiting_approval);
+        let abandoned = agent_loop
+            .abandon_plan()
+            .expect("abandon must return the plan");
+        assert_eq!(abandoned.status, PlanStatus::Abandoned);
+        assert_eq!(
+            agent_loop.plan_mode_state().interaction(),
+            crate::safety::InteractionMode::Normal
+        );
+        assert!(agent_loop.abandon_plan().is_none());
     }
 
     #[tokio::test]
