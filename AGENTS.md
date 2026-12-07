@@ -154,6 +154,52 @@ Aarch64 musl (`aarch64-unknown-linux-musl`) is installed but NOT
 smoke-tested — build it only if it compiles cleanly, otherwise
 record as untested.
 
+## Loops
+
+Every coding task runs as a named loop from the shared catalogue,
+`~/workspace/templates/loops-catalogue.md` — goal, check command, max
+iterations, exit condition. Doctrine: act, run the check, read the
+output, repeat until the exit condition passes or the max is reached;
+never weaken the check to pass it; if it does not converge, stop and
+report the failing output. Global ceiling: 20 iterations.
+
+Loops that apply, with this project's translated checks:
+
+- Test Until Green — `cargo test --workspace` (`cargo-nextest` if installed), exit 0, max 10
+- Build Until Green — `cargo build`, exit 0, max 10
+- Lint and Typecheck Fix — `cargo clippy --workspace --all-targets -- -D warnings` + `cargo check`, both clean, max 8
+- Format Until Clean — `cargo fmt --check`, no diff, max 5
+- Independent Verifier Pass — `./scripts/ci.sh`, exit 0, max 8
+- PR Self-Review — `git diff main...HEAD`, 3 clean passes, max 3
+- Ship PR Until Green / Fix CI Until Green / CI Failure Watcher — GitHub MCP (not `gh` CLI), max 10 / 8 / 12
+- Pre-Commit Guard — `./scripts/ci.sh` before each commit
+- Post-Edit Test Guard — `cargo test -p <edited crate>` before continuing
+- Post-Merge Regression Guard — `./scripts/ci.sh` after every merge/rebase
+- Docs Sync After Edits — `git diff main...HEAD --name-only`, max 3
+- Changelog Sync After Ship — `git log -5 --oneline`, max 3
+- Guardrails Learning Loop — `cargo test --workspace && cargo clippy --workspace --all-targets -- -D warnings`, max 12
+- Spec-First Ship — frozen contracts in `docs/contracts/` + phase docs have no unchecked requirements, max 15
+- Investigation Script Loop — scratch repro script in Rust, max 8
+- Reflexion Debug Loop — `cargo test <failing-test>`, max 8
+- Flaky Test Triage — rerun the failing crate suite, classify flaky vs real, max 5
+- De-Sloppify Pass — clippy + test, max 4
+- Autoloop TDD — `cargo test --workspace`, max 12
+- Merge Conflict Resolver — rebase + `cargo test --workspace`, max 8
+- npm Audit Fix Loop — `cargo audit --no-yanked` + `cargo deny check`, then tests, max 10
+- Dependency Upgrade One-by-One — `cargo update -p <one dep>` + test + build, max 15
+- Dependency Audit Weekly / Security Audit Weekly — weekly `cargo audit` summary (global loops audit)
+
+Skipped here (no equivalent — never faked): Knip Until Clean (no Rust
+equivalent installed), Coverage Until Threshold (`cargo llvm-cov` not
+configured), Migration Until Applied, E2E / Visual / A11y / API
+Contract / OpenAPI / Bundle Size / Staging Smoke loops, Ralph Story
+Executor (no `.ralph/prd.json` in this repo). The Hermes-style
+self-improving loop inside DefterCode is untouched.
+
+Trigger forms: manual loops start in the task brief; event loops run at
+commit/merge time (Pre-Commit, Post-Edit, Post-Merge guards); interval
+loops run as watchers on the task that owns the PR or CI run.
+
 ## 6. What lives in the global file instead
 
 Fan-out and subagent ownership, the CPU cap on parallel agents,
