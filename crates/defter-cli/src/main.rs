@@ -18,12 +18,16 @@ use defter_core::eval::{
     CheckRunner, CommandCheckRunner, DEFAULT_CHECK_TIMEOUT, EvalSet, EvaluatorVersion,
     MachineCheck, Outcome, canonical_eval_sets, load_eval_sets, score_variant, verify_seed,
 };
+use defter_core::learning::{
+    LearningConfig, PassDeps, PassStatus, Trigger, WriteGate, assess_all, default_evals_dir,
+    run_pass,
+};
 use defter_core::llm::{
     AgentConfig, AgentLoop, LoopSubagentRunner, MockProvider, load_config, load_config_or_default,
     provider_for,
 };
 use defter_core::safety::{CheckpointStore, RewindMode};
-use defter_core::skills::{SkillIndex, load_user_or_bundled};
+use defter_core::skills::{SkillIndex, load_user_or_bundled, user_skills_dir};
 use defter_core::store::Store;
 use defter_core::tools::dispatchers::{SkillIndexLoader, StoreSessionSearcher};
 use defter_core::tools::{ToolConfig, ToolRegistry};
@@ -135,6 +139,14 @@ enum Command {
         #[command(subcommand)]
         command: EvalCommand,
     },
+    /// Background-learning-pass commands (Phase 2, DF-2.01): run one
+    /// review pass for a finished session, or report which reviews
+    /// are due. A pass runs after the answer only, never mid-answer;
+    /// cron sessions skip the review entirely.
+    Learn {
+        #[command(subcommand)]
+        command: LearnCommand,
+    },
 }
 
 /// `defter seed` subcommands.
@@ -202,6 +214,82 @@ enum EvalCommand {
         /// Repo root (default: current directory).
         #[arg(long)]
         repo_root: Option<PathBuf>,
+    },
+}
+
+/// `defter learn` subcommands.
+#[derive(Subcommand)]
+enum LearnCommand {
+    /// Run one background learning pass for a finished session.
+    /// Exit 0 when the pass completed, 2 when it was abandoned (no
+    /// review due, cron session, unverified seed, or a failed pass),
+    /// 1 on error. Proposed skill patches land only on a `Keep`
+    /// verdict from the frozen evaluator.
+    Run {
+        /// Session to review (must already exist in the store).
+        #[arg(long)]
+        session: String,
+        /// Trigger to run: `memory_review`, `skill_review`,
+        /// `recovered_failure`, or `manual`. Defaults to the first
+        /// due trigger; exits 2 when none is due.
+        #[arg(long)]
+        trigger: Option<String>,
+        /// Provider row from config.toml (default: the default provider).
+        #[arg(long)]
+        provider: Option<String>,
+        /// Model id override (default: the provider row's model).
+        #[arg(long)]
+        model: Option<String>,
+        /// Config file (default: first existing default location, else
+        /// the built-in Meta default row).
+        #[arg(long)]
+        config: Option<PathBuf>,
+        /// Repo root (default: current directory). The seed is
+        /// verified here, and the suite command runs here.
+        #[arg(long)]
+        project_root: Option<PathBuf>,
+        /// Run against the in-process mock provider (no key, no
+        /// network): the fork proposes nothing.
+        #[arg(long)]
+        mock: bool,
+        /// Score and report only; nothing is written.
+        #[arg(long)]
+        dry_run: bool,
+        /// Data directory holding the session store (default:
+        /// `~/.local/share/deftercode`).
+        #[arg(long)]
+        data_dir: Option<PathBuf>,
+        /// Skill library on disk (default: config `skills_dir`, else
+        /// `~/.deftercode/skills`).
+        #[arg(long)]
+        skills_dir: Option<PathBuf>,
+        /// Eval sets directory (default: `<repo-root>/evals/1.0.0`).
+        #[arg(long)]
+        evals_dir: Option<PathBuf>,
+        /// Full test suite command, run once as the suite gate
+        /// (default: `cargo test -p defter-core`). A keep requires it
+        /// to pass.
+        #[arg(long, default_value = "cargo test -p defter-core")]
+        suite_command: String,
+        /// Skip the suite gate. A keep is then impossible (the run is
+        /// recorded as suite-not-run); use only for a dry scoring.
+        #[arg(long)]
+        no_suite: bool,
+    },
+    /// Report which reviews are due for a session (no provider call,
+    /// nothing written). Exit 0 always.
+    Due {
+        /// Session to assess.
+        #[arg(long)]
+        session: String,
+        /// Config file (default: first existing default location, else
+        /// the built-in Meta default row).
+        #[arg(long)]
+        config: Option<PathBuf>,
+        /// Data directory holding the session store (default:
+        /// `~/.local/share/deftercode`).
+        #[arg(long)]
+        data_dir: Option<PathBuf>,
     },
 }
 
@@ -315,6 +403,42 @@ fn main() -> Result<()> {
                 evals_dir,
                 repo_root,
             } => run_eval_show(evals_dir, repo_root),
+        },
+        Some(Command::Learn { command }) => match command {
+            LearnCommand::Run {
+                session,
+                trigger,
+                provider,
+                model,
+                config,
+                project_root,
+                mock,
+                dry_run,
+                data_dir,
+                skills_dir,
+                evals_dir,
+                suite_command,
+                no_suite,
+            } => run_learn_run(
+                session,
+                trigger,
+                provider,
+                model,
+                config,
+                project_root,
+                mock,
+                dry_run,
+                data_dir,
+                skills_dir,
+                evals_dir,
+                suite_command,
+                no_suite,
+            ),
+            LearnCommand::Due {
+                session,
+                config,
+                data_dir,
+            } => run_learn_due(session, config, data_dir),
         },
     }
 }
@@ -842,6 +966,195 @@ fn run_eval_run(
     }
 }
 
+/// `defter learn due` — report which reviews are due for a session.
+/// Read-only: no provider call, nothing written.
+fn run_learn_due(
+    session: String,
+    config: Option<PathBuf>,
+    data_dir: Option<PathBuf>,
+) -> Result<()> {
+    let cfg = load_app_config(config)?;
+    let data = data_dir.unwrap_or_else(|| data_dir_for(&cfg));
+    let store = Store::open(data.join("deftercode.db"))
+        .with_context(|| format!("opening store at {}", data.display()))?;
+    let learning_cfg = LearningConfig::from_app_config(&cfg);
+    for assessment in assess_all(&store, &session, &learning_cfg)? {
+        println!(
+            "{}: {} — {}",
+            assessment.trigger.as_str(),
+            if assessment.due { "due" } else { "not due" },
+            assessment.reason
+        );
+    }
+    Ok(())
+}
+
+/// `defter learn run` — run one background learning pass for a
+/// finished session. Exit 0 when the pass completed, 2 when it was
+/// abandoned, 1 on error.
+#[allow(clippy::too_many_arguments)]
+fn run_learn_run(
+    session: String,
+    trigger: Option<String>,
+    provider_name: Option<String>,
+    model_override: Option<String>,
+    config_path: Option<PathBuf>,
+    project_root: Option<PathBuf>,
+    mock: bool,
+    dry_run: bool,
+    data_dir: Option<PathBuf>,
+    skills_dir: Option<PathBuf>,
+    evals_dir: Option<PathBuf>,
+    suite_command: String,
+    no_suite: bool,
+) -> Result<()> {
+    let cfg = load_app_config(config_path)?;
+    let root = project_root
+        .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
+    let data = data_dir.unwrap_or_else(|| data_dir_for(&cfg));
+    let store = Arc::new(
+        Store::open(data.join("deftercode.db"))
+            .with_context(|| format!("opening store at {}", data.display()))?,
+    );
+    // The session must exist; a pass reviews a finished turn, never
+    // a session that never happened.
+    let _ = store
+        .get_session(&session)
+        .with_context(|| format!("session `{session}` not found in the store"))?;
+
+    let learning_cfg = LearningConfig::from_app_config(&cfg);
+    let trigger = match trigger {
+        Some(name) => Trigger::parse(&name)
+            .ok_or_else(|| anyhow!("unknown trigger `{name}` (memory_review | skill_review | recovered_failure | manual)"))?,
+        None => {
+            let due = assess_all(&store, &session, &learning_cfg)?;
+            match due.into_iter().find(|a| a.due) {
+                Some(assessment) => {
+                    println!("trigger: {} — {}", assessment.trigger.as_str(), assessment.reason);
+                    assessment.trigger
+                }
+                None => {
+                    println!("no review due for session {session}");
+                    std::process::exit(2);
+                }
+            }
+        }
+    };
+
+    // Guard 1: the loop optimises only toward the approved seed.
+    // A seed that does not verify refuses the pass outright — the
+    // repo seed is currently in exactly that state (stale manifest),
+    // so a real pass needs a re-issued manifest first.
+    let seed_report = verify_seed(&root);
+    if !seed_report.passed {
+        println!("seed not verified — learning pass refused (Guard 1)");
+        for check in &seed_report.checks {
+            if !check.passed {
+                println!("  {}: {}", check.name, check.detail);
+            }
+        }
+        std::process::exit(2);
+    }
+
+    let mut provider_cfg = match &provider_name {
+        Some(name) => cfg
+            .providers
+            .get(name)
+            .cloned()
+            .ok_or_else(|| anyhow!("unknown provider `{name}`"))?,
+        None => cfg.default_provider_config()?.clone(),
+    };
+    if let Some(model) = model_override {
+        provider_cfg.model = model;
+    }
+    let provider: Arc<dyn defter_core::llm::LlmProvider> = if mock {
+        Arc::new(MockProvider::answer_only("{\"writes\": []}"))
+    } else {
+        provider_for(&provider_cfg)
+            .map_err(|e| anyhow!("{e}"))
+            .map(Arc::from)?
+    };
+
+    let skills_dir = skills_dir
+        .or_else(|| cfg.skills_dir.clone())
+        .unwrap_or_else(user_skills_dir);
+    let mut registry = ToolRegistry::new(ToolConfig {
+        project_root: root.clone(),
+        max_output_bytes: cfg.caps.max_output_bytes_per_tool_call,
+        ..ToolConfig::default()
+    });
+    if let Ok(index) = SkillIndex::load(&skills_dir) {
+        registry = registry.with_skill_loader(Arc::new(SkillIndexLoader::new(Arc::new(index))));
+    } else {
+        eprintln!(
+            "warning: skill library unavailable at {}; the fork's `skill` calls will fail",
+            skills_dir.display()
+        );
+    }
+    registry = registry.with_session_searcher(Arc::new(StoreSessionSearcher::new(store.clone())));
+    let registry = Arc::new(registry);
+
+    // Evaluator gate: the suite runs once per pass, not once per
+    // proposal. A keep requires it to pass.
+    let evals = evals_dir.unwrap_or_else(|| default_evals_dir(&root));
+    let sets: Vec<EvalSet> = load_eval_sets(&evals)
+        .map_err(|e| anyhow!("loading eval sets from {}: {e}", evals.display()))?;
+    let evaluator = EvaluatorVersion::v1_0_0(&canonical_eval_sets(&sets));
+    let runner = CommandCheckRunner;
+    let suite_passed = if no_suite {
+        None
+    } else {
+        let argv: Vec<String> = suite_command
+            .split_whitespace()
+            .map(str::to_string)
+            .collect();
+        let check = MachineCheck::Command {
+            argv,
+            expect_exit: 0,
+            output_contains: None,
+        };
+        match runner.run(&check, &root, std::time::Duration::from_secs(600)) {
+            defter_core::eval::CheckOutcome::Pass { .. } => Some(true),
+            defter_core::eval::CheckOutcome::Fail { reason, .. } => {
+                eprintln!("suite gate failed: {reason}");
+                Some(false)
+            }
+        }
+    };
+    let gate = WriteGate::new(evaluator, sets, suite_passed, data.clone());
+
+    let deps = PassDeps {
+        provider,
+        registry,
+        gate,
+        skills_dir,
+        seed_verified: true,
+        dry_run,
+    };
+    let rt = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .context("building tokio runtime")?;
+    let outcome = rt
+        .block_on(run_pass(&store, &session, trigger, &learning_cfg, deps))
+        .map_err(|e| anyhow!("learning pass failed: {e}"))?;
+
+    println!(
+        "learn {} pass {}: {:?} — {} (iterations {}, input {} tokens, partial_context {})",
+        trigger.as_str(),
+        outcome.pass_id,
+        outcome.status,
+        outcome.reason,
+        outcome.iterations,
+        outcome.input_tokens,
+        outcome.partial_context
+    );
+    match outcome.status {
+        PassStatus::Completed => Ok(()),
+        PassStatus::Abandoned => std::process::exit(2),
+    }
+}
+
 fn run_print(
     prompt: String,
     provider_name: Option<String>,
@@ -1124,6 +1437,42 @@ mod tests {
         assert!(matches!(
             cli.command,
             Some(Command::Driver { args }) if args == vec!["--model", "x"]
+        ));
+    }
+
+    #[test]
+    fn cli_parses_learn_run_and_due() {
+        let cli = Cli::try_parse_from([
+            "defter",
+            "learn",
+            "run",
+            "--session",
+            "sess-1",
+            "--trigger",
+            "memory_review",
+            "--mock",
+            "--dry-run",
+        ])
+        .expect("defter learn run must parse");
+        assert!(matches!(
+            cli.command,
+            Some(Command::Learn {
+                command: LearnCommand::Run {
+                    session,
+                    trigger: Some(_),
+                    mock: true,
+                    dry_run: true,
+                    ..
+                }
+            }) if session == "sess-1"
+        ));
+        let cli = Cli::try_parse_from(["defter", "learn", "due", "--session", "sess-1"])
+            .expect("defter learn due must parse");
+        assert!(matches!(
+            cli.command,
+            Some(Command::Learn {
+                command: LearnCommand::Due { session, .. }
+            }) if session == "sess-1"
         ));
     }
 }

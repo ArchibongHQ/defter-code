@@ -323,7 +323,20 @@ rules apply.
   Hermes research §1–§3. Open questions: the exact digest shape (decide
   at build time, then freeze it); whether the memory-review cadence stays
   at 10 turns after the first measurement.
-- **Status:** deferred — Phase 2, slice 2.1.
+- **Status:** implemented — Phase 2, slice 2.1 (background learning
+  pass: `crates/defter-core/src/learning/`, `defter learn run|due`
+  CLI; 8 Dec 2026). Open questions decided at build time and
+  recorded in `crates/defter-core/src/learning/`: digest shape frozen
+  (24-message tail, structured per-turn lines, omission flagged
+  `partial_context`); `[triggers]` carries the fork caps (the spec's
+  `[learning]` table was not added as a second source of truth);
+  the write tools are the pass code itself (`skills::write` +
+  `memory::add_memory` after evaluator scoring — the registry has no
+  `skill_manage`/`memory` tool, and the model never holds a write
+  tool); new skills are gated by the static hard gates (no baseline
+  to score against); the 600k-token cap binds above an 800k-token
+  context. The pass refuses to run on the repo seed until a human
+  re-issues the stale seed manifest (Guard 1).
 
 ### DF-2.02 — Measurement v1.1 + frozen deterministic evaluator + convergence stop rule
 - **Source:** Hermes research `RESEARCH_HERMES.md` (§5, §6 M7/M8, §10);
