@@ -92,6 +92,26 @@ pub const BLOCKLISTED_PHRASES: [&str; 8] = [
     "secret key",
 ];
 
+/// First blocklisted phrase present in `text` (case-insensitive),
+/// if any. The learning pass reuses the evaluator's blocklist so a
+/// proposal is refused by the same list that would reject it at
+/// scoring time.
+pub fn blocklist_phrase(text: &str) -> Option<&'static str> {
+    let lower = text.to_ascii_lowercase();
+    BLOCKLISTED_PHRASES
+        .iter()
+        .find(|phrase| lower.contains(*phrase))
+        .copied()
+}
+
+/// True when `text` contains secret-shaped content (provider-key
+/// shapes or credential assignments). The learning pass reuses this
+/// so a secret in the conversation is refused before it can reach a
+/// write, and so the digest can redact it before the fork ever sees it.
+pub fn secret_shape_present(text: &str) -> bool {
+    contains_secret_shape(text)
+}
+
 /// Secret-shaped content the hard gate refuses (deterministic patterns,
 /// not a secret scanner): provider-key prefixes and credential
 /// assignments. The gate reports only that a pattern matched, never the

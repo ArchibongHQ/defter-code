@@ -25,7 +25,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use rusqlite::{Connection, params};
+use rusqlite::{Connection, OptionalExtension, params};
 use thiserror::Error;
 
 /// Maximum number of messages a session resume may return (plan §2.7).
@@ -855,6 +855,216 @@ impl Store {
             params![now_rfc3339(), skill_name],
         )?;
         Ok(self.lock()?.last_insert_rowid())
+    }
+
+    // -- learning passes (Phase 2, DF-2.01) ---------------------------
+    //
+    // Trigger counters derive from these rows plus `messages` /
+    // `tool_calls` (no separate counters table): a memory review is
+    // due every N user turns per completed memory-review pass, a skill
+    // review is due when one turn used at least N tool calls since the
+    // last completed skill-review pass.
+
+    /// Start one learning pass: insert the `learning_passes` row in
+    /// `started` status and return its id (UUID v4).
+    pub fn start_learning_pass(
+        &self,
+        session_id: &str,
+        trigger: &str,
+    ) -> Result<String, StoreError> {
+        let id = uuid::Uuid::new_v4().to_string();
+        let now = now_rfc3339();
+        self.lock()?.execute(
+            "INSERT INTO learning_passes (id, session_id, trigger, status, started_at) \
+             VALUES (?1, ?2, ?3, 'started', ?4)",
+            params![id, session_id, trigger, now],
+        )?;
+        Ok(id)
+    }
+
+    /// Finish a learning pass: set its outcome counters and status
+    /// (`completed` | `abandoned`) plus the completion timestamp.
+    #[allow(clippy::too_many_arguments)]
+    pub fn finish_learning_pass(
+        &self,
+        id: &str,
+        status: &str,
+        iterations: i64,
+        input_tokens: i64,
+        writes: i64,
+        denials: i64,
+        partial_context: bool,
+    ) -> Result<(), StoreError> {
+        let now = now_rfc3339();
+        self.lock()?.execute(
+            "UPDATE learning_passes SET status = ?1, iterations = ?2, input_tokens = ?3, \
+             writes = ?4, denials = ?5, partial_context = ?6, completed_at = ?7 WHERE id = ?8",
+            params![
+                status,
+                iterations,
+                input_tokens,
+                writes,
+                denials,
+                i64::from(partial_context),
+                now,
+                id
+            ],
+        )?;
+        Ok(())
+    }
+
+    /// How many passes of this trigger + status exist for a session.
+    pub fn learning_pass_count(
+        &self,
+        session_id: &str,
+        trigger: &str,
+        status: &str,
+    ) -> Result<i64, StoreError> {
+        let count = self.lock()?.query_row(
+            "SELECT COUNT(*) FROM learning_passes \
+             WHERE session_id = ?1 AND trigger = ?2 AND status = ?3",
+            params![session_id, trigger, status],
+            |row| row.get(0),
+        )?;
+        Ok(count)
+    }
+
+    /// Count `user`-role messages in a session (the memory-review
+    /// cadence counts user turns, not all messages).
+    pub fn user_message_count(&self, session_id: &str) -> Result<i64, StoreError> {
+        let count = self.lock()?.query_row(
+            "SELECT COUNT(*) FROM messages WHERE session_id = ?1 AND role = 'user'",
+            params![session_id],
+            |row| row.get(0),
+        )?;
+        Ok(count)
+    }
+
+    /// Completion timestamp of the most recent completed pass of this
+    /// trigger for a session, or `None` when none completed yet.
+    pub fn last_learning_pass_completed_at(
+        &self,
+        session_id: &str,
+        trigger: &str,
+    ) -> Result<Option<String>, StoreError> {
+        let at: Option<String> = self
+            .lock()?
+            .query_row(
+                "SELECT completed_at FROM learning_passes \
+             WHERE session_id = ?1 AND trigger = ?2 AND status = 'completed' \
+             ORDER BY completed_at DESC LIMIT 1",
+                params![session_id, trigger],
+                |row| row.get(0),
+            )
+            .optional()?;
+        Ok(at)
+    }
+
+    /// Most tool calls in any single turn of a session (optionally
+    /// only turns since `since`, an RFC 3339 timestamp). Turns are
+    /// `tool_calls` rows grouped by `turn_index`; rows with no turn
+    /// index are unattributed and ignored.
+    pub fn max_tool_calls_in_turn_since(
+        &self,
+        session_id: &str,
+        since: Option<&str>,
+    ) -> Result<i64, StoreError> {
+        let sql = match since {
+            Some(_) => {
+                "SELECT COALESCE(MAX(c), 0) FROM \
+                 (SELECT COUNT(*) AS c FROM tool_calls \
+                  WHERE session_id = ?1 AND turn_index IS NOT NULL AND created_at > ?2 \
+                  GROUP BY turn_index)"
+            }
+            None => {
+                "SELECT COALESCE(MAX(c), 0) FROM \
+                 (SELECT COUNT(*) AS c FROM tool_calls \
+                  WHERE session_id = ?1 AND turn_index IS NOT NULL GROUP BY turn_index)"
+            }
+        };
+        let max: i64 = match since {
+            Some(since) => self
+                .lock()?
+                .query_row(sql, params![session_id, since], |row| row.get(0))?,
+            None => self
+                .lock()?
+                .query_row(sql, params![session_id], |row| row.get(0))?,
+        };
+        Ok(max)
+    }
+
+    /// Skill names used in a session (distinct, in first-use order),
+    /// from `skill_usage`.
+    pub fn skills_used_in_session(&self, session_id: &str) -> Result<Vec<String>, StoreError> {
+        let conn = self.lock()?;
+        let mut stmt = conn.prepare(
+            "SELECT skill_name FROM skill_usage \
+             WHERE session_id = ?1 GROUP BY skill_name ORDER BY MIN(id)",
+        )?;
+        let rows = stmt.query_map(params![session_id], |row| row.get::<_, String>(0))?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row?);
+        }
+        Ok(out)
+    }
+
+    /// How many failed tool calls a session has (optionally only
+    /// since `since`, an RFC 3339 timestamp).
+    pub fn failed_tool_calls_since(
+        &self,
+        session_id: &str,
+        since: Option<&str>,
+    ) -> Result<i64, StoreError> {
+        let count: i64 = match since {
+            Some(since) => self.lock()?.query_row(
+                "SELECT COUNT(*) FROM tool_calls \
+                 WHERE session_id = ?1 AND status = 'failed' AND created_at > ?2",
+                params![session_id, since],
+                |row| row.get(0),
+            )?,
+            None => self.lock()?.query_row(
+                "SELECT COUNT(*) FROM tool_calls \
+                 WHERE session_id = ?1 AND status = 'failed'",
+                params![session_id],
+                |row| row.get(0),
+            )?,
+        };
+        Ok(count)
+    }
+
+    /// Read a session's most recent messages, newest first in storage
+    /// order reversed to oldest-first on return. `limit` is capped at
+    /// [`MAX_RESUME_MESSAGES`]. Used by the learning-pass digest,
+    /// which reviews a tail, never the full transcript.
+    pub fn read_session_messages_tail(
+        &self,
+        session_id: &str,
+        limit: usize,
+    ) -> Result<Vec<Message>, StoreError> {
+        let limit = limit.min(MAX_RESUME_MESSAGES) as i64;
+        let conn = self.lock()?;
+        let mut stmt = conn.prepare(
+            "SELECT rowid, session_id, role, content, tool_name, tool_call_id, created_at \
+             FROM messages WHERE session_id = ?1 ORDER BY rowid DESC LIMIT ?2",
+        )?;
+        let rows = stmt.query_map(params![session_id, limit], |row| {
+            Ok(Message {
+                id: row.get(0)?,
+                session_id: row.get(1)?,
+                role: row.get(2)?,
+                content: row.get(3)?,
+                tool_name: row.get(4)?,
+                tool_call_id: row.get(5)?,
+                created_at: row.get(6)?,
+            })
+        })?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row?);
+        }
+        out.reverse();
+        Ok(out)
     }
 
     // -- memory projections (delegated to crate::memory) -----------------

@@ -112,6 +112,15 @@ pub struct AppConfig {
     pub memory_review_every_n_turns: u32,
     pub skill_review_min_iterations: u32,
     pub recovered_failure_review: bool,
+    /// Learning-pass fork caps (Phase 2, DF-2.01): the fork's own
+    /// iteration cap, input-budget fraction of context, requeue cap,
+    /// and the fork on/off switch. They live in the existing
+    /// `[triggers]` table (parsed since Phase 1); the spec's
+    /// `[learning]` table was not added as a second source of truth.
+    pub learning_pass_max_iterations: u32,
+    pub learning_pass_input_budget_fraction: f64,
+    pub learning_pass_requeue_max: u32,
+    pub learning_fork_enabled: bool,
     pub data_dir: Option<PathBuf>,
     pub config_dir: Option<PathBuf>,
     pub skills_dir: Option<PathBuf>,
@@ -157,6 +166,10 @@ impl AppConfig {
             memory_review_every_n_turns: 10,
             skill_review_min_iterations: 10,
             recovered_failure_review: true,
+            learning_pass_max_iterations: 16,
+            learning_pass_input_budget_fraction: 0.75,
+            learning_pass_requeue_max: 3,
+            learning_fork_enabled: true,
             data_dir: None,
             config_dir: None,
             skills_dir: None,
@@ -242,6 +255,7 @@ struct RawTriggers {
     learning_pass_max_iterations: u32,
     learning_pass_input_budget_fraction: f64,
     learning_pass_requeue_max: u32,
+    learning_fork_enabled: bool,
     curator_interval_days: u32,
     curator_idle_hours: u32,
 }
@@ -255,6 +269,7 @@ impl Default for RawTriggers {
             learning_pass_max_iterations: 16,
             learning_pass_input_budget_fraction: 0.75,
             learning_pass_requeue_max: 3,
+            learning_fork_enabled: true,
             curator_interval_days: 7,
             curator_idle_hours: 2,
         }
@@ -434,6 +449,13 @@ pub fn parse_config(text: &str) -> Result<AppConfig, ConfigError> {
         memory_review_every_n_turns: raw.triggers.memory_review_every_n_turns.max(1),
         skill_review_min_iterations: raw.triggers.skill_review_min_iterations.max(1),
         recovered_failure_review: raw.triggers.recovered_failure_review,
+        learning_pass_max_iterations: raw.triggers.learning_pass_max_iterations.clamp(1, 64),
+        learning_pass_input_budget_fraction: raw
+            .triggers
+            .learning_pass_input_budget_fraction
+            .clamp(0.05, 1.0),
+        learning_pass_requeue_max: raw.triggers.learning_pass_requeue_max.min(10),
+        learning_fork_enabled: raw.triggers.learning_fork_enabled,
         data_dir: raw.paths.data_dir.as_deref().map(expand_path),
         config_dir: raw.paths.config_dir.as_deref().map(expand_path),
         skills_dir: raw.paths.skills_dir.as_deref().map(expand_path),

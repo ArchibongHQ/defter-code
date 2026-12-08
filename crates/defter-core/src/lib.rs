@@ -3,11 +3,13 @@
 //! Phase 0 complete; Phase 1 slices 1.1–1.7 implemented (provider +
 //! agent loop, prompt architecture, TUI, tools, store + memory, driver,
 //! skills, safety). Phase 2 DF-2.02 adds the frozen deterministic
-//! evaluator (`eval`). The library must stay UI-free: no
+//! evaluator (`eval`); DF-2.01 adds the background learning pass
+//! (`learning`). The library must stay UI-free: no
 //! ratatui/crossterm dependency is allowed in this crate.
 
 pub mod driver;
 pub mod eval;
+pub mod learning;
 pub mod llm;
 pub mod memory;
 pub mod safety;
@@ -58,5 +60,7 @@ mod tests {
         // (Coordinator-owned file: this is the only change slice 1.5
         // makes here — the stale Phase 0 assertion for its own module.)
         assert!(driver::status().contains("Phase 1.5"));
+        // DF-2.01: learning is implemented (Phase 2).
+        assert!(learning::status().contains("DF-2.01"));
     }
 }
