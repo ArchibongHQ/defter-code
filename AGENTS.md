@@ -131,10 +131,10 @@ Do not cite the old root paths.
   --all-targets -- -D warnings`, clean-room source grep,
   `cargo audit --no-yanked`, `cargo deny check`, tests
   (`cargo-nextest` if installed, else `cargo test --workspace`),
-  TUI smoke test, release build + binary-strings scan. There is no
-  remote CI yet — this script IS the CI. If a step fails, fix it and
-  re-run; never land a red CI. Record recurring failures in
-  `docs/deferred/DO_NOT_REPEAT.md`.
+  TUI smoke test, release build + binary-strings scan. The same gate runs
+  in remote CI on every PR (`.github/workflows/ci.yml` calls this script).
+  If a step fails, fix it and re-run; never land a red CI. Record recurring
+  failures in `docs/deferred/DO_NOT_REPEAT.md`.
 
 ### Commands (verified against README.md and scripts/ci.sh)
 
@@ -150,9 +150,10 @@ cargo run -q -p defter-driver -- --protocol-version
 ./scripts/ci.sh   # the full gate; run from the repo root
 ```
 
-Aarch64 musl (`aarch64-unknown-linux-musl`) is installed but NOT
-smoke-tested — build it only if it compiles cleanly, otherwise
-record as untested.
+Aarch64 musl (`aarch64-unknown-linux-musl`) is smoke-tested by remote CI
+on a native arm64 runner (`.github/workflows/ci.yml`, job `aarch64`).
+Local equivalent: `./scripts/aarch64-smoke-test.sh` (needs qemu-aarch64,
+or aarch64 hardware).
 
 ## 6. What lives in the global file instead
 

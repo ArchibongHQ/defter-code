@@ -51,8 +51,9 @@ cargo build --release
 # self-contained linking is set in .cargo/config.toml)
 cargo build --release --target x86_64-unknown-linux-musl
 
-# aarch64 musl: installed but NOT smoke-tested (no aarch64 hardware here).
-# Build it only if it compiles cleanly; otherwise record as untested.
+# aarch64 musl: smoke-tested by remote CI on a native arm64 runner
+# (.github/workflows/ci.yml, job `aarch64`). Local equivalent (needs
+# qemu-aarch64, or aarch64 hardware): ./scripts/aarch64-smoke-test.sh
 cargo build --release --target aarch64-unknown-linux-musl
 ```
 
@@ -68,7 +69,9 @@ cargo run -q -p defter-driver -- --protocol-version
 
 ## CI
 
-Local script until a remote exists (no GitHub Actions run yet):
+Remote CI runs on every PR (`.github/workflows/ci.yml`): it installs the
+same pinned tools and calls `./scripts/ci.sh`, so the local script IS the
+gate — local and remote cannot drift apart. Run it locally the same way:
 
 ```sh
 ./scripts/ci.sh
@@ -76,9 +79,13 @@ Local script until a remote exists (no GitHub Actions run yet):
 
 Runs: `cargo fmt --check`, `cargo clippy -- -D warnings`, the clean-room
 grep, `cargo audit`, `cargo deny check`, tests (`cargo-nextest` if
-installed, else `cargo test`), and the TUI smoke test. See
-`docs/phase0/WORKSPACE.md` for the pinned CI tool versions and the
-nextest fallback note.
+installed, else `cargo test`), the TUI smoke test, and the release build +
+binary-strings scan. See `docs/phase0/WORKSPACE.md` for the pinned CI tool
+versions and the nextest fallback note.
+
+The same workflow also runs the aarch64 musl smoke test
+(`scripts/aarch64-smoke-test.sh`) on a native arm64 runner
+(`ubuntu-24.04-arm`).
 
 ## Licence
 
