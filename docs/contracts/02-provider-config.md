@@ -123,6 +123,19 @@ Paths may use `~` (home) and `$VAR`/`%VAR%` expansion for environment
 variables at load time; the expanded path is recorded in the startup log.
 Relative paths are resolved against the process cwd and then canonicalised.
 
+### 2.6 `[curator]` — deterministic-curator thresholds (DF-2.03, Phase 2)
+
+The curator pass (stale → archived) reads these thresholds. The run
+cadence stays in `[triggers]` (`curator_interval_days`,
+`curator_idle_hours`, §2.4); pinning lives in skill frontmatter
+(`pinned`, contract 04) — there is no config pinned list.
+
+| Key | Type | Default | Rule |
+|---|---|---|---|
+| `stale_days` | integer | `14` | A skill unused for this many whole days is marked stale (reported, not moved). Min `1`. |
+| `archive_days` | integer | `30` | A skill unused for this many whole days is archived (moved to `.archive/`, never deleted). Min `1`. |
+| `disabled` | array of strings | `[]` | Skill names never offered for archival, whatever their age. Each name must be a valid skill name. |
+
 ## 3. Validation rules (frozen)
 
 1. Unknown top-level keys or unknown keys inside `[providers.*]`,

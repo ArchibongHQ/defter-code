@@ -451,7 +451,14 @@ rules apply.
 - **Handoff notes.** Already done: Phase 1 snapshot/rollback machinery.
   Read first: plan §3.5, Hermes research §3.1. Open questions: none
   structural — the LLM consolidation fork is DF-2.12.
-- **Status:** deferred — Phase 2, slice 2.3.
+- **Status:** implemented — Phase 2, slice 2.3 (deterministic curator:
+  `crates/defter-core/src/skills/curator/`, `defter curator
+  run|due|snapshots|rollback|pause|resume` CLI, `[curator]` config;
+  8 Dec 2026). Snapshot is a directory-tree copy + `manifest.json`
+  under `.curator_backups/<utc-iso>/`, not tar.gz: no `tar`/`flate2`
+  in the dependency tree, and a statically linked binary must not
+  depend on an external `tar` binary. Same guarantee (snapshot
+  before every run, byte-identical rollback, verified by test).
 
 ### DF-2.04 — Minimal evolution (GEPA in Rust — trace-reading proposer only in v2.0)
 - **Source:** Hermes research `RESEARCH_HERMES.md` (§4 GEPA mechanism,

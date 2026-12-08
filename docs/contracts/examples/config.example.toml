@@ -46,6 +46,11 @@ learning_pass_requeue_max = 3
 curator_interval_days = 7
 curator_idle_hours = 2
 
+[curator]
+stale_days = 14   # unused this long -> marked stale (reported, not moved)
+archive_days = 30 # unused this long -> archived (never deleted)
+disabled = []     # skill names never offered for archival
+
 # [paths] — uncomment to override defaults.
 # data_dir = "~/.local/share/deftercode"
 # config_dir = "~/.deftercode"
