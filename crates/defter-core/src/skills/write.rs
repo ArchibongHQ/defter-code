@@ -41,12 +41,14 @@ use crate::skills::frontmatter::{
 };
 use crate::skills::index::SkillIndex;
 
-/// Which side made a write: the foreground user turn, or the
-/// background review pass (plan §3.1). Every write is tagged with one.
+/// Which side made a write: the foreground user turn, the
+/// background review pass (plan §3.1), or the evolution run
+/// (Phase 2, DF-2.04 — staged variants only, never live).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ProvenanceSource {
     Foreground,
     BackgroundReview,
+    Evolution,
 }
 
 impl ProvenanceSource {
@@ -56,6 +58,7 @@ impl ProvenanceSource {
         match self {
             Self::Foreground => "foreground",
             Self::BackgroundReview => "background_review",
+            Self::Evolution => "evolution",
         }
     }
 }

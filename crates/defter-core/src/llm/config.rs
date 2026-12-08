@@ -134,6 +134,15 @@ pub struct AppConfig {
     /// Skill names never offered for archival, from
     /// `[curator] disabled`.
     pub curator_disabled_skills: Vec<String>,
+    /// Evolution knobs (Phase 2, DF-2.04): iterations, population
+    /// cap, eval-set size cap, check-runner parallelism, and the
+    /// provider row the reflection calls use (`None` = the default
+    /// provider), from `[evolution]`.
+    pub evolution_iterations: u32,
+    pub evolution_population: u32,
+    pub evolution_eval_set_size: usize,
+    pub evolution_parallelism: usize,
+    pub evolution_reflection_provider: Option<String>,
     pub data_dir: Option<PathBuf>,
     pub config_dir: Option<PathBuf>,
     pub skills_dir: Option<PathBuf>,
@@ -188,6 +197,11 @@ impl AppConfig {
             curator_interval_days: 7,
             curator_idle_hours: 2,
             curator_disabled_skills: Vec::new(),
+            evolution_iterations: 10,
+            evolution_population: 5,
+            evolution_eval_set_size: 20,
+            evolution_parallelism: 4,
+            evolution_reflection_provider: None,
             data_dir: None,
             config_dir: None,
             skills_dir: None,
@@ -227,6 +241,8 @@ struct RawConfig {
     paths: RawPaths,
     #[serde(default)]
     curator: RawCurator,
+    #[serde(default)]
+    evolution: RawEvolution,
 }
 
 #[derive(Debug, Deserialize)]
@@ -320,6 +336,31 @@ impl Default for RawCurator {
             stale_days: 14,
             archive_days: 30,
             disabled: Vec::new(),
+        }
+    }
+}
+
+/// `[evolution]` — DF-2.04 knobs. Defaults match the spec: 10
+/// iterations, population 5, eval sets of 20, check parallelism 4,
+/// reflection on the default provider.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+struct RawEvolution {
+    iterations: u32,
+    population: u32,
+    eval_set_size: usize,
+    parallelism: usize,
+    reflection_provider: Option<String>,
+}
+
+impl Default for RawEvolution {
+    fn default() -> Self {
+        Self {
+            iterations: 10,
+            population: 5,
+            eval_set_size: 20,
+            parallelism: 4,
+            reflection_provider: None,
         }
     }
 }
@@ -487,6 +528,13 @@ pub fn parse_config(text: &str) -> Result<AppConfig, ConfigError> {
             ConfigError::Invalid(format!("curator.disabled name `{name}` is invalid: {e}"))
         })?;
     }
+    if let Some(name) = &raw.evolution.reflection_provider
+        && !providers.contains_key(name)
+    {
+        return Err(ConfigError::Invalid(format!(
+            "evolution.reflection_provider `{name}` has no [providers.<name>] table"
+        )));
+    }
     Ok(AppConfig {
         default_provider: raw.default_provider,
         providers,
@@ -506,6 +554,11 @@ pub fn parse_config(text: &str) -> Result<AppConfig, ConfigError> {
         curator_interval_days: raw.triggers.curator_interval_days.max(1),
         curator_idle_hours: raw.triggers.curator_idle_hours.max(1),
         curator_disabled_skills: raw.curator.disabled,
+        evolution_iterations: raw.evolution.iterations.clamp(1, 50),
+        evolution_population: raw.evolution.population.clamp(2, 20),
+        evolution_eval_set_size: raw.evolution.eval_set_size.clamp(1, 100),
+        evolution_parallelism: raw.evolution.parallelism.clamp(1, 16),
+        evolution_reflection_provider: raw.evolution.reflection_provider,
         data_dir: raw.paths.data_dir.as_deref().map(expand_path),
         config_dir: raw.paths.config_dir.as_deref().map(expand_path),
         skills_dir: raw.paths.skills_dir.as_deref().map(expand_path),
@@ -729,6 +782,45 @@ max_tool_calls_per_session = 100
     #[test]
     fn curator_unknown_key_is_refused() {
         let text = format!("{EXAMPLE}\n[curator]\nstale_dayz = 5\n");
+        assert!(parse_config(&text).is_err());
+    }
+
+    #[test]
+    fn evolution_defaults_when_the_table_is_absent() {
+        let cfg = parse_config(EXAMPLE).expect("example must parse");
+        assert_eq!(cfg.evolution_iterations, 10);
+        assert_eq!(cfg.evolution_population, 5);
+        assert_eq!(cfg.evolution_eval_set_size, 20);
+        assert_eq!(cfg.evolution_parallelism, 4);
+        assert!(cfg.evolution_reflection_provider.is_none());
+    }
+
+    #[test]
+    fn evolution_table_overrides_the_defaults() {
+        let text = format!(
+            "{EXAMPLE}\n[evolution]\niterations = 3\npopulation = 2\neval_set_size = 15\nparallelism = 2\nreflection_provider = \"meta\"\n"
+        );
+        let cfg = parse_config(&text).expect("evolution config must parse");
+        assert_eq!(cfg.evolution_iterations, 3);
+        assert_eq!(cfg.evolution_population, 2);
+        assert_eq!(cfg.evolution_eval_set_size, 15);
+        assert_eq!(cfg.evolution_parallelism, 2);
+        assert_eq!(cfg.evolution_reflection_provider.as_deref(), Some("meta"));
+    }
+
+    #[test]
+    fn evolution_unknown_reflection_provider_is_refused() {
+        let text = format!("{EXAMPLE}\n[evolution]\nreflection_provider = \"no-such-provider\"\n");
+        let err = parse_config(&text).unwrap_err();
+        assert!(
+            matches!(err, ConfigError::Invalid(_)),
+            "unknown reflection provider must fail: {err}"
+        );
+    }
+
+    #[test]
+    fn evolution_unknown_key_is_refused() {
+        let text = format!("{EXAMPLE}\n[evolution]\niterationz = 3\n");
         assert!(parse_config(&text).is_err());
     }
 }

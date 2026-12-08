@@ -9,6 +9,7 @@
 
 pub mod driver;
 pub mod eval;
+pub mod evolution;
 pub mod learning;
 pub mod llm;
 pub mod memory;
@@ -64,5 +65,7 @@ mod tests {
         assert!(learning::status().contains("DF-2.01"));
         // DF-2.03: the deterministic curator is implemented (Phase 2).
         assert!(skills::curator::status().contains("DF-2.03"));
+        // DF-2.04: minimal evolution is implemented (Phase 2).
+        assert!(evolution::status().contains("DF-2.04"));
     }
 }

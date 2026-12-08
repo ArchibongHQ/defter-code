@@ -103,8 +103,10 @@ pub struct ScoredVariant {
 }
 
 /// The body of a skill file's text (after the frontmatter `---`
-/// block); the whole text when there is no frontmatter.
-fn body_of(content: &str) -> &str {
+/// block); the whole text when there is no frontmatter. Shared with
+/// the evolution run (DF-2.04), which builds variants from a
+/// parent's body.
+pub(crate) fn body_of(content: &str) -> &str {
     let mut lines = content.split_inclusive('\n');
     let Some(first) = lines.next() else {
         return content;

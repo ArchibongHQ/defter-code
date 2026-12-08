@@ -25,6 +25,7 @@ use crate::eval::set::{EvalSet, MachineCheck};
 use crate::eval::version::EvaluatorVersion;
 
 /// What the pass needs to score a skill change.
+#[derive(Clone)]
 pub struct WriteGate {
     /// The pinned evaluator (version + thresholds).
     pub evaluator: EvaluatorVersion,
@@ -38,6 +39,12 @@ pub struct WriteGate {
     /// Data directory: check scratch dirs live under
     /// `<data_dir>/eval-runs/`, never the live repo.
     pub data_dir: PathBuf,
+    /// Variant text written into the skill's own check scratch dirs
+    /// as `AGENT.md` before a check runs, so a machine check can
+    /// read the variant under test (`None` = the default: checks run
+    /// exactly as before). Set by the evolution run (DF-2.04); the
+    /// learning pass leaves it unset.
+    pub check_variant_text: Option<String>,
 }
 
 impl WriteGate {
@@ -54,7 +61,15 @@ impl WriteGate {
             suite_passed,
             runner: Arc::new(CommandCheckRunner),
             data_dir,
+            check_variant_text: None,
         }
+    }
+
+    /// Score with the variant text present in the check scratch
+    /// dirs (see [`WriteGate::check_variant_text`]).
+    pub fn with_variant_text(mut self, text: String) -> Self {
+        self.check_variant_text = Some(text);
+        self
     }
 
     /// Score one skill patch: original (baseline) text vs the
@@ -83,6 +98,15 @@ impl WriteGate {
                             .join(&set.skill)
                             .join(&example.id);
                         let _ = std::fs::create_dir_all(&scratch);
+                        // The variant under test is present in its
+                        // own skill's scratch dirs, so a machine
+                        // check can read it (DF-2.04). Other skills'
+                        // scratch dirs are untouched.
+                        if set.skill == skill
+                            && let Some(text) = &self.check_variant_text
+                        {
+                            let _ = std::fs::write(scratch.join("AGENT.md"), text);
+                        }
                         let outcome = self.runner.run(
                             example.check.as_ref().expect("checked above"),
                             &scratch,

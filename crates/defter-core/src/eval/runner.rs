@@ -53,7 +53,9 @@ pub enum CheckOutcome {
 
 /// Runs machine checks. Implemented as a trait so tests inject a fake
 /// and the evaluator stays deterministic without a process spawn.
-pub trait CheckRunner {
+/// `Send + Sync`: the evolution run (DF-2.04) shares one runner
+/// across the threads that run the sampled train checks in parallel.
+pub trait CheckRunner: Send + Sync {
     /// Run one check in `cwd`, with a wall-clock timeout.
     fn run(&self, check: &MachineCheck, cwd: &Path, timeout: Duration) -> CheckOutcome;
 }
