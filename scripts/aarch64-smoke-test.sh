@@ -23,7 +23,8 @@
 #     i386 executables and segfault on this VM (`--version` exits 139).
 #   - Zig 0.17.1 (`zig cc -target aarch64-linux-musl`): WORKS. Zig ships
 #     musl headers, so the C objects reference plain `open`/`stat` and
-#     link cleanly against rustc's self-contained musl libc. This script
+#     link cleanly against Zig's bundled musl libc (self-contained
+#     linking is switched off for this build — see below).
 #     uses Zig when it is on PATH, else a real `aarch64-linux-musl-gcc`
 #     (musl-cross toolchain) when one is installed, else it fails loudly
 #     with install instructions. `cross` + a container engine is the

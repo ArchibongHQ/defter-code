@@ -53,7 +53,8 @@ cargo build --release --target x86_64-unknown-linux-musl
 
 # aarch64 musl: smoke-tested by remote CI on a native arm64 runner
 # (.github/workflows/ci.yml, job `aarch64`). Local equivalent (needs
-# qemu-aarch64, or aarch64 hardware): ./scripts/aarch64-smoke-test.sh
+# Zig on PATH plus qemu-aarch64, or aarch64 hardware):
+# ./scripts/aarch64-smoke-test.sh
 cargo build --release --target aarch64-unknown-linux-musl
 ```
 

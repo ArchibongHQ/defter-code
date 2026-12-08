@@ -152,8 +152,8 @@ cargo run -q -p defter-driver -- --protocol-version
 
 Aarch64 musl (`aarch64-unknown-linux-musl`) is smoke-tested by remote CI
 on a native arm64 runner (`.github/workflows/ci.yml`, job `aarch64`).
-Local equivalent: `./scripts/aarch64-smoke-test.sh` (needs qemu-aarch64,
-or aarch64 hardware).
+Local equivalent: `./scripts/aarch64-smoke-test.sh` (needs Zig on PATH
+plus qemu-aarch64, or aarch64 hardware).
 
 ## 6. What lives in the global file instead
 
