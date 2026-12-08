@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# DefterCode CI — local script (plan §5 slice 0.2).
-# There is no remote yet, so there is no GitHub Actions run; this script IS
-# the CI until a remote exists. Run from the repo root:  ./scripts/ci.sh
+# DefterCode CI — local script (plan §5 slice 0.2), and the gate the remote
+# CI runs: .github/workflows/ci.yml installs the same pinned tools and
+# calls this script on every PR, so local and remote CI are the same gate.
+# Run from the repo root:  ./scripts/ci.sh
 # Every step fails loudly (set -euo pipefail + explicit missing-binary
 # checks). No step is faked: if a tool is missing, CI fails and says so.
 set -euo pipefail

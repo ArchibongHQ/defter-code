@@ -1,0 +1,103 @@
+# DefterCode remote CI — runs the same gates as ./scripts/ci.sh on every PR.
+#
+# The local script IS the gate definition: this workflow installs the same
+# pinned tool versions (docs/phase0/WORKSPACE.md §7) and calls it, so local
+# and remote CI cannot drift apart. Do not duplicate gate steps here — if a
+# gate changes, change scripts/ci.sh and this workflow follows.
+#
+# The aarch64 job runs the aarch64 musl smoke test on a native arm64 runner
+# (ubuntu-24.04-arm), so no emulator is needed. There is no aarch64 hardware
+# on the usual dev box; see scripts/aarch64-smoke-test.sh for the local
+# equivalent (cross-compile + qemu-aarch64).
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    name: CI (x86_64)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust 1.100.1
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca  # stable branch head, 8 Dec 2026
+        with:
+          toolchain: 1.100.1
+          components: rustfmt, clippy
+          targets: x86_64-unknown-linux-musl
+
+      # Pinned CI tools (docs/phase0/WORKSPACE.md §7). Prebuilt release
+      # binaries from the official GitHub releases, matching the local
+      # install method — `cargo install` stalls on the crates.io index.
+      - name: Install pinned CI tools
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.cargo/bin"
+          cd /tmp
+          curl -fsSL -o cargo-audit.tgz \
+            https://github.com/RustSec/rustsec/releases/download/cargo-audit/v0.23.0/cargo-audit-x86_64-unknown-linux-musl-v0.23.0.tgz
+          tar -xzf cargo-audit.tgz
+          mv cargo-audit-x86_64-unknown-linux-musl-v0.23.0/cargo-audit "$HOME/.cargo/bin/cargo-audit"
+          curl -fsSL -o cargo-deny.tar.gz \
+            https://github.com/EmbarkStudios/cargo-deny/releases/download/0.22.3/cargo-deny-0.22.3-x86_64-unknown-linux-musl.tar.gz
+          tar -xzf cargo-deny.tar.gz
+          mv cargo-deny-0.22.3-x86_64-unknown-linux-musl/cargo-deny "$HOME/.cargo/bin/cargo-deny"
+          curl -fsSL -o cargo-nextest.tar.gz \
+            https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-0.9.152/cargo-nextest-0.9.152-x86_64-unknown-linux-musl.tar.gz
+          tar -xzf cargo-nextest.tar.gz
+          # NOTE: unlike audit/deny, the nextest tarball extracts a bare
+          # `cargo-nextest` binary (no containing directory) — verified
+          # 8 Dec 2026 by listing the tarball.
+          mv cargo-nextest "$HOME/.cargo/bin/cargo-nextest"
+          cargo-audit --version
+          cargo-deny --version
+          cargo-nextest --version
+
+      - name: Run the CI gate
+        run: ./scripts/ci.sh
+
+  aarch64:
+    name: aarch64 musl smoke test
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust 1.100.1
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca  # stable branch head, 8 Dec 2026
+        with:
+          toolchain: 1.100.1
+          targets: aarch64-unknown-linux-musl
+
+      # Zig is the musl-targeting C toolchain for this job (see
+      # scripts/aarch64-smoke-test.sh header for why a glibc gcc cannot
+      # build this target). SHA256 is from ziglang.org/download/index.json
+      # for 0.17.1 aarch64-linux, verified 8 Dec 2026.
+      - name: Install Zig 0.17.1
+        run: |
+          set -euo pipefail
+          cd /tmp
+          curl -fsSL -o zig.tar.xz \
+            https://ziglang.org/download/0.17.1/zig-aarch64-linux-0.17.1.tar.xz
+          echo "a1546d5646eb184437918d6635ca6b762a0e889eac09cef720ee7a1ed3fe7795  zig.tar.xz" | sha256sum -c -
+          mkdir -p "$HOME/.local/zig"
+          tar -xJf zig.tar.xz -C "$HOME/.local/zig" --strip-components=1
+          echo "$HOME/.local/zig" >> "$GITHUB_PATH"
+          # $GITHUB_PATH only takes effect in LATER steps — this step
+          # still needs the dir on PATH for `zig version` itself
+          # (without this, the step fails "zig: command not found").
+          export PATH="$HOME/.local/zig:$PATH"
+          zig version
+
+      - name: aarch64 musl smoke test
+        run: ./scripts/aarch64-smoke-test.sh
