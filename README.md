@@ -17,7 +17,10 @@ prompt, token accounting, durable inbox, retry ≤ 4), a 13-tool registry
 agent-driver stdio JSON-RPC executor (slice 1.5), skills loading
 (slice 1.6), and permission policy + sandbox + snapshots/rollback +
 diff review (slice 1.7). **Not yet:** no baseline runs have been made
-(`seed/baseline.md`), and no learning pass has run — those are Phase 2.
+(`seed/baseline.md`), and no learning pass has run on the repo seed —
+the Phase 2 loop (frozen evaluator, background learning pass,
+deterministic curator, minimal evolution) is implemented; a real pass
+awaits a re-issued seed manifest before it can run.
 The driver path itself still has no LLM call inside it (a coding agent does
 the reasoning). No Phase 1 exit/acceptance is recorded yet. Plan of
 record: `~/workspace/scratch/deftercode-plan-2026-12-03/DEFTERCODE_PLAN.md`

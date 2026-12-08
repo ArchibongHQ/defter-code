@@ -545,7 +545,28 @@ rules apply.
   questions: the semantic-drift similarity check's metric/threshold —
   decide at build time and record in the evaluator version; whether tier 2
   (tool descriptions) is ever attempted (only after tier 1 proves out).
-- **Status:** deferred — Phase 2, slice 2.4.
+- **Status:** implemented — Phase 2, slice 2.4 (minimal evolution,
+  tier 1 skills only: `crates/defter-core/src/evolution/`,
+  `defter evolve run|staged` CLI, `[evolution]` config; 8 Dec 2026).
+  Population of prompt variants with parent id + full ancestry; one
+  LLM reflection call per iteration proposes a revised instruction
+  for one section (round-robin over when-to-use, procedure, pitfalls,
+  verification), sampled on 3 training examples. Pareto keep-set is
+  the per-example best union over machine-check outcomes run with the
+  candidate text present as `AGENT.md`. Every candidate passes through
+  the frozen evaluator (keep/discard, convergence N=3 noise-discards /
+  oscillation, drift threshold 0.50) before landing; kept variants are
+  staged as `<data_dir>/evolution/<skill>/<candidate>.md` + `.json`
+  only — the live skill file is never written and nothing hot-swaps
+  into an active conversation. Every real run takes a curator snapshot
+  first (rollback: `defter curator rollback <id>`); dry runs snapshot
+  and stage nothing. Open questions decided at build time: the
+  semantic-drift check stays the frozen evaluator's Jaccard 0.50
+  (evaluator v1.0.0); tier 2 (tool descriptions) is attempted only
+  after tier 1 proves out (≥1 skill measurably improved, no
+  benchmark regression). No hot-swap, no autonomous rewriting, no
+  direct live write — deployment stays a staged proposal for a
+  human to apply.
 
 ### DF-2.05 — Gateway: Telegram (first gateway)
 - **Source:** Plan §2.1, §5 Phase 2 slice 2.5, §6, §9.2 decision 4; Hermes
