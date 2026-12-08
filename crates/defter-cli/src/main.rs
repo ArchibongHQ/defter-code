@@ -27,8 +27,12 @@ use defter_core::llm::{
     provider_for,
 };
 use defter_core::safety::{CheckpointStore, RewindMode};
-use defter_core::skills::{SkillIndex, load_user_or_bundled, user_skills_dir};
-use defter_core::store::Store;
+use defter_core::skills::{
+    SkillIndex, curator::CuratorConfig, curator::CuratorStatus, curator::curator_due,
+    curator::list_snapshots, curator::rollback as curator_rollback, curator::run_curator,
+    load_user_or_bundled, user_skills_dir,
+};
+use defter_core::store::{Store, now_rfc3339};
 use defter_core::tools::dispatchers::{SkillIndexLoader, StoreSessionSearcher};
 use defter_core::tools::{ToolConfig, ToolRegistry};
 
@@ -146,6 +150,15 @@ enum Command {
     Learn {
         #[command(subcommand)]
         command: LearnCommand,
+    },
+    /// Deterministic-curator commands (Phase 2, DF-2.03): tidy the
+    /// skill library — archive skills unused for 30 days (stale at
+    /// 14), with a snapshot taken first so any run can be rolled
+    /// back. Runs on inactivity or explicit invocation, never on a
+    /// cron schedule, never inside a cron session.
+    Curator {
+        #[command(subcommand)]
+        command: CuratorCommand,
     },
 }
 
@@ -290,6 +303,114 @@ enum LearnCommand {
         /// `~/.local/share/deftercode`).
         #[arg(long)]
         data_dir: Option<PathBuf>,
+    },
+}
+
+/// `defter curator` subcommands.
+#[derive(Subcommand)]
+enum CuratorCommand {
+    /// Run one curator pass now. Exit 0 when the run completed, 2
+    /// when it was refused (paused, or a cron session), 1 on error.
+    /// A snapshot of the skill library is taken before any archive,
+    /// on every real run; `--dry-run` reports only and writes
+    /// nothing. Never run from a cron schedule.
+    Run {
+        /// Config file (default: first existing default location, else
+        /// the built-in Meta default row).
+        #[arg(long)]
+        config: Option<PathBuf>,
+        /// Data directory holding the session store (default:
+        /// `~/.local/share/deftercode`).
+        #[arg(long)]
+        data_dir: Option<PathBuf>,
+        /// Skill library on disk (default: config `skills_dir`, else
+        /// `~/.deftercode/skills`).
+        #[arg(long)]
+        skills_dir: Option<PathBuf>,
+        /// Whole days of disuse before a skill is marked stale
+        /// (default: config `curator.stale_days`, 14).
+        #[arg(long)]
+        stale_days: Option<u32>,
+        /// Whole days of disuse before a skill is archived
+        /// (default: config `curator.archive_days`, 30).
+        #[arg(long)]
+        archive_days: Option<u32>,
+        /// Assess and report only; nothing is written, no snapshot
+        /// is taken.
+        #[arg(long)]
+        dry_run: bool,
+        /// Session this run is tied to, when any. A cron-kind session
+        /// refuses the run.
+        #[arg(long)]
+        session: Option<String>,
+    },
+    /// Report whether a curator run is due (inactivity gate: paused,
+    /// interval, idle). Seeds the first-observation timestamp on a
+    /// fresh install; otherwise read-only. Exit 0 always.
+    Due {
+        /// Config file (default: first existing default location, else
+        /// the built-in Meta default row).
+        #[arg(long)]
+        config: Option<PathBuf>,
+        /// Data directory holding the session store (default:
+        /// `~/.local/share/deftercode`).
+        #[arg(long)]
+        data_dir: Option<PathBuf>,
+        /// Skill library on disk (default: config `skills_dir`, else
+        /// `~/.deftercode/skills`).
+        #[arg(long)]
+        skills_dir: Option<PathBuf>,
+    },
+    /// List the snapshots under the library's `.curator_backups/`,
+    /// oldest first. Exit 0 always.
+    Snapshots {
+        /// Skill library on disk (default: config `skills_dir`, else
+        /// `~/.deftercode/skills`).
+        #[arg(long)]
+        skills_dir: Option<PathBuf>,
+        /// Config file (default: first existing default location, else
+        /// the built-in Meta default row).
+        #[arg(long)]
+        config: Option<PathBuf>,
+    },
+    /// Roll a snapshot back: the current tree is snapshotted first
+    /// (so this rollback can itself be rolled back), then the target
+    /// snapshot's tree is restored byte-identically. Exit 0 on
+    /// success, 1 on error.
+    Rollback {
+        /// Snapshot id to restore (see `defter curator snapshots`).
+        snapshot: String,
+        /// Skill library on disk (default: config `skills_dir`, else
+        /// `~/.deftercode/skills`).
+        #[arg(long)]
+        skills_dir: Option<PathBuf>,
+        /// Config file (default: first existing default location, else
+        /// the built-in Meta default row).
+        #[arg(long)]
+        config: Option<PathBuf>,
+    },
+    /// Pause the curator: neither the inactivity trigger nor an
+    /// explicit run will curate until it is resumed.
+    Pause {
+        /// Data directory holding the session store (default:
+        /// `~/.local/share/deftercode`).
+        #[arg(long)]
+        data_dir: Option<PathBuf>,
+        /// Config file (default: first existing default location, else
+        /// the built-in Meta default row).
+        #[arg(long)]
+        config: Option<PathBuf>,
+    },
+    /// Resume a paused curator.
+    Resume {
+        /// Data directory holding the session store (default:
+        /// `~/.local/share/deftercode`).
+        #[arg(long)]
+        data_dir: Option<PathBuf>,
+        /// Config file (default: first existing default location, else
+        /// the built-in Meta default row).
+        #[arg(long)]
+        config: Option<PathBuf>,
     },
 }
 
@@ -439,6 +560,44 @@ fn main() -> Result<()> {
                 config,
                 data_dir,
             } => run_learn_due(session, config, data_dir),
+        },
+        Some(Command::Curator { command }) => match command {
+            CuratorCommand::Run {
+                config,
+                data_dir,
+                skills_dir,
+                stale_days,
+                archive_days,
+                dry_run,
+                session,
+            } => run_curator_run(
+                config,
+                data_dir,
+                skills_dir,
+                stale_days,
+                archive_days,
+                dry_run,
+                session,
+            ),
+            CuratorCommand::Due {
+                config,
+                data_dir,
+                skills_dir,
+            } => run_curator_due(config, data_dir, skills_dir),
+            CuratorCommand::Snapshots { skills_dir, config } => {
+                run_curator_snapshots(skills_dir, config)
+            }
+            CuratorCommand::Rollback {
+                snapshot,
+                skills_dir,
+                config,
+            } => run_curator_rollback(snapshot, skills_dir, config),
+            CuratorCommand::Pause { data_dir, config } => {
+                run_curator_pause_resume(data_dir, config, true)
+            }
+            CuratorCommand::Resume { data_dir, config } => {
+                run_curator_pause_resume(data_dir, config, false)
+            }
         },
     }
 }
@@ -989,6 +1148,180 @@ fn run_learn_due(
     Ok(())
 }
 
+/// Resolve the skill library directory: explicit flag, config
+/// `skills_dir`, else the user default.
+fn skills_dir_for(cfg: &defter_core::llm::AppConfig, flag: Option<PathBuf>) -> PathBuf {
+    flag.or_else(|| cfg.skills_dir.clone())
+        .unwrap_or_else(user_skills_dir)
+}
+
+/// Open the session store at `data_dir` (or the config default).
+fn open_store(cfg: &defter_core::llm::AppConfig, data_dir: Option<PathBuf>) -> Result<Store> {
+    let data = data_dir.unwrap_or_else(|| data_dir_for(cfg));
+    Store::open(data.join("deftercode.db"))
+        .with_context(|| format!("opening store at {}", data.display()))
+}
+
+/// `defter curator run` — run one curator pass now. Exit 0 when the
+/// run completed, 2 when it was refused (paused, cron session), 1 on
+/// error.
+#[allow(clippy::too_many_arguments)]
+fn run_curator_run(
+    config: Option<PathBuf>,
+    data_dir: Option<PathBuf>,
+    skills_dir: Option<PathBuf>,
+    stale_days: Option<u32>,
+    archive_days: Option<u32>,
+    dry_run: bool,
+    session: Option<String>,
+) -> Result<()> {
+    let cfg = load_app_config(config)?;
+    let store = open_store(&cfg, data_dir)?;
+    let skills_dir = skills_dir_for(&cfg, skills_dir);
+    let mut curator_cfg = CuratorConfig::from_app_config(&cfg);
+    if let Some(days) = stale_days {
+        curator_cfg.stale_days = days.max(1);
+    }
+    if let Some(days) = archive_days {
+        curator_cfg.archive_days = days.max(1);
+    }
+    let session_kind = match &session {
+        Some(id) => {
+            let found = store
+                .get_session(id)
+                .with_context(|| format!("session `{id}` not found in the store"))?;
+            Some(found.kind)
+        }
+        None => None,
+    };
+    let outcome = run_curator(
+        &store,
+        &skills_dir,
+        &curator_cfg,
+        &now_rfc3339(),
+        session_kind.as_deref(),
+        dry_run,
+    )
+    .map_err(|e| anyhow!("{e}"))?;
+    match outcome.status {
+        CuratorStatus::Completed | CuratorStatus::DryRun => {
+            if let Some(snapshot) = &outcome.snapshot_id {
+                println!("snapshot: {snapshot}");
+            }
+            for name in &outcome.archived {
+                println!("archived: {name}");
+            }
+            for name in &outcome.stale {
+                println!("stale: {name}");
+            }
+            for (name, reason) in &outcome.exempt {
+                println!("exempt: {name} ({reason})");
+            }
+            for name in &outcome.unknown {
+                println!("unknown: {name} (no usable last-activity anchor)");
+            }
+            for (name, reason) in &outcome.failed {
+                println!("failed: {name} — {reason}");
+            }
+            for warning in &outcome.warnings {
+                println!("warning: {warning}");
+            }
+            println!("{}", outcome.reason);
+            Ok(())
+        }
+        CuratorStatus::Refused => {
+            println!("curator run refused — {}", outcome.reason);
+            std::process::exit(2);
+        }
+    }
+}
+
+/// `defter curator due` — report whether a curator run is due.
+/// Seeds the first-observation timestamp on a fresh install;
+/// otherwise read-only. Exit 0 always.
+fn run_curator_due(
+    config: Option<PathBuf>,
+    data_dir: Option<PathBuf>,
+    skills_dir: Option<PathBuf>,
+) -> Result<()> {
+    let cfg = load_app_config(config)?;
+    let store = open_store(&cfg, data_dir)?;
+    let skills_dir = skills_dir_for(&cfg, skills_dir);
+    let curator_cfg = CuratorConfig::from_app_config(&cfg);
+    let due = curator_due(&store, &skills_dir, &curator_cfg, &now_rfc3339())
+        .map_err(|e| anyhow!("{e}"))?;
+    println!(
+        "curator: {} — {}",
+        if due.due { "due" } else { "not due" },
+        due.reason
+    );
+    for name in &due.stale {
+        println!("stale: {name}");
+    }
+    for name in &due.archive {
+        println!("would archive: {name}");
+    }
+    Ok(())
+}
+
+/// `defter curator snapshots` — list snapshots, oldest first.
+fn run_curator_snapshots(skills_dir: Option<PathBuf>, config: Option<PathBuf>) -> Result<()> {
+    let cfg = load_app_config(config)?;
+    let skills_dir = skills_dir_for(&cfg, skills_dir);
+    let snapshots = list_snapshots(&skills_dir).map_err(|e| anyhow!("{e}"))?;
+    if snapshots.is_empty() {
+        println!("no curator snapshots");
+        return Ok(());
+    }
+    for snapshot in snapshots {
+        println!(
+            "{}  taken {}  {}  archived: {}",
+            snapshot.id,
+            snapshot.taken_at.as_deref().unwrap_or("?"),
+            snapshot.reason.as_deref().unwrap_or(""),
+            if snapshot.archived.is_empty() {
+                "none".to_string()
+            } else {
+                snapshot.archived.join(", ")
+            }
+        );
+    }
+    Ok(())
+}
+
+/// `defter curator rollback <snapshot>` — restore a snapshot's tree.
+/// The current tree is snapshotted first, so the rollback itself can
+/// be rolled back.
+fn run_curator_rollback(
+    snapshot: String,
+    skills_dir: Option<PathBuf>,
+    config: Option<PathBuf>,
+) -> Result<()> {
+    let cfg = load_app_config(config)?;
+    let skills_dir = skills_dir_for(&cfg, skills_dir);
+    let outcome =
+        curator_rollback(&skills_dir, &snapshot, &now_rfc3339()).map_err(|e| anyhow!("{e}"))?;
+    println!("restored snapshot {}", outcome.restored_from);
+    println!(
+        "safety snapshot {} (roll the rollback back with it)",
+        outcome.safety_snapshot_id
+    );
+    Ok(())
+}
+
+/// `defter curator pause` / `resume`.
+fn run_curator_pause_resume(
+    data_dir: Option<PathBuf>,
+    config: Option<PathBuf>,
+    pause: bool,
+) -> Result<()> {
+    let cfg = load_app_config(config)?;
+    let store = open_store(&cfg, data_dir)?;
+    store.set_curator_paused(pause)?;
+    println!("curator {}", if pause { "paused" } else { "resumed" });
+    Ok(())
+}
+
 /// `defter learn run` — run one background learning pass for a
 /// finished session. Exit 0 when the pass completed, 2 when it was
 /// abandoned, 1 on error.
@@ -1474,5 +1807,65 @@ mod tests {
                 command: LearnCommand::Due { session, .. }
             }) if session == "sess-1"
         ));
+    }
+
+    #[test]
+    fn cli_parses_curator_run_due_snapshots_rollback_pause_resume() {
+        let cli = Cli::try_parse_from([
+            "defter",
+            "curator",
+            "run",
+            "--dry-run",
+            "--stale-days",
+            "7",
+            "--archive-days",
+            "21",
+        ])
+        .expect("defter curator run must parse");
+        assert!(matches!(
+            cli.command,
+            Some(Command::Curator {
+                command: CuratorCommand::Run {
+                    dry_run: true,
+                    stale_days: Some(7),
+                    archive_days: Some(21),
+                    ..
+                }
+            })
+        ));
+        let cli = Cli::try_parse_from(["defter", "curator", "due"])
+            .expect("defter curator due must parse");
+        assert!(matches!(
+            cli.command,
+            Some(Command::Curator {
+                command: CuratorCommand::Due { .. }
+            })
+        ));
+        let cli = Cli::try_parse_from(["defter", "curator", "snapshots"])
+            .expect("defter curator snapshots must parse");
+        assert!(matches!(
+            cli.command,
+            Some(Command::Curator {
+                command: CuratorCommand::Snapshots { .. }
+            })
+        ));
+        let cli = Cli::try_parse_from(["defter", "curator", "rollback", "2026-12-08T01-00-00Z"])
+            .expect("defter curator rollback must parse");
+        assert!(matches!(
+            cli.command,
+            Some(Command::Curator {
+                command: CuratorCommand::Rollback { snapshot, .. }
+            }) if snapshot == "2026-12-08T01-00-00Z"
+        ));
+        for sub in ["pause", "resume"] {
+            let cli = Cli::try_parse_from(["defter", "curator", sub])
+                .unwrap_or_else(|e| panic!("defter curator {sub} must parse: {e}"));
+            assert!(matches!(cli.command, Some(Command::Curator { .. })));
+        }
+    }
+
+    #[test]
+    fn cli_curator_run_rejects_unknown_flags() {
+        assert!(Cli::try_parse_from(["defter", "curator", "run", "--mock"]).is_err());
     }
 }
