@@ -93,6 +93,10 @@ jobs:
           mkdir -p "$HOME/.local/zig"
           tar -xJf zig.tar.xz -C "$HOME/.local/zig" --strip-components=1
           echo "$HOME/.local/zig" >> "$GITHUB_PATH"
+          # $GITHUB_PATH only takes effect in LATER steps — this step
+          # still needs the dir on PATH for `zig version` itself
+          # (without this, the step fails "zig: command not found").
+          export PATH="$HOME/.local/zig:$PATH"
           zig version
 
       - name: aarch64 musl smoke test
