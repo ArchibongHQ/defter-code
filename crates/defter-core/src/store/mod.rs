@@ -214,6 +214,16 @@ pub struct CompactionRecord {
     pub created_at: String,
 }
 
+/// The curator's single-row state (`curator_state` id 1).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CuratorState {
+    /// Completion time of the last curator run, or `None` before the
+    /// first observation seeds it.
+    pub last_run_at: Option<String>,
+    /// Paused flag (`defter curator pause/resume`).
+    pub paused: bool,
+}
+
 /// Outcome of one retention pass.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct RetentionReport {
@@ -1067,6 +1077,105 @@ impl Store {
         Ok(out)
     }
 
+    // -- curator (Phase 2, DF-2.03) ------------------------------------
+    //
+    // The curator reads usage history (`skill_usage` events) and keeps
+    // its own single-row state (`curator_state`); it archives through
+    // the skill write API and syncs the `skills` row when one exists.
+    // The `skills` table is a partial mirror (only learning-pass
+    // writes insert rows), so every method here tolerates a missing
+    // row: no row means "never used through the store", never an
+    // error.
+
+    /// Last use of a skill: the newest `skill_usage` event, or the
+    /// `skills` rollup when it is later (both are written by the
+    /// same call, so they agree; the max is belt-and-braces).
+    /// `None` when the skill has never been used through the store.
+    pub fn skill_last_used_at(&self, skill_name: &str) -> Result<Option<String>, StoreError> {
+        let from_usage: Option<String> = self.lock()?.query_row(
+            "SELECT MAX(used_at) FROM skill_usage WHERE skill_name = ?1",
+            params![skill_name],
+            |row| row.get(0),
+        )?;
+        // `last_used_at` is NULL until first use: the column must be
+        // read as `Option<String>` (a plain `String` get fails on
+        // NULL), and a missing row is `None` too.
+        let from_row: Option<String> = self
+            .lock()?
+            .query_row(
+                "SELECT last_used_at FROM skills WHERE name = ?1",
+                params![skill_name],
+                |row| row.get::<_, Option<String>>(0),
+            )
+            .optional()?
+            .flatten();
+        Ok(match (from_usage, from_row) {
+            (Some(a), Some(b)) => Some(if a > b { a } else { b }),
+            (Some(a), None) => Some(a),
+            (None, Some(b)) => Some(b),
+            (None, None) => None,
+        })
+    }
+
+    /// Timestamp of the most recent session activity (`MAX
+    /// (sessions.updated_at)`), or `None` when no session exists.
+    /// The curator's idle check reads this.
+    pub fn last_session_activity(&self) -> Result<Option<String>, StoreError> {
+        let at: Option<String> =
+            self.lock()?
+                .query_row("SELECT MAX(updated_at) FROM sessions", [], |row| row.get(0))?;
+        Ok(at)
+    }
+
+    /// The curator's single-row state (`curator_state` id 1).
+    pub fn curator_state(&self) -> Result<CuratorState, StoreError> {
+        let state = self.lock()?.query_row(
+            "SELECT last_run_at, paused FROM curator_state WHERE id = 1",
+            [],
+            |row| {
+                Ok(CuratorState {
+                    last_run_at: row.get(0)?,
+                    paused: row.get::<_, i64>(1)? != 0,
+                })
+            },
+        )?;
+        Ok(state)
+    }
+
+    /// Record a curator run's completion time (the caller passes its
+    /// own `now` so runs are deterministic in tests).
+    pub fn set_curator_last_run_at(&self, now: &str) -> Result<(), StoreError> {
+        self.lock()?.execute(
+            "UPDATE curator_state SET last_run_at = ?1, updated_at = ?1 WHERE id = 1",
+            params![now],
+        )?;
+        Ok(())
+    }
+
+    /// Pause (`true`) or resume (`false`) the curator. A paused
+    /// curator runs on neither the inactivity trigger nor an
+    /// explicit invocation.
+    pub fn set_curator_paused(&self, paused: bool) -> Result<(), StoreError> {
+        let now = now_rfc3339();
+        self.lock()?.execute(
+            "UPDATE curator_state SET paused = ?1, updated_at = ?2 WHERE id = 1",
+            params![i64::from(paused), now],
+        )?;
+        Ok(())
+    }
+
+    /// Mark a skill row archived after the write API moved its file
+    /// (no-op when the library has no row for the skill).
+    pub fn mark_skill_archived(&self, name: &str, file_path: &str) -> Result<(), StoreError> {
+        let now = now_rfc3339();
+        self.lock()?.execute(
+            "UPDATE skills SET status = 'archived', archived_at = ?1, updated_at = ?1, \
+             file_path = ?2 WHERE name = ?3",
+            params![now, file_path, name],
+        )?;
+        Ok(())
+    }
+
     // -- memory projections (delegated to crate::memory) -----------------
 
     /// Regenerate the `USER.md` / `MEMORY.md` projections from the
@@ -1513,5 +1622,90 @@ mod tests {
             5
         );
         assert_eq!(MAX_RESUME_MESSAGES, 20_000);
+    }
+
+    #[test]
+    fn skill_last_used_at_reads_the_newest_usage_event() {
+        let (store, _guard) = temp_store();
+        assert_eq!(store.skill_last_used_at("nope").unwrap(), None);
+        let conn = store.test_conn();
+        conn.execute(
+            "INSERT INTO skills (name, category, description, version, origin, status, body, file_path, source, created_at, updated_at) \
+             VALUES ('used-one', 'general', 'A skill', '1.0.0', 'user', 'trusted', 'Body.', 'general/used-one/AGENT.md', 'user', '2026-11-01T00:00:00Z', '2026-11-01T00:00:00Z')",
+            [],
+        )
+        .unwrap();
+        drop(conn);
+        store.record_message("s1", "user", "hi").unwrap();
+        store.record_skill_usage("used-one", "s1", Some(0)).unwrap();
+        // The rollup is now: the just-recorded event.
+        let used = store.skill_last_used_at("used-one").unwrap();
+        assert!(used.is_some(), "a used skill has a last-used time");
+        // An older hand-written usage row does not move it back.
+        store
+            .test_conn()
+            .execute(
+                "INSERT INTO skill_usage (skill_name, session_id, turn_index, outcome, used_at) \
+                 VALUES ('used-one', 's1', 0, 'unknown', '2026-11-02T00:00:00Z')",
+                [],
+            )
+            .unwrap();
+        assert_eq!(store.skill_last_used_at("used-one").unwrap(), used);
+    }
+
+    #[test]
+    fn curator_state_round_trips_and_pause_toggles() {
+        let (store, _guard) = temp_store();
+        let state = store.curator_state().unwrap();
+        assert_eq!(state.last_run_at, None);
+        assert!(!state.paused);
+        store
+            .set_curator_last_run_at("2026-12-08T01:00:00Z")
+            .unwrap();
+        store.set_curator_paused(true).unwrap();
+        let state = store.curator_state().unwrap();
+        assert_eq!(state.last_run_at.as_deref(), Some("2026-12-08T01:00:00Z"));
+        assert!(state.paused);
+        store.set_curator_paused(false).unwrap();
+        assert!(!store.curator_state().unwrap().paused);
+    }
+
+    #[test]
+    fn last_session_activity_is_none_until_a_session_exists() {
+        let (store, _guard) = temp_store();
+        assert_eq!(store.last_session_activity().unwrap(), None);
+        store.record_message("s1", "user", "hi").unwrap();
+        assert!(store.last_session_activity().unwrap().is_some());
+    }
+
+    #[test]
+    fn mark_skill_archived_updates_the_row_and_ignores_a_missing_row() {
+        let (store, _guard) = temp_store();
+        // No row: a no-op, not an error.
+        store
+            .mark_skill_archived("ghost", ".archive/ghost/AGENT.md")
+            .unwrap();
+        store
+            .test_conn()
+            .execute(
+                "INSERT INTO skills (name, category, description, version, origin, status, body, file_path, source, created_at, updated_at) \
+                 VALUES ('arch-me', 'general', 'A skill', '1.0.0', 'user', 'trusted', 'Body.', 'general/arch-me/AGENT.md', 'user', '2026-11-01T00:00:00Z', '2026-11-01T00:00:00Z')",
+                [],
+            )
+            .unwrap();
+        store
+            .mark_skill_archived("arch-me", ".archive/arch-me/AGENT.md")
+            .unwrap();
+        let (status, path, archived_at): (String, String, Option<String>) = store
+            .test_conn()
+            .query_row(
+                "SELECT status, file_path, archived_at FROM skills WHERE name = 'arch-me'",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )
+            .unwrap();
+        assert_eq!(status, "archived");
+        assert_eq!(path, ".archive/arch-me/AGENT.md");
+        assert!(archived_at.is_some());
     }
 }

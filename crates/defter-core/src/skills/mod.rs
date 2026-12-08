@@ -26,6 +26,7 @@
 //! No learning loop, curator, or evaluator lives here: the write API is
 //! the mechanism the Phase 2 loop will use, not the loop itself.
 
+pub mod curator;
 pub mod error;
 pub mod frontmatter;
 pub mod index;

@@ -62,5 +62,7 @@ mod tests {
         assert!(driver::status().contains("Phase 1.5"));
         // DF-2.01: learning is implemented (Phase 2).
         assert!(learning::status().contains("DF-2.01"));
+        // DF-2.03: the deterministic curator is implemented (Phase 2).
+        assert!(skills::curator::status().contains("DF-2.03"));
     }
 }

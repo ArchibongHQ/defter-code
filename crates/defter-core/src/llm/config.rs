@@ -121,6 +121,19 @@ pub struct AppConfig {
     pub learning_pass_input_budget_fraction: f64,
     pub learning_pass_requeue_max: u32,
     pub learning_fork_enabled: bool,
+    /// Curator thresholds (Phase 2, DF-2.03): whole days of disuse
+    /// before a skill is marked stale / archived, from `[curator]`.
+    pub curator_stale_days: u32,
+    pub curator_archive_days: u32,
+    /// Curator cadence (Phase 2, DF-2.03): days between
+    /// inactivity-triggered runs and hours of session inactivity
+    /// before a run is due, from `[triggers]` (parsed since Phase 1;
+    /// previously read but never plumbed into the config).
+    pub curator_interval_days: u32,
+    pub curator_idle_hours: u32,
+    /// Skill names never offered for archival, from
+    /// `[curator] disabled`.
+    pub curator_disabled_skills: Vec<String>,
     pub data_dir: Option<PathBuf>,
     pub config_dir: Option<PathBuf>,
     pub skills_dir: Option<PathBuf>,
@@ -170,6 +183,11 @@ impl AppConfig {
             learning_pass_input_budget_fraction: 0.75,
             learning_pass_requeue_max: 3,
             learning_fork_enabled: true,
+            curator_stale_days: 14,
+            curator_archive_days: 30,
+            curator_interval_days: 7,
+            curator_idle_hours: 2,
+            curator_disabled_skills: Vec::new(),
             data_dir: None,
             config_dir: None,
             skills_dir: None,
@@ -207,6 +225,8 @@ struct RawConfig {
     triggers: RawTriggers,
     #[serde(default)]
     paths: RawPaths,
+    #[serde(default)]
+    curator: RawCurator,
 }
 
 #[derive(Debug, Deserialize)]
@@ -282,6 +302,26 @@ struct RawPaths {
     data_dir: Option<String>,
     config_dir: Option<String>,
     skills_dir: Option<String>,
+}
+
+/// `[curator]` — DF-2.03 thresholds. Defaults match the spec:
+/// stale at 14 days of disuse, archived at 30, no disabled names.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+struct RawCurator {
+    stale_days: u32,
+    archive_days: u32,
+    disabled: Vec<String>,
+}
+
+impl Default for RawCurator {
+    fn default() -> Self {
+        Self {
+            stale_days: 14,
+            archive_days: 30,
+            disabled: Vec::new(),
+        }
+    }
 }
 
 /// Key-like field names (contract §3.5). `api_key_env` holds a *name*,
@@ -442,6 +482,11 @@ pub fn parse_config(text: &str) -> Result<AppConfig, ConfigError> {
             "caps.max_output_bytes_per_tool_call must be 1024..=1048576".to_string(),
         ));
     }
+    for name in &raw.curator.disabled {
+        crate::skills::frontmatter::validate_skill_name(name).map_err(|e| {
+            ConfigError::Invalid(format!("curator.disabled name `{name}` is invalid: {e}"))
+        })?;
+    }
     Ok(AppConfig {
         default_provider: raw.default_provider,
         providers,
@@ -456,6 +501,11 @@ pub fn parse_config(text: &str) -> Result<AppConfig, ConfigError> {
             .clamp(0.05, 1.0),
         learning_pass_requeue_max: raw.triggers.learning_pass_requeue_max.min(10),
         learning_fork_enabled: raw.triggers.learning_fork_enabled,
+        curator_stale_days: raw.curator.stale_days.max(1),
+        curator_archive_days: raw.curator.archive_days.max(1),
+        curator_interval_days: raw.triggers.curator_interval_days.max(1),
+        curator_idle_hours: raw.triggers.curator_idle_hours.max(1),
+        curator_disabled_skills: raw.curator.disabled,
         data_dir: raw.paths.data_dir.as_deref().map(expand_path),
         config_dir: raw.paths.config_dir.as_deref().map(expand_path),
         skills_dir: raw.paths.skills_dir.as_deref().map(expand_path),
@@ -629,6 +679,56 @@ max_tool_calls_per_session = 100
             "surface = \"responses\"",
             "surface = \"responses\"\nmax_retries = 9",
         );
+        assert!(parse_config(&text).is_err());
+    }
+
+    #[test]
+    fn curator_defaults_when_the_table_is_absent() {
+        let cfg = parse_config(EXAMPLE).expect("example must parse");
+        assert_eq!(cfg.curator_stale_days, 14);
+        assert_eq!(cfg.curator_archive_days, 30);
+        assert_eq!(cfg.curator_interval_days, 7);
+        assert_eq!(cfg.curator_idle_hours, 2);
+        assert!(cfg.curator_disabled_skills.is_empty());
+    }
+
+    #[test]
+    fn curator_table_overrides_the_defaults() {
+        let text = format!(
+            "{EXAMPLE}\n[triggers]\ncurator_interval_days = 3\ncurator_idle_hours = 5\n\n[curator]\nstale_days = 5\narchive_days = 12\ndisabled = [\"frozen-one\", \"old-helper\"]\n"
+        );
+        let cfg = parse_config(&text).expect("curator config must parse");
+        assert_eq!(cfg.curator_stale_days, 5);
+        assert_eq!(cfg.curator_archive_days, 12);
+        assert_eq!(cfg.curator_interval_days, 3);
+        assert_eq!(cfg.curator_idle_hours, 5);
+        assert_eq!(
+            cfg.curator_disabled_skills,
+            vec!["frozen-one".to_string(), "old-helper".to_string()]
+        );
+    }
+
+    #[test]
+    fn curator_days_clamp_to_at_least_one() {
+        let text = format!("{EXAMPLE}\n[curator]\nstale_days = 0\narchive_days = 0\n");
+        let cfg = parse_config(&text).expect("zero days must clamp, not fail");
+        assert_eq!(cfg.curator_stale_days, 1);
+        assert_eq!(cfg.curator_archive_days, 1);
+    }
+
+    #[test]
+    fn curator_disabled_name_must_be_a_valid_skill_name() {
+        let text = format!("{EXAMPLE}\n[curator]\ndisabled = [\"Not A Skill Name\"]\n");
+        let err = parse_config(&text).unwrap_err();
+        assert!(
+            matches!(err, ConfigError::Invalid(_)),
+            "invalid disabled name must fail: {err}"
+        );
+    }
+
+    #[test]
+    fn curator_unknown_key_is_refused() {
+        let text = format!("{EXAMPLE}\n[curator]\nstale_dayz = 5\n");
         assert!(parse_config(&text).is_err());
     }
 }
