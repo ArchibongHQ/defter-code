@@ -18,6 +18,9 @@ use defter_core::eval::{
     CheckRunner, CommandCheckRunner, DEFAULT_CHECK_TIMEOUT, EvalSet, EvaluatorVersion,
     MachineCheck, Outcome, canonical_eval_sets, load_eval_sets, score_variant, verify_seed,
 };
+use defter_core::evolution::{
+    EvolutionConfig, EvolutionDeps, EvolutionStatus, list_staged, run_evolution,
+};
 use defter_core::learning::{
     LearningConfig, PassDeps, PassStatus, Trigger, WriteGate, assess_all, default_evals_dir,
     run_pass,
@@ -159,6 +162,15 @@ enum Command {
     Curator {
         #[command(subcommand)]
         command: CuratorCommand,
+    },
+    /// Minimal-evolution commands (Phase 2, DF-2.04): try small,
+    /// evaluator-gated rewrites of one skill's wording and stage
+    /// only the ones the frozen evaluator scores as an improvement.
+    /// Staged proposals are files under the data dir, never a live
+    /// write; nothing hot-swaps into an active conversation.
+    Evolve {
+        #[command(subcommand)]
+        command: EvolveCommand,
     },
 }
 
@@ -414,6 +426,95 @@ enum CuratorCommand {
     },
 }
 
+/// `defter evolve` subcommands.
+#[derive(Subcommand)]
+enum EvolveCommand {
+    /// Run one minimal evolution run for one skill (tier 1 only).
+    /// Exit 0 when the run completed (even with zero keeps — zero
+    /// keeps is data, not failure), 2 when it was refused
+    /// (unverified seed, cron session, pinned skill, no eval set),
+    /// 1 on error. A snapshot of the skill library is taken before
+    /// the run (unless `--dry-run`); kept variants are staged as
+    /// files under the data dir, never written live.
+    Run {
+        /// Skill to evolve (must be in the library, with an eval set).
+        #[arg(long)]
+        skill: String,
+        /// Iterations (default: config `evolution.iterations`, 10).
+        #[arg(long)]
+        iterations: Option<u32>,
+        /// Population cap (default: config `evolution.population`, 5).
+        #[arg(long)]
+        population: Option<u32>,
+        /// Provider row for the reflection calls (default: config
+        /// `evolution.reflection_provider`, else the default
+        /// provider — the strong model).
+        #[arg(long)]
+        provider: Option<String>,
+        /// Model id override (default: the provider row's model).
+        #[arg(long)]
+        model: Option<String>,
+        /// Config file (default: first existing default location, else
+        /// the built-in Meta default row).
+        #[arg(long)]
+        config: Option<PathBuf>,
+        /// Repo root (default: current directory). The seed is
+        /// verified here, and the suite command runs here.
+        #[arg(long)]
+        project_root: Option<PathBuf>,
+        /// Run against the in-process mock provider (no key, no
+        /// network): the first reflection proposes adding a
+        /// When-to-Use section, later ones propose no change.
+        #[arg(long)]
+        mock: bool,
+        /// Score and report only; nothing is staged, no snapshot is
+        /// taken.
+        #[arg(long)]
+        dry_run: bool,
+        /// Data directory holding the session store (default:
+        /// `~/.local/share/deftercode`). Staged proposals live under
+        /// it, in `evolution/<skill>/`.
+        #[arg(long)]
+        data_dir: Option<PathBuf>,
+        /// Skill library on disk (default: config `skills_dir`, else
+        /// `~/.deftercode/skills`).
+        #[arg(long)]
+        skills_dir: Option<PathBuf>,
+        /// Eval sets directory (default: `<repo-root>/evals/1.0.0`).
+        #[arg(long)]
+        evals_dir: Option<PathBuf>,
+        /// Full test suite command, run once as the suite gate
+        /// (default: `cargo test -p defter-core`). A keep requires it
+        /// to pass.
+        #[arg(long, default_value = "cargo test -p defter-core")]
+        suite_command: String,
+        /// Skip the suite gate. A keep is then impossible (the run is
+        /// recorded as suite-not-run); use only for a dry scoring.
+        #[arg(long)]
+        no_suite: bool,
+        /// Session this run is tied to, when any. A cron-kind session
+        /// refuses the run.
+        #[arg(long)]
+        session: Option<String>,
+    },
+    /// List staged evolution proposals: the kept variants waiting
+    /// for a human to apply them by hand. With `--skill`, only that
+    /// skill's; otherwise every skill's. Exit 0 always.
+    Staged {
+        /// Only this skill's staged proposals.
+        #[arg(long)]
+        skill: Option<String>,
+        /// Config file (default: first existing default location, else
+        /// the built-in Meta default row).
+        #[arg(long)]
+        config: Option<PathBuf>,
+        /// Data directory holding the session store (default:
+        /// `~/.local/share/deftercode`).
+        #[arg(long)]
+        data_dir: Option<PathBuf>,
+    },
+}
+
 /// `defter checkpoint` subcommands.
 #[derive(Subcommand)]
 enum CheckpointCommand {
@@ -598,6 +699,46 @@ fn main() -> Result<()> {
             CuratorCommand::Resume { data_dir, config } => {
                 run_curator_pause_resume(data_dir, config, false)
             }
+        },
+        Some(Command::Evolve { command }) => match command {
+            EvolveCommand::Run {
+                skill,
+                iterations,
+                population,
+                provider,
+                model,
+                config,
+                project_root,
+                mock,
+                dry_run,
+                data_dir,
+                skills_dir,
+                evals_dir,
+                suite_command,
+                no_suite,
+                session,
+            } => run_evolve_run(
+                skill,
+                iterations,
+                population,
+                provider,
+                model,
+                config,
+                project_root,
+                mock,
+                dry_run,
+                data_dir,
+                skills_dir,
+                evals_dir,
+                suite_command,
+                no_suite,
+                session,
+            ),
+            EvolveCommand::Staged {
+                skill,
+                config,
+                data_dir,
+            } => run_evolve_staged(skill, config, data_dir),
         },
     }
 }
@@ -1486,6 +1627,240 @@ fn run_learn_run(
         PassStatus::Completed => Ok(()),
         PassStatus::Abandoned => std::process::exit(2),
     }
+}
+
+/// `defter evolve run` — run one minimal evolution run for one
+/// skill. Exit 0 when the run completed (even with zero keeps), 2
+/// when it was refused, 1 on error.
+#[allow(clippy::too_many_arguments)]
+fn run_evolve_run(
+    skill: String,
+    iterations: Option<u32>,
+    population: Option<u32>,
+    provider_name: Option<String>,
+    model_override: Option<String>,
+    config_path: Option<PathBuf>,
+    project_root: Option<PathBuf>,
+    mock: bool,
+    dry_run: bool,
+    data_dir: Option<PathBuf>,
+    skills_dir: Option<PathBuf>,
+    evals_dir: Option<PathBuf>,
+    suite_command: String,
+    no_suite: bool,
+    session: Option<String>,
+) -> Result<()> {
+    let cfg = load_app_config(config_path)?;
+    let root = project_root
+        .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
+    let data = data_dir.unwrap_or_else(|| data_dir_for(&cfg));
+    let store = Store::open(data.join("deftercode.db"))
+        .with_context(|| format!("opening store at {}", data.display()))?;
+    let skills_dir = skills_dir_for(&cfg, skills_dir);
+
+    // Guard 1: the loop optimises only toward the approved seed.
+    let seed_report = verify_seed(&root);
+    if !seed_report.passed {
+        println!("seed not verified — evolution run refused (Guard 1)");
+        for check in &seed_report.checks {
+            if !check.passed {
+                println!("  {}: {}", check.name, check.detail);
+            }
+        }
+        std::process::exit(2);
+    }
+
+    let session_kind = match &session {
+        Some(id) => {
+            let found = store
+                .get_session(id)
+                .with_context(|| format!("session `{id}` not found in the store"))?;
+            Some(found.kind)
+        }
+        None => None,
+    };
+
+    let mut evolution_cfg = EvolutionConfig::from_app_config(&cfg);
+    if let Some(n) = iterations {
+        evolution_cfg.iterations = n.clamp(1, 50);
+    }
+    if let Some(n) = population {
+        evolution_cfg.population = n.clamp(2, 20);
+    }
+
+    // Reflection provider: the `--provider` flag, else the config
+    // `[evolution] reflection_provider`, else the default provider.
+    // Scoring needs no model — the deterministic evaluator does it.
+    let provider: Arc<dyn defter_core::llm::LlmProvider> = if mock {
+        // One fixed revision (add a When-to-Use section) on the
+        // first reflection, then "no change" — the mock can only
+        // propose what it is scripted to propose.
+        let mut steps = vec![defter_core::llm::MockStep::Answer {
+            text: "{\"section\": \"when-to-use\", \"revised_text\": \"Before changing behaviour, when the change is not yet covered by a test.\"}".to_string(),
+            tool_calls: vec![],
+            usage: defter_core::llm::types::Usage::default(),
+        }];
+        for _ in 1..evolution_cfg.iterations {
+            steps.push(defter_core::llm::MockStep::Answer {
+                text: "{\"section\": \"none\", \"revised_text\": \"\"}".to_string(),
+                tool_calls: vec![],
+                usage: defter_core::llm::types::Usage::default(),
+            });
+        }
+        Arc::new(defter_core::llm::MockProvider::new(steps))
+    } else {
+        let mut provider_cfg = match &provider_name {
+            Some(name) => cfg
+                .providers
+                .get(name)
+                .cloned()
+                .ok_or_else(|| anyhow!("unknown provider `{name}`"))?,
+            None => match &evolution_cfg.reflection_provider {
+                Some(name) => cfg
+                    .providers
+                    .get(name)
+                    .cloned()
+                    .ok_or_else(|| anyhow!("unknown provider `{name}`"))?,
+                None => cfg.default_provider_config()?.clone(),
+            },
+        };
+        if let Some(model) = model_override {
+            provider_cfg.model = model;
+        }
+        provider_for(&provider_cfg)
+            .map_err(|e| anyhow!("{e}"))
+            .map(Arc::from)?
+    };
+
+    // Evaluator gate: the suite runs once per run, not once per
+    // candidate. A keep requires it to pass.
+    let evals = evals_dir.unwrap_or_else(|| default_evals_dir(&root));
+    let sets: Vec<EvalSet> = load_eval_sets(&evals)
+        .map_err(|e| anyhow!("loading eval sets from {}: {e}", evals.display()))?;
+    let evaluator = EvaluatorVersion::v1_0_0(&canonical_eval_sets(&sets));
+    let runner = CommandCheckRunner;
+    let suite_passed = if no_suite {
+        None
+    } else {
+        let argv: Vec<String> = suite_command
+            .split_whitespace()
+            .map(str::to_string)
+            .collect();
+        let check = MachineCheck::Command {
+            argv,
+            expect_exit: 0,
+            output_contains: None,
+        };
+        match runner.run(&check, &root, std::time::Duration::from_secs(600)) {
+            defter_core::eval::CheckOutcome::Pass { .. } => Some(true),
+            defter_core::eval::CheckOutcome::Fail { reason, .. } => {
+                eprintln!("suite gate failed: {reason}");
+                Some(false)
+            }
+        }
+    };
+    let gate = WriteGate::new(evaluator, sets, suite_passed, data.clone());
+
+    let deps = EvolutionDeps {
+        provider,
+        gate,
+        skills_dir,
+        data_dir: data,
+        seed_verified: true,
+        dry_run,
+    };
+    let rt = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .context("building tokio runtime")?;
+    let outcome = rt
+        .block_on(run_evolution(
+            &store,
+            &skill,
+            &evolution_cfg,
+            deps,
+            session_kind.as_deref(),
+            &now_rfc3339(),
+        ))
+        .map_err(|e| anyhow!("evolution run failed: {e}"))?;
+
+    println!(
+        "evolve {} run {}: {:?} — {} (iterations {}, candidates {}, kept {}, discarded {})",
+        outcome.skill,
+        outcome.run_id,
+        outcome.status,
+        outcome.reason,
+        outcome.iterations,
+        outcome.candidates,
+        outcome.kept,
+        outcome.discarded
+    );
+    if let Some(snapshot) = &outcome.snapshot_id {
+        println!("snapshot: {snapshot} (roll back with `defter curator rollback {snapshot}`)");
+    }
+    for files in &outcome.staged {
+        println!("staged: {}", files.variant_path.display());
+    }
+    match outcome.status {
+        EvolutionStatus::Completed => Ok(()),
+        EvolutionStatus::Refused => std::process::exit(2),
+    }
+}
+
+/// `defter evolve staged` — list staged evolution proposals.
+/// With `--skill`, only that skill's; otherwise every skill's.
+/// Exit 0 always.
+fn run_evolve_staged(
+    skill: Option<String>,
+    config: Option<PathBuf>,
+    data_dir: Option<PathBuf>,
+) -> Result<()> {
+    let cfg = load_app_config(config)?;
+    let data = data_dir.unwrap_or_else(|| data_dir_for(&cfg));
+    let skills: Vec<String> = match &skill {
+        Some(name) => vec![name.clone()],
+        None => {
+            let root = data.join("evolution");
+            let mut names = Vec::new();
+            if root.is_dir() {
+                for entry in std::fs::read_dir(&root)? {
+                    let entry = entry?;
+                    if entry.file_type()?.is_dir()
+                        && let Some(name) = entry.file_name().to_str()
+                    {
+                        names.push(name.to_string());
+                    }
+                }
+            }
+            names.sort();
+            names
+        }
+    };
+    let mut any = false;
+    for name in &skills {
+        let proposals = list_staged(&data, name).map_err(|e| anyhow!("{e}"))?;
+        for proposal in proposals {
+            any = true;
+            println!(
+                "{} {}  parent {}  section {}  static {}/{} (baseline {}/{})  drift {:.2}  run {}  snapshot {}",
+                proposal.skill,
+                proposal.candidate_id,
+                proposal.parent_id.as_deref().unwrap_or("-"),
+                proposal.section_revised.as_deref().unwrap_or("-"),
+                proposal.static_score.0,
+                proposal.static_score.1,
+                proposal.static_baseline.0,
+                proposal.static_baseline.1,
+                proposal.drift_similarity,
+                proposal.run_id,
+                proposal.snapshot_id.as_deref().unwrap_or("-"),
+            );
+        }
+    }
+    if !any {
+        println!("no staged evolution proposals");
+    }
+    Ok(())
 }
 
 fn run_print(
