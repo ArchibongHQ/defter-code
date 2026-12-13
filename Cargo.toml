@@ -14,7 +14,7 @@ license = "MIT"
 authors = ["Peter Archibong"]
 # Slice 1.8: cargo-dist's github CI backend requires a repository URL.
 # This is the live remote (private ArchibongHQ/DefterCode, per PHASE1.md).
-repository = "https://github.com/ArchibongHQ/DefterCode"
+repository = "https://github.com/ArchibongHQ/defter-code"
 
 [workspace.dependencies]
 # Pinned per DEFTERCODE_PLAN.md §2.2 (re-verified at build time, 3 Dec 2026).
