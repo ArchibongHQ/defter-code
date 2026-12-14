@@ -1,6 +1,6 @@
 # DefterCode
 
-A lean Rust coding agent that runs as one static binary against any OpenAI-compatible endpoint, with a full-screen terminal UI and a permission-gated tool loop.
+**DefterCode is desktop software to help developers who want a coding agent they control run one against any model endpoint they choose with a single static binary, a full-screen terminal interface and a permission gate on every tool call.**
 
 **Status:** active development · version 0.1.0 · Linux (x86_64 musl; aarch64 musl smoke-tested in CI) · MIT
 
