@@ -83,11 +83,11 @@ firing on schedule; this convention only replaces the execution layer
 
 ## Related
 
-- `skills/conventions/subagent-routing.md` — native subagents vs
+- `skills/conventions/subagent-routing.md`: native subagents vs
   Minions for ad-hoc (not cron-scheduled) work.
-- `skills/minion-orchestrator/SKILL.md` — patterns for managing jobs
+- `skills/minion-orchestrator/SKILL.md`: patterns for managing jobs
   once they're in the queue.
-- `skills/cron-scheduler/SKILL.md` — scheduling guidance (quiet hours,
+- `skills/cron-scheduler/SKILL.md`: scheduling guidance (quiet hours,
   staggering, idempotency). Now references this convention.
-- `skills/migrations/v0.11.0.md` — how GBrain migrates an existing host
+- `skills/migrations/v0.11.0.md`: how GBrain migrates an existing host
   cron manifest to this convention.

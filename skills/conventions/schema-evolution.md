@@ -1,4 +1,4 @@
-# Convention: schema evolution — when to add a type vs alias vs prefix
+# Convention: schema evolution: when to add a type vs alias vs prefix
 
 Cross-cutting convention for any skill that proposes a change to the
 active schema pack. Read first before invoking `schema-author`. The
@@ -41,14 +41,14 @@ No. Three pages doesn't justify a permanent pack entry. Type these as
 the nearest existing match (`concept` or `note`) and use a frontmatter
 `project:` tag. If the cluster grows to 20+, revisit.
 
-**20-100 pages — alias OR narrow prefix:**
+**20-100 pages, alias OR narrow prefix:**
 > "I have 50 pages under `people/researchers/` that overlap with my
 > `person` type. Should I add a `researcher` type?"
 
 Two valid options:
-1. **Alias on `person`** — `add-alias person researcher`. Closure
+1. **Alias on `person`**: `add-alias person researcher`. Closure
    queries for `researcher` will surface `person` rows too.
-2. **New type sharing the `entity` primitive** — `add-type researcher
+2. **New type sharing the `entity` primitive**, `add-type researcher
    --primitive entity --prefix people/researchers/`. Distinct type, can
    be marked `--extractable` or `--expert` independently.
 
@@ -57,7 +57,7 @@ Pick alias when researchers are people first, researchers second
 Pick new type when researcher-specific behavior diverges (different
 extractable rules, different link verbs, different rubric).
 
-**100+ pages — first-class type:**
+**100+ pages, first-class type:**
 > "I have 4000 pages under `meetings/`. I want them typed as `meeting`,
 > not the legacy default `note`."
 
@@ -109,7 +109,7 @@ Break those references first.
 
 If your pack lives in source control (`~/.gbrain/schema-packs/<name>/`
 is a git repo), commit after every batch of mutations. The
-`mutation_count_anomaly` lint rule warns at >50 mutations in 7 days —
+`mutation_count_anomaly` lint rule warns at >50 mutations in 7 days
 that's the hint to start committing rather than relying on disk-only
 state.
 
@@ -122,10 +122,10 @@ onboard check surfaces the successor + a `manual_only` RemediationStep
 pointing at the `unify-types` PROTECTED Minion handler.
 
 v0.41.22 ships **gbrain-base-v2** as the declared successor to
-gbrain-base@1.x — collapses 94 noisy types to 15 canonical via
+gbrain-base@1.x, collapses 94 noisy types to 15 canonical via
 declarative mapping_rules. Run via `gbrain onboard --check --explain`
 (preview) → `gbrain jobs submit unify-types --params
-'{"target_pack":"gbrain-base-v2","apply":true}'` (apply — `apply`
+'{"target_pack":"gbrain-base-v2","apply":true}'` (apply, `apply`
 defaults to false, so a bare submit is a dry run). See
 `skills/schema-unify/SKILL.md` for the full playbook.
 
@@ -135,7 +135,7 @@ plus `mapping_rules:` (discriminated union over retype / page_to_link /
 page_to_alias kinds). Catch-all sentinel `from_type: '*unknown*'` MUST
 appear last. Subtype_field is restricted to ALLOWED_SUBTYPE_FIELDS
 (`subtype, legacy_type, origin, format, kind, period, domain`) per
-codex D9 — third-party packs cannot inject `title` / `slug` / `type`.
+codex D9, third-party packs cannot inject `title` / `slug` / `type`.
 
 When NOT to upgrade:
 - Custom types not covered by the successor's mapping_rules → fork the

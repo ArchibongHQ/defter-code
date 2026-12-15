@@ -24,7 +24,7 @@ writes_to:
   - companies/
 ---
 
-# Resolve Before Asking — Exhaust the Brain Before Bothering the User
+# Resolve Before Asking: Exhaust the Brain Before Bothering the User
 
 > **Convention:** see [conventions/brain-first.md](../conventions/brain-first.md)
 > for the base lookup chain (search → query → get_page → external APIs). This
@@ -32,7 +32,7 @@ writes_to:
 > user is the LAST resort, after the brain AND external escalation, not a
 > shortcut around them.
 
-> **Convention:** see [_brain-filing-rules.md](../_brain-filing-rules.md) —
+> **Convention:** see [_brain-filing-rules.md](../_brain-filing-rules.md)
 > pages touched by the ingest-resolution section file by primary subject
 > (`people/`, `companies/`).
 
@@ -40,29 +40,29 @@ writes_to:
 
 **Never ask the user "who is X?" when the answer already exists in the brain.**
 
-The memory answers before the human is bothered — that is the product promise.
+The memory answers before the human is bothered, that is the product promise.
 This skill defines the lookup chain that runs before any entity-identification
 question is sent to the user, and the escalation format when asking really is
 justified.
 
 ## The Bug This Kills
 
-The pattern: the agent encounters an entity with a rich brain page — timeline
-entries, meeting history, an imported message archive — and instead of reading
+The pattern: the agent encounters an entity with a rich brain page, timeline
+entries, meeting history, an imported message archive, and instead of reading
 them, asks the user "who is X?". This is lazy escalation. It spends the user's
 attention on questions the system can answer itself.
 
 Examples of the bug (anonymized):
 
-- **alice-example** — her brain page already carried a role line ("Chief of
+- **alice-example**: her brain page already carried a role line ("Chief of
   Staff at acme-example") and a long meeting history → the agent still asked.
-- **charlie-example** — a thick imported email thread whose subject lines all
+- **charlie-example**: a thick imported email thread whose subject lines all
   pointed at one shared project → the agent still asked.
 
 ## When This Fires
 
 This is a harness-routing convention, not a mechanical guarantee: route here
-whenever ANY of these are true —
+whenever ANY of these are true
 
 1. A reply draft contains "who is [name]?" or equivalent.
 2. A draft asks about someone's role, relationship, or identity.
@@ -74,10 +74,10 @@ whenever ANY of these are true —
 
 ## The Lookup Chain (run in order; STOP at the first clear answer)
 
-### Step 1: `think` — cross-brain synthesis (solves most cases)
+### Step 1: `think`: cross-brain synthesis (solves most cases)
 
 ```bash
-gbrain think "Who is {entity}? What is their relationship to the user? What role do they play? Use all available context — meetings, timeline, imported archives, facts."
+gbrain think "Who is {entity}? What is their relationship to the user? What role do they play? Use all available context, meetings, timeline, imported archives, facts."
 ```
 
 `think` synthesizes across ALL brain data. If the entity has a page with
@@ -97,11 +97,11 @@ gbrain get {entity-slug}
 
 What to look for:
 
-- `relationship` field in frontmatter — filled means resolved.
+- `relationship` field in frontmatter, filled means resolved.
 - Role signals repeated in timeline entries ("advisor", "colleague at
   acme-example", "chief of staff").
-- Facts table — any role/relationship facts.
-- Meeting history — what did they attend? With whom?
+- Facts table, any role/relationship facts.
+- Meeting history, what did they attend? With whom?
 
 **If timeline entries repeat a consistent role → STOP. The role is obvious.
 Do not ask the user.**
@@ -116,8 +116,8 @@ gbrain query "emails with {entity}" --limit 10
 gbrain query "meetings with {entity}" --limit 5
 ```
 
-Whatever is mounted — an email archive, calendar imports, chat transcripts,
-meeting notes — a handful of subject lines or meeting titles usually reveals
+Whatever is mounted, an email archive, calendar imports, chat transcripts,
+meeting notes, a handful of subject lines or meeting titles usually reveals
 the relationship:
 
 - Invoice / scheduling / billing subjects → professional services.
@@ -137,21 +137,21 @@ who back-links from a company page and three meeting pages is not an unknown.
 
 ### Step 5: Web search (external escalation, per brain-first)
 
-Only after steps 1–4 return nothing useful. Run a generic web search on
+Only after steps 1-4 return nothing useful. Run a generic web search on
 `"{entity name} {company/domain hints accumulated in steps 1-4}"`. Fold
 anything found back into the brain page before using it (the brain-ops
 read-enrich-write cycle), so the next lookup doesn't repeat the work.
 
-### Step 6: Escalate to the user (LAST RESORT) — ask WITH a hypothesis
+### Step 6: Escalate to the user (LAST RESORT): ask WITH a hypothesis
 
 Only after ALL previous steps return nothing conclusive:
 
 - State what you searched.
-- State what you found — even partial signals.
+- State what you found, even partial signals.
 - Ask a SPECIFIC, confirmable question: not "who is X?" but "Is {entity} the
   {best guess assembled from partial signals}?"
 
-Use [ask-user](../ask-user/SKILL.md) for the choice-gate mechanics (2–4
+Use [ask-user](../ask-user/SKILL.md) for the choice-gate mechanics (2-4
 options, escape hatch, stop the turn).
 
 ## Confidence Thresholds
@@ -160,7 +160,7 @@ options, escape hatch, stop the turn).
   OR 3+ timeline entries carry a consistent role description, OR the page's
   relationship field is filled.
 - **Low confidence (ask, leading with your best guess):** contradictory
-  signals or very sparse data. Ask — but the question opens with your
+  signals or very sparse data. Ask: but the question opens with your
   hypothesis, and states the contradiction if there is one.
 
 There is no third state. Either the brain answered (use it) or it didn't
@@ -170,7 +170,7 @@ There is no third state. Either the brain answered (use it) or it didn't
 
 When ANY ingestion pipeline (email import, calendar enrichment, chat
 transcripts, meeting ingestion) creates or significantly updates a person or
-company page, resolve the entity's identity and relationship immediately —
+company page, resolve the entity's identity and relationship immediately
 never leave placeholder text. Pages like
 
 - `[To be filled by content analysis]`
@@ -184,7 +184,7 @@ page the batch created or updated:
 1. **Check for placeholders.** Scan the touched pages for markers
    (`[To be filled`, `Unknown relationship`, `TBD`). No placeholders AND
    relationship filled → skip, already resolved.
-2. **Run the chain** (steps 1–4 above; at ingest time, step 1 alone usually
+2. **Run the chain** (steps 1-4 above; at ingest time, step 1 alone usually
    suffices because the batch just wrote the signals `think` needs).
 3. **Extract:** relationship type (friend / colleague / advisor / family /
    founder), professional role (title + company), key context (how they know
@@ -193,7 +193,7 @@ page the batch created or updated:
    field, replace the placeholder description with a real one-liner, update
    the `## Context` or intro paragraph.
 5. **Batch efficiency** for bulk runs (100+ pages): resolve in batches of
-   10–20; prioritize by captured-activity volume (more activity = more likely
+   10-20; prioritize by captured-activity volume (more activity = more likely
    the user meets this name in a briefing); skip pages already substantive.
 
 ### Email-domain shortcut (hypothesis generator, not proof)
@@ -202,9 +202,9 @@ Before running the chain, the sender's domain often seeds the hypothesis:
 
 | Domain shape | Hypothesis |
 |---|---|
-| `@acme-example.com` — a company already in the brain | Likely acme-example employee. Confirm against the company page + shared meetings, then fill. |
+| `@acme-example.com`: a company already in the brain | Likely acme-example employee. Confirm against the company page + shared meetings, then fill. |
 | Corporate domain NOT in the brain | New company. Run the chain; consider seeding a `companies/` page. |
-| Personal domain (gmail, etc.) | No shortcut — run the full chain. |
+| Personal domain (gmail, etc.) | No shortcut, run the full chain. |
 
 ### Quality bar
 
@@ -213,7 +213,7 @@ briefing, triage, or meeting prep, the page's first line says who they are
 WITHOUT the user needing to ask.
 
 - Bad: `> Contact from the user's personal network.`
-- Good: `> Operations lead at acme-example — handles invoicing and vendor
+- Good: `> Operations lead at acme-example, handles invoicing and vendor
   onboarding for the user.`
 
 ## Contract
@@ -221,9 +221,9 @@ WITHOUT the user needing to ask.
 This skill guarantees:
 
 - No identity/role/relationship question reaches the user until the lookup
-  chain (steps 1–5) has run for that entity.
+  chain (steps 1-5) has run for that entity.
 - Every escalation states what was searched, what was found, and leads with a
-  hypothesis — never a bare "who is X?".
+  hypothesis, never a bare "who is X?".
 - No placeholder text survives an ingestion batch on pages this skill touches;
   relationship/role fields are filled at write time.
 - Writes land only under the `writes_to:` directories, filed by primary
@@ -234,11 +234,11 @@ This skill guarantees:
 
 Two possible outputs:
 
-**(a) Resolved silently** — the identity is used in the current flow; if a
+**(a) Resolved silently**: the identity is used in the current flow; if a
 page had a placeholder, it is filled (`put_page`) as a side effect. No message
 to the user about the lookup.
 
-**(b) Escalation with a hypothesis** — formatted per the ask-user choice gate:
+**(b) Escalation with a hypothesis**, formatted per the ask-user choice gate:
 
 ```
 🔀 **Is {entity} the {best guess}?**
@@ -247,9 +247,9 @@ Searched: think, search + page read, mounted sources, timeline/graph, web.
 Found: recurring invoices from @widget-co.com; two meetings alongside the
 acme-example team. Nothing names their role directly.
 
-1. **Confirm** — {entity} is {best guess}
-2. **Correct me** — it's someone else (tell me who)
-3. **Skip** — leave unresolved for now
+1. **Confirm**: {entity} is {best guess}
+2. **Correct me**: it's someone else (tell me who)
+3. **Skip**: leave unresolved for now
 ```
 
 After emitting the gate, stop the turn (see ask-user).
@@ -272,44 +272,44 @@ Follow the [agent operator protocol](../conventions/agent-operator-protocol.md) 
   batch carried hundreds of signals.
 - ❌ Asking about someone whose email address names their employer
   (`jane@acme-example.com`).
-- ❌ Using `memory_search` for entity lookups — memory tools search session
+- ❌ Using `memory_search` for entity lookups, memory tools search session
   notes, not the brain knowledge graph; brain-first.md bans this. Use
   `search` / `query` / `entity`.
-- ❌ Treating a nonzero `search` hit count as chain-complete — read the page;
+- ❌ Treating a nonzero `search` hit count as chain-complete, read the page;
   run `query` for synonym phrasings before concluding "not in the brain".
 - ❌ Escalating with false confidence: partial signal is a hypothesis, not a
   resolution. If signals contradict, the escalation states the contradiction.
 
 ## Dedup (sharp boundaries)
 
-- **[query](../query/SKILL.md)** — owns the lookup verb mechanics (3-layer
+- **[query](../query/SKILL.md)**: owns the lookup verb mechanics (3-layer
   search, synthesis, citations) for answering the user's questions. This
   skill consumes those same tools but owns a decision, not a lookup: WHETHER
   an identity question is allowed to reach the user at all.
-- **[brain-ops](../brain-ops/SKILL.md)** — owns the general read-enrich-write
+- **[brain-ops](../brain-ops/SKILL.md)**: owns the general read-enrich-write
   cycle for every brain interaction. This skill is the gate on one specific
   exit ramp of that cycle: the identity question to the human.
-- **[ask-user](../ask-user/SKILL.md)** — owns HOW to ask (choice-gate format,
+- **[ask-user](../ask-user/SKILL.md)**: owns HOW to ask (choice-gate format,
   option limits, stopping the turn). This skill owns WHETHER asking is
   justified and WHAT the question must contain (searched / found /
   hypothesis).
-- **[enrich](../enrich/SKILL.md)** — owns creating and updating entity pages
+- **[enrich](../enrich/SKILL.md)**: owns creating and updating entity pages
   with the tiered enrichment protocol. The "No Placeholders at Ingest"
   section here is the acceptance bar those writes must meet; when a
   placeholder needs filling, run this skill's chain, then write via the
   enrich/brain-ops conventions.
-- **[conventions/brain-first.md](../conventions/brain-first.md)** — owns
+- **[conventions/brain-first.md](../conventions/brain-first.md)**: owns
   brain-before-external-API ordering for all lookups. This skill inherits
   that ordering and adds the final boundary: external-before-human.
 - A dedup-before-create entity guard (phonetic/alias matching before a new
-  page is created) is a DIFFERENT failure class — that guard prevents
+  page is created) is a DIFFERENT failure class, that guard prevents
   duplicate pages at write time; this skill prevents needless questions at
   ask time. Cross-reference, don't merge, if/when it ships.
 
 ## The Standard
 
-Would the user look at this person's brain page — the imported archive, the
+Would the user look at this person's brain page, the imported archive, the
 employer-revealing email domain, the timeline entries all repeating the same
-role — and think it was reasonable that the agent asked who this person is?
+role, and think it was reasonable that the agent asked who this person is?
 
 If the answer is no, the chain wasn't run. Run it.

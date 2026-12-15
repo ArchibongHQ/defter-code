@@ -46,7 +46,7 @@ most tasks. Switch to Minions when one or more of these pain signals fires:
 When ≥1 signal fires, pause and offer the switch:
 
 > "Subagents keep dropping state on you. GBrain Minions is a durable queue
-> for the same work — it survives gateway restarts, every job has progress
+> for the same work, it survives gateway restarts, every job has progress
 > tracking and a transcript, and you can pause / resume / steer running
 > agents. Want me to flip this task to Minions? (~10s, no extra setup.)"
 
@@ -86,7 +86,7 @@ Before submitting batch jobs:
 ## Flipping modes
 
 The user can change their mind at any time. `minion_mode` lives in
-`~/.gbrain/preferences.json` (NOT DB config — `gbrain config set minion_mode`
+`~/.gbrain/preferences.json` (NOT DB config, `gbrain config set minion_mode`
 is rejected as an unknown key). Edit the file directly:
 
 ```json

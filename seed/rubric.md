@@ -1,4 +1,4 @@
-# Rubric — how a skill is scored (seed v1, NOT APPROVED)
+# Rubric: how a skill is scored (seed v1, NOT APPROVED)
 
 > **Status: DRAFT for review. NOT APPROVED until Peter says so explicitly (plan decision 3).**
 
@@ -13,7 +13,7 @@ Deterministic checks decide first. A human judgement call is never the gate; it 
 ## Scoring a skill
 - Score a skill on its **val** examples for tuning decisions and on its **holdout** examples for a keep/archive decision. Train examples are for learning only and are never used to claim an improvement.
 - Report per-skill results as counts, never as a single blended percentage: e.g. `test-first-change: val 1/1, holdout 1/1`. An aggregate across skills is reported alongside the per-skill table, never instead of it.
-- A skill is kept only if its holdout result does not regress against the baseline for that skill (see `baseline.md`) **and** no other skill's holdout result regresses. If **any** category (skill) regresses, the change is reverted for that category — aggregate improvement does not rescue a regressing skill.
+- A skill is kept only if its holdout result does not regress against the baseline for that skill (see `baseline.md`) **and** no other skill's holdout result regresses. If **any** category (skill) regresses, the change is reverted for that category, aggregate improvement does not rescue a regressing skill.
 
 ## What counts as evidence
 - The mechanism of a change is recorded with the score (what changed: skill text, tool, data, or harness). A score that moved because the tool or harness changed is flagged, not auto-kept as a skill improvement.
@@ -23,5 +23,5 @@ Deterministic checks decide first. A human judgement call is never the gate; it 
 ## Out of scope for this rubric
 - Judging style, taste, or elegance where no deterministic check exists.
 - Scoring a skill by the same model that proposed it (the judge is the locked deterministic evaluator; a model judge, if ever used, must be a different model and is advisory only, never the gate).
-- Rewriting the harness's own instructions, objectives, or allow-list — those are proposed-only and land through human approval.
+- Rewriting the harness's own instructions, objectives, or allow-list, those are proposed-only and land through human approval.
 - Auto-adopting mined benchmarks: mined failures become candidate examples only, and enter the evaluator as a versioned, human-approved bump.

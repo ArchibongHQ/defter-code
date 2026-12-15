@@ -27,7 +27,7 @@ Any agent doing search-adjacent work in a gbrain brain consults this convention:
 The 3 bundles live in `src/core/search/mode.ts` as `MODE_BUNDLES` (frozen).
 Don't redefine them per-install; that breaks the public methodology numbers.
 The canonical knob table (with cost anchors) lives in
-`docs/guides/search-modes.md` — update that first if the bundles change.
+`docs/guides/search-modes.md`: update that first if the bundles change.
 
 | Knob                          | `conservative` | `balanced` | `tokenmax`     |
 |-------------------------------|----------------|------------|----------------|
@@ -105,6 +105,6 @@ If an operator or agent asks any of these, route to `gbrain search …`:
 
 ## See also
 
-- `docs/eval/SEARCH_MODE_METHODOLOGY.md` — full eval methodology
-- `docs/eval/METRIC_GLOSSARY.md` — plain-English definitions
-- `src/core/search/mode.ts` — module source
+- `docs/eval/SEARCH_MODE_METHODOLOGY.md`: full eval methodology
+- `docs/eval/METRIC_GLOSSARY.md`: plain-English definitions
+- `src/core/search/mode.ts`: module source

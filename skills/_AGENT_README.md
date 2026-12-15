@@ -1,4 +1,4 @@
-# Agent onboarding — what to do with the files in this directory
+# Agent onboarding: what to do with the files in this directory
 
 You (the agent) are running on a host that scaffolded gbrain skills here. This
 file is the operating contract. Read it on every cold start. It is short on
@@ -58,7 +58,7 @@ The guide in the GBrain distribution is
 `docs/guides/shared-brain-skills.md`; existing installations follow
 `skills/migrations/v0.53.0.0.md` without changing unrelated consent.
 
-## Routing — your first job
+## Routing: your first job
 
 Discover skills at runtime by walking every `skills/<slug>/SKILL.md` here and
 parsing the YAML frontmatter. Each skill declares one or more `triggers:`
@@ -77,10 +77,10 @@ triggers:
 On every user message, match the message against every skill's `triggers:`
 array. Substring match is the baseline. Semantic similarity (embedding or
 keyword expansion) is fine on top. When a trigger matches strongly, invoke the
-skill — read its SKILL.md body in full and follow the workflow described there.
+skill, read its SKILL.md body in full and follow the workflow described there.
 
 **The routing contract:** frontmatter `triggers:` are authoritative.
-`skills/RESOLVER.md` is the human-readable dispatch map of the same routing —
+`skills/RESOLVER.md` is the human-readable dispatch map of the same routing
 useful for scanning every skill and its trigger phrases in one place, and it
 carries the disambiguation rules for overlapping matches. If the two disagree,
 frontmatter wins. (There is no machine-managed block inside `RESOLVER.md` or
@@ -124,7 +124,7 @@ evidence; generating files alone establishes neither.
 Read the entire `skills/<slug>/SKILL.md` file. Follow its `## Phases`,
 `## Workflow`, or equivalent step-by-step section. If the skill has a
 `mutating: true` frontmatter and declares `writes_pages:` / `writes_to:`,
-those are the brain-side write surfaces — consult `_brain-filing-rules.md`
+those are the brain-side write surfaces, consult `_brain-filing-rules.md`
 to confirm the file path is sanctioned.
 
 If the SKILL.md frontmatter declares `sources:` (paired source files), those
@@ -132,7 +132,7 @@ live at their mirror path in the host repo (e.g. `src/commands/<slug>.ts`).
 They are reference code that the gbrain CLI calls. You do not run them
 directly unless the SKILL.md tells you to.
 
-## Updates — when gbrain ships a new version
+## Updates: when gbrain ships a new version
 
 For independent scaffolded copies, the user runs `gbrain upgrade`. Those skill
 files DO NOT change automatically.
@@ -171,7 +171,7 @@ it, then decide per file:
 For `missing` files (gbrain added a new bundled skill since you scaffolded),
 run `gbrain skillpack scaffold <new-slug>` to bring it in.
 
-### `reference --apply-clean-hunks` — two-way merge warning
+### `reference --apply-clean-hunks`: two-way merge warning
 
 This command does a two-way diff against gbrain's current bundle. It does
 NOT have access to the version you originally scaffolded. Consequence: if
@@ -201,7 +201,7 @@ list before deleting.
 The single source of truth for the model is
 `docs/guides/skillpacks-as-scaffolding.md` in the gbrain repo. The skill
 files you scaffolded are the source of truth for individual skill behavior.
-This file (`_AGENT_README.md`) is the routing contract — keep it short.
+This file (`_AGENT_README.md`) is the routing contract, keep it short.
 
 ## Frontmatter contract notes
 
@@ -209,9 +209,9 @@ This file (`_AGENT_README.md`) is the routing contract — keep it short.
   the skill writes no pages (an empty list implies "writes pages, nowhere",
   which is a contradiction). `brain_first: exempt` is allowed only with an
   adjacent comment justifying WHY the skill is exempt from the brain-first
-  lookup chain — an unexplained exemption is a conformance failure.
+  lookup chain, an unexplained exemption is a conformance failure.
 - **`priority:` is NOT part of the routing contract.** Nothing in the routing
-  path consumes it — matching is substring-over-`triggers:` (see "Routing"
+  path consumes it, matching is substring-over-`triggers:` (see "Routing"
   above), with `RESOLVER.md` disambiguation for overlaps where it ships. A `priority:` key is
   inert; don't add one expecting it to reorder matches. Encode precedence in
   trigger specificity and the resolver's disambiguation rules instead.

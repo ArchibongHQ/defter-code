@@ -21,7 +21,7 @@ Any write or edit to a file in a project, especially a file you did not write.
 3. Make the edit with an exact match on the surrounding text so the change lands in the right place and nowhere else.
 4. Show the resulting diff and read it back. Confirm every changed line is intended and nothing else moved.
 5. Keep a way back: for a risky edit, note how to undo it before you make it. For a large edit, work in small steps with a check after each one.
-6. Run the relevant check after editing — build, format, or tests, whichever the file affects.
+6. Run the relevant check after editing, build, format, or tests, whichever the file affects.
 
 ## Rules
 - Never rewrite a large file wholesale when a small patch will do.

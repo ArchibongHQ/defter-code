@@ -27,7 +27,7 @@ writes_to:
   - meetings/
 ---
 
-# Brain Operations — The Ambient Context Layer
+# Brain Operations: The Ambient Context Layer
 
 Recall relevant context before responding. Save explicit requests with
 provenance; automatic capture is off until the user opts in. Reading this skill
@@ -55,7 +55,7 @@ back-link FROM that entity's page TO the page mentioning them.
 
 Before any external lookup of a person, company or topic:
 
-1. `gbrain entity "<name>"` — one call for a known entity: description,
+1. `gbrain entity "<name>"`: one call for a known entity: description,
    aliases, open threads, recent events, edges. Near-misses return suggestions.
 2. `gbrain search "name"` for exact tokens; `gbrain query "question"` for
    concepts (a nonzero `search` count is not proof of completeness).
@@ -78,7 +78,7 @@ this conversation without persisting it; explicit remembering does not enable
 ongoing capture.
 
 1. Detect entities; read their pages first. Before creating a page, check for
-   it (`gbrain entity`, then `query` with name variants) — never duplicate.
+   it (`gbrain entity`, then `query` with name variants): never duplicate.
 2. Write only what is new, with `[Source: User, YYYY-MM-DD]` (or the real
    source) on each fact, plus a timeline entry
    (`gbrain timeline-add <slug> <date> "<text>"`) on every entity involved.

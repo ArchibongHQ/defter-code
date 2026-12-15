@@ -9,7 +9,7 @@ Never run a batch operation without testing one first.
 3. **Test on 3-5 items.** Run in `--test` or `--dry-run` mode if available. Don't commit or push.
 4. **Check the work yourself.** Read the actual output. Is quality pristine? Titles good? Entities extracted? Back-links created? Format clean?
 5. **Fix what's wrong.** Update the skill, not a one-off script. The skill is the durable artifact.
-6. **Only then: bulk execute.** Through the progressive ramp below — with native pacing, progress reporting, commits every N items, and a kill switch.
+6. **Only then: bulk execute.** Through the progressive ramp below, with native pacing, progress reporting, commits every N items, and a kill switch.
 
 ## Why This Matters
 
@@ -19,7 +19,7 @@ of cleaning up a bad bulk run is enormous.
 
 Quality is only half the failure surface. The other half is the **silent
 zero-output run**: an embedding backfill once burned thousands of API calls
-over half an hour and wrote zero rows — every insert failed on a NOT NULL
+over half an hour and wrote zero rows, every insert failed on a NOT NULL
 constraint, and the script's own logging never noticed. Exit code 0, money
 spent, database unchanged. A 10-item trial with a count-before/count-after
 check would have caught it in 30 seconds. "The script ran without errors" is
@@ -35,7 +35,7 @@ in stages instead of jumping from the small test to the full batch.
 ### Round 1: Trial 10
 
 1. Run on exactly 10 items.
-2. **Verify output EXISTS** — this is the step that gets skipped:
+2. **Verify output EXISTS**: this is the step that gets skipped:
    - Writing to the DB: count rows in the target table before AND after. The
      delta must equal the expected rows.
    - Writing files: `ls <output_dir> | wc -l` before and after.
@@ -104,15 +104,15 @@ loops or stop/continue scripts rebuilds worse versions of these:
 
 ## What Silent Failure Looks Like (the ramp catches all of these)
 
-1. **Silent INSERT failure** — the script runs, counters increment in memory,
+1. **Silent INSERT failure**: the script runs, counters increment in memory,
    the DB has 0 new rows.
-2. **Schema mismatch** — a column was renamed or a NOT NULL added; the script
+2. **Schema mismatch**: a column was renamed or a NOT NULL added; the script
    writes against the old shape.
-3. **Credential expiry** — the first call works (cached token), the bulk run
+3. **Credential expiry**: the first call works (cached token), the bulk run
    fails once the token expires.
-4. **Rate limiting** — the trial is fine at low volume, the full batch hits 429s.
-5. **Memory blow-up** — 10 items fit in memory, 10K does not.
-6. **Wrong target** — writing to the wrong source or brain. Check `--source` /
+4. **Rate limiting**: the trial is fine at low volume, the full batch hits 429s.
+5. **Memory blow-up**: 10 items fit in memory, 10K does not.
+6. **Wrong target**: writing to the wrong source or brain. Check `--source` /
    `--brain` routing before Round 1.
 
 ## Applies To
@@ -128,7 +128,7 @@ loops or stop/continue scripts rebuilds worse versions of these:
 
 - Writing a bash script from scratch instead of using an existing skill
 - Running 170 items without testing 5 first
-- Jumping from the 5-item test straight to the full batch — ramp 10 → 100 → 500 → full
+- Jumping from the 5-item test straight to the full batch, ramp 10 → 100 → 500 → full
 - Trusting exit code 0 without a count-before/count-after check
 - Hand-rolling sleep loops or throttle wrappers instead of `--pace` / `pace.mode`
 - Skipping entity propagation "as a separate step"
