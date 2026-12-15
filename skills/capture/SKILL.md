@@ -13,11 +13,11 @@ writes_to:
   - inbox/
 ---
 
-# capture — the single ingestion entrypoint
+# capture: the single ingestion entrypoint
 
 When the user wants to save a thought, an article snippet, a transcript
 fragment, or any text into their brain, run `gbrain capture`. Don't reach
-for `gbrain put` or commit-then-sync — `capture` is the front door and it
+for `gbrain put` or commit-then-sync, `capture` is the front door and it
 handles both local and thin-client installs the same way.
 
 ## Contract

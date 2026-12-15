@@ -11,10 +11,10 @@ entry naming it (by short commit hash).
 Entry format:
 
 ```text
-## <id> — <short title>
+## <id>: <short title>
 
 Date: YYYY-MM-DD
-Fix: <short commit hash> — <one-line description of the fix>
+Fix: <short commit hash>, <one-line description of the fix>
 Impact: <who is affected, what the fix changes>
 ```
 

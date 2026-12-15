@@ -12,7 +12,7 @@ import list Rank 1).
   boundary, built on the slice 1.7 snapshot machinery: one
   `Snapshot::take` per top-level worktree entry, moved into the
   checkpoint store at `<data-dir>/checkpoints/<id>/` (`meta.json` +
-  `entries/<idx>/`). Creation is all-or-nothing — a failed entry
+  `entries/<idx>/`). Creation is all-or-nothing, a failed entry
   aborts the create and removes the partial checkpoint.
 - Checkpoints are recorded in the session store as ledger rows
   (`kind = 'checkpoint'` / `'rewind'`, from the CLI layer); no
@@ -26,9 +26,9 @@ import list Rank 1).
 
 ## Two rewind modes
 
-- `revert-files` — restores the working tree to the checkpoint
+- `revert-files`: restores the working tree to the checkpoint
   (entries the checkpoint never had are removed, except `.git`).
-- `keep-files` — touches no files; only the rewind is recorded.
+- `keep-files`: touches no files; only the rewind is recorded.
   Message truncation back to the checkpoint turn is NOT done yet:
   it needs a store API that does not exist (follow-up).
 
@@ -36,7 +36,7 @@ import list Rank 1).
 
 - **Local-only refs.** When the worktree is a repo with a HEAD
   commit, create writes a ref under `refs/defter/checkpoints/<id>`
-  pointing at HEAD. The ref is a pointer only — the filesystem
+  pointing at HEAD. The ref is a pointer only, the filesystem
   snapshot is the restore source, so a ref that cannot be created
   (no repo, unborn HEAD) never fails the checkpoint. Checkpoint refs
   are never pushed: `refuse_push_of_ref` rejects any push argument
@@ -55,17 +55,17 @@ import list Rank 1).
   restored tree is verified byte-for-byte against staging; a
   mismatch returns `Err`, never `Ok`. Residual risk, stated
   plainly: a failure *during* the apply step itself can leave a
-  partially applied tree — the error is still returned, never `Ok`.
+  partially applied tree, the error is still returned, never `Ok`.
   Closing that window needs a rename-swap apply (follow-up).
 - **`--project-root`, when given to `rewind`, must be the
-  checkpoint's worktree** — rewinding from the wrong directory is
+  checkpoint's worktree**, rewinding from the wrong directory is
   refused.
 
 ## What is NOT in this slice (follow-ups)
 
-1. Driver-protocol `session/rewind` method — needs a frozen-contract
+1. Driver-protocol `session/rewind` method, needs a frozen-contract
    change; do not add silently. Propose as its own change.
-2. Session-message truncation on rewind — needs a store API
+2. Session-message truncation on rewind, needs a store API
    (`delete messages after rowid`).
 3. Rename-swap apply for rewind, to close the residual partial-apply
    window during the apply step.

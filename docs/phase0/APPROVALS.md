@@ -1,4 +1,4 @@
-# DefterCode Phase 0 — Peter's approvals (3 Dec 2026, ~14:07 WAT)
+# DefterCode Phase 0: Peter's approvals (3 Dec 2026, ~14:07 WAT)
 
 Recorded by the Phase 0 coordinator. These do NOT change Phase 0 exit criteria
 except as noted; they are decisions carried into Phase 1.

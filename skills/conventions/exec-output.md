@@ -11,7 +11,7 @@ cause ("the shell is broken," "the process crashed," "a restart killed exec").
 
 - `echo alive` works fine
 - Any multi-line loop, table, or long pipeline returns nothing
-- Failures look intermittent — the tool appears to "flap"
+- Failures look intermittent, the tool appears to "flap"
 - Some harnesses append a truncation notice; others return nothing at all
 
 **A dead shell does not selectively kill long commands.** If trivial commands
@@ -32,26 +32,26 @@ Applies to anything that could exceed roughly a screen of text:
 - `ps`, `du`, `find`, `git log` without limits
 - Any script invocation that prints a table
 - API responses (`curl` without `head -c`)
-- Test and typecheck runs (redirect first — the exit code and full failure
+- Test and typecheck runs (redirect first, the exit code and full failure
   list survive; a pipe through `tail` loses both)
 
 ## Patterns
 
 ```bash
-# Loops — buffer, then slice
+# Loops: buffer, then slice
 for d in $(seq 1 30); do ...; done > /tmp/loop.txt 2>&1
 tail -40 /tmp/loop.txt
 
-# Counts — aggregate in the script, print only the summary
+# Counts: aggregate in the script, print only the summary
 python3 -c "..." > /tmp/counts.txt 2>&1; tail -40 /tmp/counts.txt
 
-# API — cap the bytes inline
+# API: cap the bytes inline
 curl -s "$URL" | head -c 600
 
-# Big JSON — parse to a small summary, never cat the file
+# Big JSON: parse to a small summary, never cat the file
 python3 -c "import json; d=json.load(open('big.json')); print(len(d['items']))"
 
-# Long-running — background it, then poll the log
+# Long-running: background it, then poll the log
 nohup cmd > /tmp/job.log 2>&1 &
 tail -20 /tmp/job.log
 ```
@@ -65,11 +65,11 @@ ladder in `skills/minion-orchestrator/SKILL.md` over a background shell.
 
 Run in order. Stop at the first one that explains it.
 
-1. **`echo alive`** — if this works, exec is fine and the problem is output size.
-2. **Re-run with `| head -20`** — if output appears, it was truncation. Confirmed.
-3. **Buffer to a file and check the file's size** — `wc -c /tmp/out.txt`. A
+1. **`echo alive`**: if this works, exec is fine and the problem is output size.
+2. **Re-run with `| head -20`**: if output appears, it was truncation. Confirmed.
+3. **Buffer to a file and check the file's size**, `wc -c /tmp/out.txt`. A
    large file with an empty tool result is definitive.
-4. Only after 1–3 fail should you consider process, permission, or
+4. Only after 1-3 fail should you consider process, permission, or
    infrastructure causes.
 
 ## Why This Matters

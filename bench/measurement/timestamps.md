@@ -36,7 +36,7 @@ separately, plus min/max.
 
 ## Rules for the harness implementer (Phase 1)
 
-1. Timestamps are taken in-process, at the dispatch boundary — not
+1. Timestamps are taken in-process, at the dispatch boundary, not
    reconstructed from logs afterwards.
 2. `tool_call_received_at` is when the call is COMPLETE, not when the
    first streaming token arrived. A call that is still streaming does
@@ -45,7 +45,7 @@ separately, plus min/max.
    epoch ms at log time, or epoch ms directly). Mixed clocks make the
    deltas meaningless.
 4. If a call is denied by the approval gate, log it with
-   `"denied": true` and `tool_start_at` / `tool_done_at` set to null —
+   `"denied": true` and `tool_start_at` / `tool_done_at` set to null
    a denial is not a fast execution.
 5. If the harness cannot emit this log, it must say so: the runner
    reports "not instrumented" for metric 1 rather than inventing

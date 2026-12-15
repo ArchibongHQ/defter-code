@@ -147,14 +147,14 @@ to add a new directory the synthesis subagent may write to:
 | Output type | Slug pattern | What goes here |
 |-------------|--------------|----------------|
 | Reflection | `wiki/personal/reflections/YYYY-MM-DD-<topic>-<hash[:6]>` | Self-knowledge, emotional processing, pattern recognition. Verbatim quotes from the user, with analysis. |
-| Original idea | `wiki/originals/ideas/YYYY-MM-DD-<idea>-<hash[:6]>` | New frames, theses, mental models, "conceptive ideologist" outputs. Capture the user's exact phrasing — that's the artifact. |
+| Original idea | `wiki/originals/ideas/YYYY-MM-DD-<idea>-<hash[:6]>` | New frames, theses, mental models, "conceptive ideologist" outputs. Capture the user's exact phrasing, that's the artifact. |
 | People enrichment | `wiki/people/<existing-slug>` | Timeline entries appended to existing people pages from session mentions. Stub pages for new substantive people. |
 | Pattern | `wiki/personal/patterns/<theme>` | Cross-session theme detected across ≥3 reflections. Highest-leverage output: a pattern can span 25 years if reflections reference dated content. |
 | Cycle summary | `dream-cycle-summaries/YYYY-MM-DD` | Index of every page produced by one dream cycle. Auto-written deterministically by the orchestrator. |
 
 **Iron Law for synthesize output:**
 1. Quote the user verbatim. Quotation marks are ONLY for spans reproducible
-   EXACTLY from the source transcript — if you cannot reproduce a span
+   EXACTLY from the source transcript, if you cannot reproduce a span
    exactly, paraphrase it WITHOUT quotation marks. Do not paraphrase
    memorable phrasings you can quote exactly. A mechanical, zero-LLM verify
    pass re-checks every quote, speaker attribution and number after the write,
@@ -162,7 +162,7 @@ to add a new directory the synthesis subagent may write to:
    page into `unverified_claims` (`dream.synthesize.quote_verify`, default on).
 2. Cross-reference compulsively: every new page MUST link to existing brain content.
 3. Slug discipline: lowercase alphanumeric and hyphens only, slash-separated. NO underscores, NO file extensions.
-4. Edited transcripts produce NEW slugs (content-hash suffix changes) — never silently overwrite a prior reflection.
+4. Edited transcripts produce NEW slugs (content-hash suffix changes): never silently overwrite a prior reflection.
 5. Preserve concrete facts: carry the specific numbers, dates, dollar amounts,
    names, and who-decided-what of the salient content you write about, exactly
    as the source states them. Do not add routine logistics for their own sake.
@@ -189,7 +189,7 @@ examples lives in `docs/takes-vs-facts.md`.
    signal, not consensus fact.
 5. **No false precision.** Use 0.05 increments only (`0.35`, `0.55`, `0.75`).
    `0.74` and `0.82` imply calibration accuracy that doesn't exist. The engine
-   layer rounds on insert — match the grid in your fence and avoid the warning.
+   layer rounds on insert, match the grid in your fence and avoid the warning.
 6. **"So what" test.** Skip metadata-style trivia (Twitter handles, follower
    counts, obvious bio fields). A take has to be load-bearing for some future
    query.

@@ -2,7 +2,7 @@
 
 Cross-cutting rules for which brain and which source an operation targets.
 Applies to every skill that reads or writes brain pages. **Full mental model
-lives in `docs/architecture/brains-and-sources.md` — read it once.**
+lives in `docs/architecture/brains-and-sources.md`: read it once.**
 
 ## The two axes (one-line summary)
 
@@ -62,7 +62,7 @@ Do NOT switch brain when:
 | 3 | `dotfile` | `.gbrain-source` file in CWD or any ancestor directory |
 | 4 | `local_path` | A registered source whose `local_path` contains CWD (longest prefix wins) |
 | 5 | `brain_default` | Brain-level `sources.default` config key (explicit user intent) |
-| 5.5 | `sole_non_default` | When tiers 1–5 missed AND exactly one registered source has a `local_path` AND isn't `'default'` AND the `'default'` source holds no active pages (the emptiness guard: a non-empty `'default'` suppresses the flip — resolution falls through to `seed_default` with a one-line stderr notice naming both sides), auto-route to it. Fires a one-time stderr nudge per CLI invocation. Suppress both notices with `GBRAIN_NO_SOLE_NON_DEFAULT_NUDGE=1`. |
+| 5.5 | `sole_non_default` | When tiers 1-5 missed AND exactly one registered source has a `local_path` AND isn't `'default'` AND the `'default'` source holds no active pages (the emptiness guard: a non-empty `'default'` suppresses the flip, resolution falls through to `seed_default` with a one-line stderr notice naming both sides), auto-route to it. Fires a one-time stderr nudge per CLI invocation. Suppress both notices with `GBRAIN_NO_SOLE_NON_DEFAULT_NUDGE=1`. |
 | 6 | `seed_default` | Literal `'default'` (always exists post-migration v16) |
 
 **v0.41.13 tier 5.5 (`sole_non_default`):** added for single-source brains
@@ -103,7 +103,7 @@ caller cannot inherit the server process's CLI source context.
 Switch source (`--source <id>`) when:
 
 - The user is working in a specific repo (the `.gbrain-source` dotfile
-  usually handles this — don't fight it).
+  usually handles this, don't fight it).
 - The user asks about something scoped to a repo ("what's in my gstack
   notes about retry policy?").
 - You're writing a page that logically belongs to one repo. The data
@@ -167,7 +167,7 @@ with a brain prefix when relevant.
 | User asks "add this to my gstack notes" | host | `gstack` |
 | User asks "save this meeting note for team X" | `team-x` (confirm if ambiguous) | team's meetings source |
 | User asks "write me an essay" | host (personal) | `essays` |
-| Unknown — can't classify | stay in host, ask the user | resolver default |
+| Unknown, can't classify | stay in host, ask the user | resolver default |
 
 ## Anti-patterns
 
@@ -178,13 +178,13 @@ with a brain prefix when relevant.
 - Cross-brain federation in a single query without citations that name the
   source brain. The user cannot trace the answer back.
 - Ignoring `.gbrain-mount` / `.gbrain-source` dotfiles. They're load-bearing
-  context — the user set them up for a reason.
+  context, the user set them up for a reason.
 
 ## Read more
 
-- `docs/architecture/brains-and-sources.md` — the full mental model with
+- `docs/architecture/brains-and-sources.md`: the full mental model with
   topology diagrams (single-person, personal-with-repos, CEO-class with
   multiple team brains).
-- `skills/conventions/brain-first.md` — reads the brain BEFORE asking.
-- `skills/conventions/quality.md` — citation format (extended here with
+- `skills/conventions/brain-first.md`: reads the brain BEFORE asking.
+- `skills/conventions/quality.md`: citation format (extended here with
   brain prefix).

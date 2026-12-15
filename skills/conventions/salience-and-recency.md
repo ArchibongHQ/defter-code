@@ -1,7 +1,7 @@
 # Salience + Recency on `gbrain query` (v0.29.1)
 
 YOU ARE IN CHARGE of the `salience` and `recency` parameters on gbrain's
-`query` op. They are TWO ORTHOGONAL axes — use either, both, or neither.
+`query` op. They are TWO ORTHOGONAL axes, use either, both, or neither.
 
 If you OMIT a parameter, gbrain auto-detects from query text via a
 regex heuristic. The default for queries that don't match any pattern
@@ -10,12 +10,12 @@ user wants.
 
 ## What each axis means
 
-- `salience` — **mattering**. Boosts pages with high `emotional_weight`
+- `salience`: **mattering**. Boosts pages with high `emotional_weight`
   and many active takes. NO time component. Use when the user wants
   the most important / most-discussed pages on a topic, regardless of
   when they were updated.
 
-- `recency` — **age**. Boosts pages with recent `effective_date`. NO
+- `recency`: **age**. Boosts pages with recent `effective_date`. NO
   mattering signal. Per-prefix decay (`concepts/`, `originals/`,
   `writing/` are evergreen; `daily/`, `media/x/`, `chat/` decay
   aggressively). Use when freshness is the signal.
@@ -116,16 +116,16 @@ The parser fails LOUD on bad syntax (no silent fallback).
 Independent of the axes. Filter to pages whose `effective_date` is
 within a range:
 
-- `since: '7d'` — last 7 days
-- `since: '2024-06-01'` — ISO-8601
-- `until: '2024-06-30'` — ends at end-of-day
+- `since: '7d'`: last 7 days
+- `since: '2024-06-01'`: ISO-8601
+- `until: '2024-06-30'`: ends at end-of-day
 
 `since`/`until` work with OR without `salience`/`recency`. Pure filter,
 no boost.
 
 ## See also
 
-- `src/core/search/recency-decay.ts` — the decay implementation (config + env resolution)
-- `gbrain query --explain` — see resolved values + factor contributions
-- `get_recent_salience` op gains `recency_bias: 'flat' | 'on'` — opt
+- `src/core/search/recency-decay.ts`: the decay implementation (config + env resolution)
+- `gbrain query --explain`: see resolved values + factor contributions
+- `get_recent_salience` op gains `recency_bias: 'flat' | 'on'`: opt
   into per-prefix decay on the dedicated salience query

@@ -1,8 +1,8 @@
-# SQLite Schema — v1.0 FROZEN
+# SQLite Schema: v1.0 FROZEN
 
 **Contract:** `sqlite-schema` · **Version:** 1.0 (migration `0001_initial`) ·
 **Frozen:** 2026-12-03 (WAT)
-**Status:** FROZEN — see `CONTRACTS.md` for what requires a version bump.
+**Status:** FROZEN, see `CONTRACTS.md` for what requires a version bump.
 **Source in plan:** §2.7 (one SQLite file, tables, retention), §3.2 (memories
 store of record), §3.3 (FTS5 session search), §3.5 (curator state),
 §2.6 (token accounting), §3.4 Guard 3 (learning-pass records).
@@ -45,26 +45,26 @@ CREATE TABLE schema_version (
 
 - Startup rule: if `user_version` ≠ max(`schema_version.version`), or the
   stored SHA-256 of any applied migration differs from the embedded text,
-  startup FAILS with `DB_MIGRATION_MISMATCH` — DefterCode never silently
+  startup FAILS with `DB_MIGRATION_MISMATCH`: DefterCode never silently
   runs on a divergent schema and never auto-rewrites history. Downgrades
   are not supported in v1 (a downgrade is a restore-from-backup operation).
 - v1 ships exactly one migration: `0001_initial`. Any future schema change
   is a new numbered migration (minor bump for additive changes, major bump
-  for breaking changes — see `CONTRACTS.md`).
+  for breaking changes, see `CONTRACTS.md`).
 
 ## 3. Tables
 
 Conventions (frozen): `id` is `TEXT` UUID v4 unless stated; timestamps are
 `TEXT` RFC 3339 UTC; booleans are `INTEGER 0/1` with a `CHECK (x IN (0,1))`;
-money is integer minor units or `REAL` USD as stated per column — never
+money is integer minor units or `REAL` USD as stated per column, never
 floats for token counts; `CHECK` constraints enforce enums at the DB layer
 as well as in code. `created_at` defaults to `CURRENT_TIMESTAMP` semantics
-via `strftime('%Y-%m-%dT%H:%M:%SZ','now')` — application code supplies the
+via `strftime('%Y-%m-%dT%H:%M:%SZ','now')`, application code supplies the
 value; the DB default is a backstop, not the source of truth.
 
 ### 3.1 `sessions`
 
-One row per agent session (foreground, driver-mode, or learning-pass fork —
+One row per agent session (foreground, driver-mode, or learning-pass fork
 forks get their own `id` and `parent_session_id`).
 
 | Column | Type | Rule |
@@ -75,7 +75,7 @@ forks get their own `id` and `parent_session_id`).
 | `title` | TEXT NOT NULL DEFAULT '' | Short title, ≤200 chars, set from the first user message. |
 | `status` | TEXT NOT NULL DEFAULT 'active' | `CHECK IN ('active','archived','ended')`. |
 | `cwd` | TEXT NOT NULL DEFAULT '' | Project root for the session. |
-| `provider` | TEXT NULL | Provider name used (NULL in driver mode — no provider). |
+| `provider` | TEXT NULL | Provider name used (NULL in driver mode, no provider). |
 | `model` | TEXT NULL | Model ID used (NULL in driver mode). |
 | `created_at` / `updated_at` | TEXT NOT NULL | `updated_at` advances on every message/tool call. |
 | `archived_at` | TEXT NULL | Set when status → `archived`. |
@@ -88,7 +88,7 @@ auto-archive sessions idle ≥ 3 days; prune ended sessions after 90 days;
 max resume 20,000 messages. Pruning deletes `messages` rows via the FTS5
 table first, then the session row; `ledger` rows are NEVER deleted (§3.8).
 
-### 3.2 `messages` — FTS5 virtual table
+### 3.2 `messages`: FTS5 virtual table
 
 Search is `MATCH` + recency ranking, exposed as the `session_search` tool.
 
@@ -107,7 +107,7 @@ CREATE VIRTUAL TABLE messages USING fts5(
 Rules (frozen):
 
 - `messages` is the FTS5 table itself (not an external-content table in
-  v1) — one row per message. `rowid` is the stable message id returned by
+  v1): one row per message. `rowid` is the stable message id returned by
   `session/read` as `id` (integer).
 - `content` is the full message text. Per-message read bounding (10 KB
   head+tail) happens at the API layer, never by truncating the stored row.
@@ -121,7 +121,7 @@ Rules (frozen):
   `tool_calls` / `ledger` (§3.3, §3.8) and in the turn record below.
 
 A companion non-FTS table `turns` records per-turn token accounting
-(plan §2.6 — every response's `usage`, split by part):
+(plan §2.6, every response's `usage`, split by part):
 
 | Column | Type | Rule |
 |---|---|---|
@@ -130,7 +130,7 @@ A companion non-FTS table `turns` records per-turn token accounting
 | `turn_index` | INTEGER NOT NULL | 0-based within the session. `UNIQUE(session_id, turn_index)`. |
 | `prompt_tokens` / `completion_tokens` | INTEGER NOT NULL DEFAULT 0 | From the provider `usage` object. |
 | `cached_prompt_tokens` / `reasoning_tokens` | INTEGER NOT NULL DEFAULT 0 | 0 when the provider does not report them. |
-| `tokens_system_prompt` / `tokens_skill_index` / `tokens_tool_definitions` / `tokens_user` / `tokens_output` | INTEGER NOT NULL DEFAULT 0 | The §2.6 split. `tokens_system_prompt + tokens_skill_index + tokens_tool_definitions` is the harness "tax". Columns may be 0/unknown for providers that do not expose a split — unknown is recorded as 0 with `usage_split_known = 0`. |
+| `tokens_system_prompt` / `tokens_skill_index` / `tokens_tool_definitions` / `tokens_user` / `tokens_output` | INTEGER NOT NULL DEFAULT 0 | The §2.6 split. `tokens_system_prompt + tokens_skill_index + tokens_tool_definitions` is the harness "tax". Columns may be 0/unknown for providers that do not expose a split, unknown is recorded as 0 with `usage_split_known = 0`. |
 | `usage_split_known` | INTEGER NOT NULL DEFAULT 0 | `CHECK IN (0,1)`. |
 | `model` | TEXT NULL | Model that served this turn. |
 | `created_at` | TEXT NOT NULL | |
@@ -140,18 +140,18 @@ Index: `turns(session_id, turn_index)`.
 ### 3.3 `tool_calls`
 
 Durable record of every tool execution, written BEFORE side effects begin
-(plan §2.4 — the write-ahead execution claim) and updated on completion.
+(plan §2.4, the write-ahead execution claim) and updated on completion.
 Orphan rows (`status = 'started'`, no completion, process restarted) are
 reconciled on startup as `failed` and NEVER replayed.
 
 | Column | Type | Rule |
 |---|---|---|
-| `id` | TEXT PK | UUID v4 — the `tool_call_id` returned by `tools/call`. |
+| `id` | TEXT PK | UUID v4, the `tool_call_id` returned by `tools/call`. |
 | `session_id` | TEXT NOT NULL FK → `sessions(id)` | |
 | `turn_index` | INTEGER NULL | Turn that issued the call, when known. |
 | `tool` | TEXT NOT NULL | Tool name from the registry. |
 | `arguments_hash` | TEXT NOT NULL | SHA-256 of the canonical JSON of `arguments`. Raw arguments are NOT stored (they may contain file contents / secrets). |
-| `arguments_redacted` | TEXT NULL | Arguments with secret-shaped values replaced by `"[REDACTED]"`, JSON, capped at 10 KB. NULL if redaction fails — then only the hash is kept. |
+| `arguments_redacted` | TEXT NULL | Arguments with secret-shaped values replaced by `"[REDACTED]"`, JSON, capped at 10 KB. NULL if redaction fails, then only the hash is kept. |
 | `status` | TEXT NOT NULL DEFAULT 'started' | `CHECK IN ('started','succeeded','failed','denied','timed_out','abandoned')`. |
 | `approved` | INTEGER NOT NULL DEFAULT 0 | The driver `approved` flag (§5.3 of the driver protocol), `CHECK IN (0,1)`. |
 | `policy_rule_id` | TEXT NULL | Permission rule that decided the call, when applicable. |
@@ -171,7 +171,7 @@ Indexes: `tool_calls(session_id, created_at)`, `tool_calls(tool, status)`,
 
 Store of record for the skill library. Files under `skills/` are the
 human-readable projection; the DB row is authoritative for status,
-provenance, and usage counters (the file frontmatter mirrors it — see the
+provenance, and usage counters (the file frontmatter mirrors it, see the
 skill-frontmatter contract; on a mismatch the DB wins and the file is
 regenerated).
 
@@ -183,7 +183,7 @@ regenerated).
 | `version` | TEXT NOT NULL DEFAULT '1.0.0' | SemVer `MAJOR.MINOR.PATCH`. |
 | `origin` | TEXT NOT NULL | `CHECK IN ('user','agent')`. |
 | `status` | TEXT NOT NULL DEFAULT 'proposed' | `CHECK IN ('trusted','proposed','archived')`. Agent-created skills land as `proposed`, never trusted on day one. |
-| `body` | TEXT NOT NULL | Full skill text, ≤ 15 KB (`CHECK (length(body) <= 15360)` — length in characters; byte cap enforced in code for multibyte text). |
+| `body` | TEXT NOT NULL | Full skill text, ≤ 15 KB (`CHECK (length(body) <= 15360)`, length in characters; byte cap enforced in code for multibyte text). |
 | `file_path` | TEXT NOT NULL | Path relative to the skills dir, e.g. `general/git-workflow/AGENT.md`. |
 | `source` | TEXT NOT NULL DEFAULT '' | Provenance: where the skill came from (bundled name, copied-from path, session id, …). |
 | `revision_note` | TEXT NULL | What changed in the last revision, ≤ 500 chars. |
@@ -202,10 +202,10 @@ One row per skill load (the per-skill outcome record's raw material).
 | Column | Type | Rule |
 |---|---|---|
 | `id` | INTEGER PK AUTOINCREMENT | |
-| `skill_name` | TEXT NOT NULL FK → `skills(name)` | `ON DELETE CASCADE` is NOT used — a skill is archived, never deleted, so the FK must survive. If a skill row is ever removed (operator action only), its usage rows are kept with the name. |
+| `skill_name` | TEXT NOT NULL FK → `skills(name)` | `ON DELETE CASCADE` is NOT used, a skill is archived, never deleted, so the FK must survive. If a skill row is ever removed (operator action only), its usage rows are kept with the name. |
 | `session_id` | TEXT NOT NULL FK → `sessions(id)` | |
 | `turn_index` | INTEGER NULL | |
-| `outcome` | TEXT NULL | `CHECK IN ('succeeded','failed','unknown')` — task outcome as measured by the harness verifier, filled in after the turn/session ends; NULL/`unknown` until measured. This is the "capture cheap, grade it" record (plan §3.4 Guard 2); Phase 1 writes `unknown`, Phase 2 fills it. |
+| `outcome` | TEXT NULL | `CHECK IN ('succeeded','failed','unknown')`, task outcome as measured by the harness verifier, filled in after the turn/session ends; NULL/`unknown` until measured. This is the "capture cheap, grade it" record (plan §3.4 Guard 2); Phase 1 writes `unknown`, Phase 2 fills it. |
 | `used_at` | TEXT NOT NULL | |
 
 Index: `skill_usage(skill_name, used_at)`, `skill_usage(session_id)`.
@@ -235,7 +235,7 @@ record is permanent.
 
 | Column | Type | Rule |
 |---|---|---|
-| `id` | TEXT PK | UUID v4 — also the fork's session id (`sessions.id`, `kind='learning_pass'`). |
+| `id` | TEXT PK | UUID v4, also the fork's session id (`sessions.id`, `kind='learning_pass'`). |
 | `session_id` | TEXT NOT NULL FK → `sessions(id)` | The foreground session that triggered the pass. |
 | `trigger` | TEXT NOT NULL | `CHECK IN ('memory_review','skill_review','recovered_failure','foreground_nudge','manual','curator')`. |
 | `status` | TEXT NOT NULL DEFAULT 'started' | `CHECK IN ('started','completed','abandoned')`. `review_started` / `review_completed` are recorded here so abandoned reviews are visible, not invisible. |
@@ -251,7 +251,7 @@ Index: `learning_passes(session_id, started_at)`, `learning_passes(status)`.
 
 ### 3.8 `ledger`
 
-Append-only audit log. The one unbounded store — never re-read whole; the
+Append-only audit log. The one unbounded store, never re-read whole; the
 learning pass reads a digest + the last N entries. **Rows are never deleted;
 old rows are archived to a compressed file per month** (operator action,
 recorded as a ledger entry in the new month's file header, not in the DB).
@@ -268,7 +268,7 @@ Index: `ledger(session_id, created_at)`, `ledger(kind, created_at)`.
 
 ### 3.9 `eval_sets` and `eval_examples`
 
-Held-out sets, versioned with the evaluator (plan §3.4 Guard 1 — the frozen
+Held-out sets, versioned with the evaluator (plan §3.4 Guard 1, the frozen
 evaluator, held-out set, and baseline ARE the seed).
 
 | Column (`eval_sets`) | Type | Rule |
@@ -276,7 +276,7 @@ evaluator, held-out set, and baseline ARE the seed).
 | `id` | TEXT PK | UUID v4, or a stable slug `evaluator-<semver>` for the frozen set. |
 | `version` | TEXT NOT NULL | Evaluator version this set belongs to, SemVer. A mined benchmark enters only as a human-approved evaluator bump (new `version`). |
 | `name` | TEXT NOT NULL | Human name, ≤ 200 chars. |
-| `split` | TEXT NOT NULL | `CHECK IN ('train','val','holdout')`. 15–30 examples per skill: 10 train / 5 val / 5–10 holdout (plan §3.2). |
+| `split` | TEXT NOT NULL | `CHECK IN ('train','val','holdout')`. 15-30 examples per skill: 10 train / 5 val / 5-10 holdout (plan §3.2). |
 | `skill_name` | TEXT NULL FK → `skills(name)` | NULL for whole-harness sets. |
 | `frozen` | INTEGER NOT NULL DEFAULT 0 | `1` = frozen held-out set; frozen rows are immutable (enforced in code; no UPDATE path in the CLI). |
 | `created_at` | TEXT NOT NULL | |
@@ -298,7 +298,7 @@ Indexes: `eval_sets(version, split)`, `eval_examples(set_id)`.
 | Column | Type | Rule |
 |---|---|---|
 | `id` | INTEGER PK CHECK (id = 1) | Exactly one row. |
-| `last_run_at` | TEXT NULL | NULL until the first observation seeds it (first observation defers one interval — a fresh install never mutates the library on its first tick). |
+| `last_run_at` | TEXT NULL | NULL until the first observation seeds it (first observation defers one interval, a fresh install never mutates the library on its first tick). |
 | `paused` | INTEGER NOT NULL DEFAULT 0 | Curator paused flag (`defter curator pause/resume`). |
 | `updated_at` | TEXT NOT NULL | |
 
@@ -324,5 +324,5 @@ Indexes: `eval_sets(version, split)`, `eval_examples(set_id)`.
   is a Phase 1 implementation detail, not a contract).
 - `sqlite-vec` vectors (Phase 2, only if FTS5 measurably fails).
 - The price table behind `max_cost_usd_per_day` (provider-config contract §6).
-- Any table beyond the ten in §3 (new tables are additive migrations —
+- Any table beyond the ten in §3 (new tables are additive migrations
   minor bump; changing a frozen column is a major bump).

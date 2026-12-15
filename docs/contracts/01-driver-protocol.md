@@ -1,7 +1,7 @@
-# Agent-Driver JSON-RPC Protocol — v1.0.1 FROZEN
+# Agent-Driver JSON-RPC Protocol: v1.0.1 FROZEN
 
 **Contract:** `driver-protocol` · **Version:** 1.0.1 · **Frozen:** 2026-12-03 (WAT)
-**Status:** FROZEN — see `CONTRACTS.md` for what requires a version bump.
+**Status:** FROZEN, see `CONTRACTS.md` for what requires a version bump.
 **Source in plan:** DefterCode plan §4.2 (agent-driver mode), §2.5 (tool rules),
 §2.7 (sessions/skills/memory stores). Clean-room: defined from the plan's
 descriptions only; no text, strings, or endpoints copied from any reference
@@ -49,7 +49,7 @@ remote transport. All of those are v2 proposals, not v1 behaviour.
 - `protocol_version` is also echoed in every error response's `data`
   where the error is version-related, so the driver can log the mismatch.
 
-## 4. Envelope — exact shapes
+## 4. Envelope: exact shapes
 
 ### 4.1 Request (driver → DefterCode)
 
@@ -65,7 +65,7 @@ remote transport. All of those are v2 proposals, not v1 behaviour.
 | Field | Type | Required | Rule |
 |---|---|---|---|
 | `jsonrpc` | string | yes | MUST be exactly `"2.0"`. Anything else → `-32600`. |
-| `id` | string or integer | yes for requests | Client-chosen; echoed verbatim in the response. MUST be unique per in-flight request. Notifications (no `id`) are NOT supported in v1 — a message without `id` is rejected with `-32600`, except that a message with `method` and no `id` is never acted on. |
+| `id` | string or integer | yes for requests | Client-chosen; echoed verbatim in the response. MUST be unique per in-flight request. Notifications (no `id`) are NOT supported in v1, a message without `id` is rejected with `-32600`, except that a message with `method` and no `id` is never acted on. |
 | `method` | string | yes | One of the §5 methods. Unknown → `-32601`. |
 | `params` | object | yes | Method-specific object (§5). MUST be an object, never an array or scalar. Missing `params` → treated as `{}` only for methods whose params are all optional (`shutdown`); for all others → `-32602`. |
 
@@ -128,7 +128,7 @@ can distinguish success, failure, and truncation without parsing prose:
 | Field | Type | Rule |
 |---|---|---|
 | `content` | array of `{type, text}` | `type` is `"text"` in v1. `text` is the bounded output (§6.3). Empty output → `[{ "type": "text", "text": "" }]`, never an empty array. |
-| `isError` | boolean | `true` when the tool ran and failed (non-zero exit, timeout, tool-level error). Transport/permission errors are JSON-RPC errors (§7), NOT `isError: true` — except a permission *denial* of an otherwise valid call, which is returned as `isError: true` with `content` explaining the denial and `error_code` in `data` (see §5.3), so the driver can retry with approval. |
+| `isError` | boolean | `true` when the tool ran and failed (non-zero exit, timeout, tool-level error). Transport/permission errors are JSON-RPC errors (§7), NOT `isError: true`: except a permission *denial* of an otherwise valid call, which is returned as `isError: true` with `content` explaining the denial and `error_code` in `data` (see §5.3), so the driver can retry with approval. |
 | `duration_ms` | integer ≥ 0 | Wall-clock execution time, excluding protocol framing. |
 | `truncated` | boolean | `true` iff output was cut by the cap (§6.3). |
 | `truncated_bytes` | integer ≥ 0 | Bytes omitted. 0 when `truncated` is false. |
@@ -151,7 +151,7 @@ called before a successful `initialize`; doing so returns `-32002`
 | `protocol_version` | string `"MAJOR.MINOR"` | yes | Driver's version (§3). |
 | `client_name` | string | yes | e.g. `"agent"`. Free-form identifier, ≤128 chars. |
 | `client_version` | string | yes | Driver version string, ≤64 chars. |
-| `capabilities` | object | no | Driver-declared capabilities. v1 keys: `supports_approval_flag` (boolean, default `false` — whether the driver will ever send `approved: true`); `max_response_bytes` (integer, default 1 MiB — advisory cap the driver asks DefterCode to respect when bounding `tools/call` text). Unknown keys ignored. |
+| `capabilities` | object | no | Driver-declared capabilities. v1 keys: `supports_approval_flag` (boolean, default `false`, whether the driver will ever send `approved: true`); `max_response_bytes` (integer, default 1 MiB, advisory cap the driver asks DefterCode to respect when bounding `tools/call` text). Unknown keys ignored. |
 | `cwd` | string | no | Default working directory for tool calls in this session (absolute path). If omitted, DefterCode's process cwd at startup. `tools/call` may override per call (§5.3). |
 
 **Success `result`:**
@@ -161,7 +161,7 @@ called before a successful `initialize`; doing so returns `-32002`
 | `protocol_version` | string | DefterCode's version, e.g. `"1.0"`. |
 | `server_name` | string | `"deftercode"`. |
 | `server_version` | string | DefterCode release version, e.g. `"0.1.0"`. |
-| `capabilities` | object | `tools` (array of tool descriptors — same shape as `tools/list` result, §5.2), `session_search` (boolean), `skills` (boolean), `memory` (boolean), `approval_policy` (string: the active policy name, e.g. `"default"`), `max_output_bytes` (integer, §6.3), `default_timeout_ms` (integer, §6.2). |
+| `capabilities` | object | `tools` (array of tool descriptors, same shape as `tools/list` result, §5.2), `session_search` (boolean), `skills` (boolean), `memory` (boolean), `approval_policy` (string: the active policy name, e.g. `"default"`), `max_output_bytes` (integer, §6.3), `default_timeout_ms` (integer, §6.2). |
 | `session_id` | string | Driver-session identifier created for this connection (UUID v4). Used in logs and in `session/*` results; it is NOT a persisted session unless a tool call creates one (see §5.4). |
 
 **Errors:** `-32001` version unsupported; `-32602` malformed params.
@@ -203,9 +203,9 @@ called before a successful `initialize`; doing so returns `-32002`
 |---|---|---|---|
 | `name` | string | yes | Tool name from `tools/list`. Unknown → `-32602` with `data.tool` set. |
 | `arguments` | object | yes | Tool-specific arguments, validated against the tool's `input_schema`. |
-| `timeout_ms` | integer | no | Per-call timeout. Default `120000` (120 s, plan §2.5). Min `1000`, max `600000` (10 min). Out of range → clamped to the nearest bound and the clamp noted in `result.data.timeout_clamped` (boolean) — clamping, not an error, so a driver typo cannot hang a call forever. |
+| `timeout_ms` | integer | no | Per-call timeout. Default `120000` (120 s, plan §2.5). Min `1000`, max `600000` (10 min). Out of range → clamped to the nearest bound and the clamp noted in `result.data.timeout_clamped` (boolean), clamping, not an error, so a driver typo cannot hang a call forever. |
 | `cwd` | string | no | Absolute path overriding the session default for this call only. MUST be inside the project root (see §6.1); outside → `-32003` (`CWD_NOT_ALLOWED`). Relative paths are rejected (`-32602`). |
-| `approved` | boolean | no | **Approval flag semantics (frozen):** default `false`. `false` means "apply the permission policy as configured" — an action the policy marks `ask` is DENIED (returned as `isError: true`, §4.4) and an action marked `deny` is denied. `true` means "the driver has deliberately approved this specific call" — it overrides an `ask` verdict for THIS call only, never a `deny` verdict, never a policy change, and never a future call. `approved: true` MUST be set deliberately per call by the driver; a driver that sets it on every call is misusing the protocol and DefterCode logs a warning per session when >50% of calls in a session carry it. The flag is recorded in the `tool_calls` ledger row for the call. |
+| `approved` | boolean | no | **Approval flag semantics (frozen):** default `false`. `false` means "apply the permission policy as configured", an action the policy marks `ask` is DENIED (returned as `isError: true`, §4.4) and an action marked `deny` is denied. `true` means "the driver has deliberately approved this specific call", it overrides an `ask` verdict for THIS call only, never a `deny` verdict, never a policy change, and never a future call. `approved: true` MUST be set deliberately per call by the driver; a driver that sets it on every call is misusing the protocol and DefterCode logs a warning per session when >50% of calls in a session carry it. The flag is recorded in the `tool_calls` ledger row for the call. |
 
 **Success `result`:** the §4.4 content shape, plus:
 
@@ -224,11 +224,11 @@ about, not as a transport failure.
 
 **Errors (JSON-RPC error envelope):** `-32602` unknown tool / bad arguments /
 bad cwd shape; `-32003` cwd outside project root; `-32004` tool timeout
-(the process group was killed — see §6.2; the response still reports
+(the process group was killed, see §6.2; the response still reports
 `duration_ms` and `data.timed_out: true`); `-32005` tool crashed the
-executor path (DefterCode-side bug — the tool process itself failing is
+executor path (DefterCode-side bug, the tool process itself failing is
 `isError`, not this); `-32006` budget exceeded (session/day token or
-tool-call cap hit — in driver mode the LLM-token caps do not apply, but the
+tool-call cap hit, in driver mode the LLM-token caps do not apply, but the
 tool-call and wall-clock caps do; see §6.4).
 
 ### 5.4 `session/list`
@@ -288,7 +288,7 @@ message carries `"truncated": true`.
 **Request `params`:** `{ "status": "trusted|proposed|archived" (optional), "limit": int (default 50, max 200), "offset": int (default 0) }`.
 
 **Success `result`:** `{ "skills": [ { "name": str, "description": str, "version": str, "status": str, "category": str, "origin": "user|agent", "updated_at": str } ], "total": int, "limit": int, "offset": int }`. This is the L0
-index only (names + descriptions) — bodies are never returned here.
+index only (names + descriptions): bodies are never returned here.
 
 ### 5.7 `skills/read` and `memory/read`
 
@@ -298,7 +298,7 @@ index only (names + descriptions) — bodies are never returned here.
 "revised_at": str|null, "revision_note": str|null }, "body": str }`. `body`
 is the full skill text, capped at 15 KB by the skill contract (§4 of the
 skill-frontmatter contract); a body at the cap is returned whole, never
-truncated — the cap is enforced at write time, so a read never truncates.
+truncated, the cap is enforced at write time, so a read never truncates.
 
 **`memory/read` params:** `{ "scope": "user|box|all" (default `"all") }`.
 **Result:** `{ "user": { "text": str, "char_count": int, "cap_chars": 1375,
@@ -334,7 +334,7 @@ otherwise, except where the `approved` flag explicitly permits an override
   name matches `*_KEY`, `*_TOKEN`, `*_SECRET*`, `*_PASSWORD*`, `*_AUTH*` is
   dropped unless it is on an explicit per-project allowlist in the
   permission policy). The driver cannot pass secrets through tool arguments
-  to recover them — arguments are logged redacted.
+  to recover them, arguments are logged redacted.
 
 ### 6.2 Timeouts and process-group kill
 
@@ -353,7 +353,7 @@ otherwise, except where the `approved` flag explicitly permits an override
   head and tail. Oversized text is spooled to a backing file under the
   session store and replaced in the response by a bounded preview plus the
   spool path (driver may `read` the spool file through a later `tools/call`
-  if it needs the rest — the spool path is inside the project store, never
+  if it needs the rest, the spool path is inside the project store, never
   outside it).
 - `session/read` message cap: 10 KB per message, head+tail.
 - `initialize` response cap: the tool list is bounded by the registry; no
@@ -367,10 +367,10 @@ otherwise, except where the `approved` flag explicitly permits an override
   DefterCode). Tool-call count and wall-clock caps DO apply: defaults
   `max_tool_calls_per_session = 1000`, `max_wall_clock_ms_per_session =
   3_600_000` (1 h), configurable in `config.toml` (§2 of the provider-config
-  contract). Hitting a cap returns `-32006`; the session is not destroyed —
+  contract). Hitting a cap returns `-32006`; the session is not destroyed
   a later call after the operator raises the cap succeeds.
-- Every call is logged to SQLite `tool_calls` (tool, arguments hash —
-  never raw secrets — duration, outcome, `approved` flag, truncation).
+- Every call is logged to SQLite `tool_calls` (tool, arguments hash
+  never raw secrets, duration, outcome, `approved` flag, truncation).
 
 ### 6.5 Fail-closed rule (frozen)
 
@@ -382,12 +382,12 @@ protocol I/O:
    environment variable matching `*_API_KEY` set and non-empty → refuse.
 2. Config file: any `[providers.*]` entry carrying a `api_key` /
    `api_key_env` value that resolves to a non-empty key for this process →
-   refuse. (The schema forbids keys in the file at all — §2 of the
-   provider-config contract — so any key found here is already a config
+   refuse. (The schema forbids keys in the file at all, §2 of the
+   provider-config contract, so any key found here is already a config
    violation; the driver check treats it as a refusal, not a warning.)
 3. On refusal: print one line to stderr
    (`driver mode refuses to start: provider key configured (<source>)`),
-   exit code 3, and write NOTHING to stdout (no protocol response — the
+   exit code 3, and write NOTHING to stdout (no protocol response, the
    driver has not sent `initialize` yet and must not receive a malformed
    handshake).
 4. The point of the mode is that there is no language model inside it; a
@@ -426,7 +426,7 @@ DefterCode-specific codes (range `-32000`…`-32099`, frozen):
 Codes `-32011`…`-32099` are reserved for v1.x additions. A client MUST treat
 any unknown code in `-32000`…`-32099` as a DefterCode error and MUST NOT
 retry it blindly (retry only `-32004`/`-32006` after a backoff, and only if
-the call is idempotent — a retried non-idempotent tool call is the driver's
+the call is idempotent, a retried non-idempotent tool call is the driver's
 responsibility, not DefterCode's).
 
 ## 8. Conformance checklist (Phase 1, slice 1.5 tests)
@@ -444,9 +444,9 @@ responsibility, not DefterCode's).
 6. Output cap: a call producing > 200 KB returns `truncated: true` with a
    spool path and an omission marker.
 7. Driver writes never appear in the live session transcript (isolation
-   test — the reference's curator-takeover failure mode, tested explicitly).
+   test, the reference's curator-takeover failure mode, tested explicitly).
 8. Malformed input: bad JSON, missing `id`, unknown method, pre-`initialize`
-   call — each returns the §7 code and the connection survives.
+   call, each returns the §7 code and the connection survives.
 
 ## 9. JSON Schema files
 
@@ -459,7 +459,7 @@ and the schema file must be fixed (a patch bump).
 
 - Streaming / notifications / subscriptions (v2 proposal).
 - The per-tool `arguments` schemas (frozen with the tool registry in
-  Phase 1, slice 1.3 — `tools/list` returns them at runtime; this contract
+  Phase 1, slice 1.3, `tools/list` returns them at runtime; this contract
   freezes only that they are JSON Schema objects and that the driver must
   validate against them).
 - The `question` tool's option payload shape beyond `arguments` (same reason).

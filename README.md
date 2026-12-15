@@ -16,7 +16,7 @@ cargo run -q -p defter-cli -- --help
 cargo run -q -p defter-tui -- --smoke-test
 ```
 
-A model endpoint is needed for a live agent session; the help and smoke-test paths above need no key and no account. Anything the agent wants to run or change passes a permission policy first — see [Configuration, Privacy and Safety](#configuration-privacy-and-safety).
+A model endpoint is needed for a live agent session; the help and smoke-test paths above need no key and no account. Anything the agent wants to run or change passes a permission policy first, see [Configuration, Privacy and Safety](#configuration-privacy-and-safety).
 
 ## Contents
 
@@ -43,9 +43,9 @@ A model endpoint is needed for a live agent session; the help and smoke-test pat
 - **Safety rails.** Permission policy, sandboxing, snapshots with rollback, and diff review before changes land.
 - **A driver mode for other agents.** A stdio JSON-RPC executor with no model call inside it, so an external coding agent can drive the tools directly.
 
-What it deliberately does not do: it is not a hosted service, it does not phone home, and the driver path never calls a model on its own — reasoning stays with whoever is driving.
+What it deliberately does not do: it is not a hosted service, it does not phone home, and the driver path never calls a model on its own, reasoning stays with whoever is driving.
 
-Who it is for: developers and agent builders who want a small, inspectable coding agent they can point at their own endpoint. Who should use something else: anyone who wants a polished, hosted, zero-setup product today — this is version 0.1.0 and still moving.
+Who it is for: developers and agent builders who want a small, inspectable coding agent they can point at their own endpoint. Who should use something else: anyone who wants a polished, hosted, zero-setup product today, this is version 0.1.0 and still moving.
 
 ## Why I Built It
 
@@ -54,14 +54,14 @@ Who it is for: developers and agent builders who want a small, inspectable codin
 **Decisions.**
 
 - **Rust, one static binary.** Musl targets (`x86_64-unknown-linux-musl`, `aarch64-unknown-linux-musl`) so the artefact runs without a runtime to install. The cost is slower iteration than a scripting language; the gain is a single file to ship and audit.
-- **UI-free core, thin shells.** All of the loop lives in `defter-core`; the TUI, driver and CLI are thin binaries over it. The rejected alternative — logic in the UI — is how agent tools become untestable.
+- **UI-free core, thin shells.** All of the loop lives in `defter-core`; the TUI, driver and CLI are thin binaries over it. The rejected alternative, logic in the UI, is how agent tools become untestable.
 - **Driver with no model inside.** The JSON-RPC executor only runs tools. That keeps one reasoning owner per session and makes the tool surface testable without a model in the loop.
 - **SQLite for sessions and memory.** One local file, full-text search over past sessions, a capped memory so context cannot grow without bound. No server, no account.
 - **Frozen contracts.** The driver protocol, provider config, schema, skill format and permission policy are versioned documents in `docs/contracts/`, changed only with a version bump.
 
-**Outcome.** Phase 0 is complete and Phase 1 slices 1.1–1.7 are implemented: provider and agent loop, TUI, tool registry, store and memory, driver, skills, and the safety layer. Honest gaps: no baseline runs have been made yet, no learning pass has run, and no Phase 1 exit acceptance is recorded. There are no users to claim — the record is the code, the tests and CI.
+**Outcome.** Phase 0 is complete and Phase 1 slices 1.1-1.7 are implemented: provider and agent loop, TUI, tool registry, store and memory, driver, skills, and the safety layer. Honest gaps: no baseline runs have been made yet, no learning pass has run, and no Phase 1 exit acceptance is recorded. There are no users to claim, the record is the code, the tests and CI.
 
-**Next.** Baseline runs, then the self-improving loop (skills the agent writes and improves, measured against the baseline) — see [Status and Roadmap](#status-and-roadmap).
+**Next.** Baseline runs, then the self-improving loop (skills the agent writes and improves, measured against the baseline), see [Status and Roadmap](#status-and-roadmap).
 
 ## Workflow
 
@@ -85,14 +85,14 @@ The same tool surface is available without the TUI: an external coding agent spe
 
 | Member | Role |
 |---|---|
-| `crates/defter-core` | UI-free library — the only place the loop lives: provider, tools, store and memory, driver, skills, safety |
+| `crates/defter-core` | UI-free library, the only place the loop lives: provider, tools, store and memory, driver, skills, safety |
 | `crates/defter-tui` | Thin binary: full-screen ratatui TUI, single render thread, virtualised transcript |
 | `crates/defter-driver` | Thin binary: stdio JSON-RPC tool executor, no model call inside |
 | `crates/defter-cli` | Thin binary `defter`: `--help` / `--version`, wires the others |
 
 Stack choices, one line each: **tokio** for the async loop; **ratatui + crossterm** for the terminal UI; **rusqlite** (bundled SQLite with FTS5) for sessions and search; **clap** for the CLI surface; **reqwest with rustls** for provider calls. Edition 2024, toolchain pinned in `rust-toolchain.toml`.
 
-Data flow: your prompt and the tool results go to the endpoint you configured — that is the only network destination the agent loop needs. Sessions, memory and snapshots stay in local SQLite and files. Nothing is sent anywhere else by design; verify it in `crates/defter-core` rather than taking this paragraph on trust.
+Data flow: your prompt and the tool results go to the endpoint you configured, that is the only network destination the agent loop needs. Sessions, memory and snapshots stay in local SQLite and files. Nothing is sent anywhere else by design; verify it in `crates/defter-core` rather than taking this paragraph on trust.
 
 Principles the build enforces: policy before action (permission gate in the safety layer), snapshot before change (rollback path), contracts before code (frozen documents in `docs/contracts/`), and one local gate that CI calls unchanged (`scripts/ci.sh`), so local and remote checks cannot drift apart.
 
@@ -120,7 +120,7 @@ Then the interactive UI (`q`, `Esc` or `Ctrl-C` to quit):
 cargo run -q -p defter-tui
 ```
 
-For a live session you need an OpenAI-compatible endpoint and its key, configured as described in `docs/contracts/02-provider-config.md`. Keep the key in your environment or a secret store — never in the repository.
+For a live session you need an OpenAI-compatible endpoint and its key, configured as described in `docs/contracts/02-provider-config.md`. Keep the key in your environment or a secret store, never in the repository.
 
 Static release builds:
 
@@ -138,7 +138,7 @@ The aarch64 build is smoke-tested by CI on a native arm64 runner; locally it nee
 
 A typical session: start the TUI in the project you want to work on, describe the task, watch the transcript as tools are proposed, approve or deny anything the policy escalates, and review the diff before accepting changes. Past sessions remain searchable from the local store, so a later session can recall what an earlier one did.
 
-Driving it from another agent: launch `defter-driver`, speak the JSON-RPC protocol in `docs/contracts/01-driver-protocol.md`, and treat the policy responses as part of the protocol — a denial is an answer, not an error to retry around.
+Driving it from another agent: launch `defter-driver`, speak the JSON-RPC protocol in `docs/contracts/01-driver-protocol.md`, and treat the policy responses as part of the protocol, a denial is an answer, not an error to retry around.
 
 ## Configuration, Privacy and Safety
 
@@ -178,7 +178,7 @@ It runs formatting check, clippy with warnings denied, the clean-room grep, `car
 |---|---|
 | Version | 0.1.0 |
 | Phase 0 | Complete |
-| Phase 1 (slices 1.1–1.7) | Implemented; exit acceptance not yet recorded |
+| Phase 1 (slices 1.1-1.7) | Implemented; exit acceptance not yet recorded |
 | Baseline runs | Not yet made |
 | Learning pass | Not yet run (Phase 2) |
 | Platforms | Linux x86_64 musl; aarch64 musl smoke-tested in CI |

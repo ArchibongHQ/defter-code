@@ -1,4 +1,4 @@
-# DefterCode Phase 1 — Scope Lock
+# DefterCode Phase 1: Scope Lock
 
 **Locked:** 3 Dec 2026 ~14:07 WAT, Peter (widget tap: "Yes, lock this as
 DefterCode Phase 1").

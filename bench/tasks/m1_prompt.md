@@ -1,4 +1,4 @@
-# Metric 1 — Tool-call latency (fixed script)
+# Metric 1: Tool-call latency (fixed script)
 
 Execute exactly the following 20 tool calls, in this exact order, on this
 repo. Do not add, skip, reorder, or combine calls. Do not edit any file.

@@ -6,7 +6,7 @@ A display string is not a path. Never pass a link-formatted reference to a file 
 
 Replies format paths for humans: markdown links, full URLs, backticks, bold.
 Tools need bare filesystem paths. These are different types, and context blurs
-them — a `[label](url)` rendered in one turn gets pattern-completed into the
+them, a `[label](url)` rendered in one turn gets pattern-completed into the
 path argument of the next tool call.
 
 - Bare path (tool input): `people/alice-example.md`
@@ -14,7 +14,7 @@ path argument of the next tool call.
 
 Before any read/write/edit/grep/shell call: the path argument must contain no
 `[`, `](`, or `http`. If an error shows `https:/` with a single slash, path
-normalization collapsed a URL — you passed a display string to a filesystem API.
+normalization collapsed a URL, you passed a display string to a filesystem API.
 
 ## Writes Lie
 
@@ -31,7 +31,7 @@ return. After any write that matters, `ls` the bare path before claiming done.
 ## Retry Discipline + Recovery
 
 - A malformed argument is not a flaky tool. Retrying the identical string never
-  works — fix the argument after the FIRST failure; don't reissue.
+  works, fix the argument after the FIRST failure; don't reissue.
 - If the transcript is saturated with linked path forms, stop emitting literal
   paths in tool arguments; build each path from shell variables
   (`D="$BASE/people/alice-example"; D="$D.md"`) so no complete path string

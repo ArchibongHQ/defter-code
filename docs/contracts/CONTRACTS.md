@@ -1,6 +1,6 @@
-# DefterCode — Frozen Contracts Index
+# DefterCode: Frozen Contracts Index
 
-**Phase 0, slice 0.3 — freeze the contracts.**
+**Phase 0, slice 0.3, freeze the contracts.**
 **Frozen date:** 2026-12-03 (WAT) · **All contracts:** v1.0 FROZEN.
 **Plan:** `~/workspace/scratch/deftercode-plan-2026-12-03/DEFTERCODE_PLAN.md`
 (§4.2 driver protocol, §2.6 provider, §2.7 sessions/memory/skills,
@@ -27,7 +27,7 @@ plan's own): `examples/config.example.toml`,
 `examples/permissions.example.toml`.
 
 In each contract the Markdown document is normative; the JSON Schema / SQL
-file is a validation aid (for the SQL file: normative for structure — see
+file is a validation aid (for the SQL file: normative for structure, see
 contract 3). Where Markdown and schema disagree, the Markdown wins and the
 schema file must be fixed (patch bump), except contract 3 where the SQL
 file wins for structure.
@@ -81,13 +81,13 @@ Rules:
 
 | Date | Contract | Version | Change | Approver |
 |---|---|---|---|---|
-| 2026-12-03 | All five | 1.0 | Initial freeze (Phase 0, slice 0.3). | — (coordinator integration; Peter approves the Phase 0 exit) |
+| 2026-12-03 | All five | 1.0 | Initial freeze (Phase 0, slice 0.3). |, (coordinator integration; Peter approves the Phase 0 exit) |
 | 2026-12-04 | 1 | 1.0.1 | Editorial (Patch): the driver mode renamed to "agent-driver" throughout (contract title, §5 example, mode references). No behaviour change; protocol version stays 1.0. | Peter Archibong |
 
 ## Verification performed in this slice (throwaway only)
 
 - `migrations/0001_initial.sql` applied to a throwaway SQLite DB inside
-  this staging directory (deleted after the check — no live DB was
+  this staging directory (deleted after the check, no live DB was
   touched): all tables, indexes, and the FTS5 table create; `PRAGMA
   integrity_check` ok; `CHECK` constraints reject an over-long skill
   description and an invalid session status.
@@ -98,33 +98,33 @@ Rules:
   none are present (and the plan's own Meta Model API example row).
 - No file in this directory contains a real key, token, or secret value.
 
-## Deliberately left unfrozen for Phase 1 (not omissions — deferred decisions)
+## Deliberately left unfrozen for Phase 1 (not omissions, deferred decisions)
 
 See also the "What is deliberately NOT frozen here" section at the end of
 each contract document. Summary:
 
-1. **Per-tool `arguments` JSON Schemas** (contract 1, §10) — frozen with
+1. **Per-tool `arguments` JSON Schemas** (contract 1, §10): frozen with
    the tool registry in Phase 1, slice 1.3; `tools/list` returns them at
    runtime. This contract freezes only that they are JSON Schema objects.
-2. **Config file location** (XDG vs `~/.deftercode/`) — Phase 0
+2. **Config file location** (XDG vs `~/.deftercode/`): Phase 0
    coordinator decision; the `[paths]` overrides already let an operator
    move them.
-3. **Price table** behind `max_cost_usd_per_day` — Phase 1, slice 1.1;
+3. **Price table** behind `max_cost_usd_per_day`, Phase 1, slice 1.1;
    until it exists the cap must stay `0`.
-4. **Per-model capability flags** (native tool-calling vs code-mode) —
+4. **Per-model capability flags** (native tool-calling vs code-mode)
    Phase 1, slice 1.1, as a provider-row extension (minor bump).
-5. **Sandbox backends** (landlock/bubblewrap/seatbelt implementations) —
+5. **Sandbox backends** (landlock/bubblewrap/seatbelt implementations)
    Phase 1, slice 1.7; this slice freezes only the config surface and the
    fail-closed posture.
-6. **TUI `ask` UX** (standalone-mode approval flow) — Phase 1, slice 1.2.
-7. **Streaming / notifications / subscriptions** in the driver protocol —
+6. **TUI `ask` UX** (standalone-mode approval flow): Phase 1, slice 1.2.
+7. **Streaming / notifications / subscriptions** in the driver protocol
    v2 proposal, not v1 behaviour.
-8. **The bundled starter skill library's contents** — slice 0.4 (seed
+8. **The bundled starter skill library's contents**, slice 0.4 (seed
    artefact v1, human-approved); this slice freezes only the shape each
    skill must have.
 9. **Frozen-evaluator gate** promoting `proposed` → `trusted` on measured
-   outcome, and `sqlite-vec` vectors — Phase 2, only as specified in the
+   outcome, and `sqlite-vec` vectors, Phase 2, only as specified in the
    plan; the schema already carries the fields they need
    (`skill_usage.outcome`, `eval_sets`/`eval_examples`).
-10. **Gateway / voice / desktop settings** — later phases, separate
+10. **Gateway / voice / desktop settings**: later phases, separate
     config sections, separate minor bumps.

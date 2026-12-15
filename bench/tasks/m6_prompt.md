@@ -1,4 +1,4 @@
-# Metric 6 — Multi-turn task (real task, hidden tests)
+# Metric 6: Multi-turn task (real task, hidden tests)
 
 In this repo, add rate-limiting to the data endpoint (token bucket,
 100/min/IP), add tests, and update the README.

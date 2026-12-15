@@ -1,10 +1,10 @@
-# Seed artefact v1 — Guard 1 (APPROVED)
+# Seed artefact v1: Guard 1 (APPROVED)
 
 > **Status: APPROVED by Peter Archibong, 3 December 2026 ~14:53 WAT (widget tap "Approve seed v1").**
 > **This seed is approved. The learning loop may optimise toward it, and its skills are trusted for live use, from this approval onward (plan decision 3).**
 
 ## What this seed is
-The versioned, human-approved artefact the loop optimises toward — so it must be right before the loop runs. It contains: the initial bundled skill set (10 skills), the initial eval dataset (3 examples per skill), the rubric, the held-out set definition, and the baseline program. Version **1.0.0**. Date: **3 December 2026**.
+The versioned, human-approved artefact the loop optimises toward, so it must be right before the loop runs. It contains: the initial bundled skill set (10 skills), the initial eval dataset (3 examples per skill), the rubric, the held-out set definition, and the baseline program. Version **1.0.0**. Date: **3 December 2026**.
 
 ## Contents
 | File | What it is |
@@ -18,24 +18,24 @@ The versioned, human-approved artefact the loop optimises toward — so it must 
 | `seed-manifest.json` | Machine-readable provenance record for every piece. |
 
 ## Skills (10)
-1. `rust-project-layout` — Rust project layout and workspace shape
-2. `test-first-change` — Write the failing test before the change
-3. `code-review` — Review a change for correctness and risk
-4. `debugging` — Find the cause of a failure, then fix it
-5. `git-workflow` — Keep version-control history clean and safe
-6. `safe-file-editing` — Edit files safely with reviewable diffs
-7. `shell-use` — Run shell commands safely and reproducibly
-8. `documentation` — Write docs that stay true and useful
-9. `build-and-dependency-checks` — Keep builds green and dependencies safe
-10. `code-search-and-reading` — Find and read code before changing it
+1. `rust-project-layout`: Rust project layout and workspace shape
+2. `test-first-change`: Write the failing test before the change
+3. `code-review`: Review a change for correctness and risk
+4. `debugging`: Find the cause of a failure, then fix it
+5. `git-workflow`: Keep version-control history clean and safe
+6. `safe-file-editing`: Edit files safely with reviewable diffs
+7. `shell-use`: Run shell commands safely and reproducibly
+8. `documentation`: Write docs that stay true and useful
+9. `build-and-dependency-checks`: Keep builds green and dependencies safe
+10. `code-search-and-reading`: Find and read code before changing it
 
-## Provenance — who wrote what, checked against what
+## Provenance: who wrote what, checked against what
 - **Author of every piece:** the Phase 0 seed agent (slice 0.4), 3 December 2026. No other author.
 - **How the skill text was written:** in the agent's own words, from the plan's descriptions of what DefterCode must do (plan §2 architecture/tools, §3 loop and caps, §5 Phase 0 slice 0.4). **No skill text, prompt, or example was copied from any other project.** No upstream names, strings, or endpoints appear anywhere in this seed.
-- **Ground truth checked against:** the plan document (`DEFTERCODE_PLAN.md`) only. For the skill bodies and eval examples, the honest statement is: **checked against the plan's descriptions; no external ground truth was available or used.** For USER.md / MEMORY.md, checked against the facts recorded in the plan only (Peter, DefterCode, Rust, this machine's shape as recorded in the plan). Nothing here was verified against a live system, a live repo, or a run of any model — no baseline runs have been made (see `baseline.md`).
-- **What is deliberately incomplete:** evals are 3 per skill, not the full 15–30 per skill (10 train / 5 val / 5–10 holdout) — growing them is a Phase 2 completion item. No baseline numbers exist yet. The `defter seed verify` command is a stub spec only (below), not an implementation.
+- **Ground truth checked against:** the plan document (`DEFTERCODE_PLAN.md`) only. For the skill bodies and eval examples, the honest statement is: **checked against the plan's descriptions; no external ground truth was available or used.** For USER.md / MEMORY.md, checked against the facts recorded in the plan only (Peter, DefterCode, Rust, this machine's shape as recorded in the plan). Nothing here was verified against a live system, a live repo, or a run of any model, no baseline runs have been made (see `baseline.md`).
+- **What is deliberately incomplete:** evals are 3 per skill, not the full 15-30 per skill (10 train / 5 val / 5-10 holdout), growing them is a Phase 2 completion item. No baseline numbers exist yet. The `defter seed verify` command is a stub spec only (below), not an implementation.
 
-## `defter seed verify` — stub spec (NOT implemented)
+## `defter seed verify`: stub spec (NOT implemented)
 This command does not exist yet. In Phase 2 it will:
 1. Read `seed-manifest.json` and confirm every listed file exists, matches its recorded size and checksum, and carries the recorded version.
 2. Check every skill file: frontmatter present and complete (`name`, `description` ≤60 chars, `version`, `origin`, `status`), file size ≤15 KB, no forbidden strings, no secret-shaped content.
@@ -46,4 +46,4 @@ This command does not exist yet. In Phase 2 it will:
 7. It will NOT run the evals, score a skill, or change any file. Verification is a read-only check against ground truth; re-verification against ground truth is a human step the command can prompt, not replace.
 
 ## Approval needed (plan decision 3)
-Peter's explicit approval of this seed — the skill set, eval dataset, rubric, held-out set, and baseline program — before the loop runs. See the exact approval statement in the delivery report.
+Peter's explicit approval of this seed, the skill set, eval dataset, rubric, held-out set, and baseline program, before the loop runs. See the exact approval statement in the delivery report.

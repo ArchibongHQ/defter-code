@@ -1,6 +1,6 @@
 # Model Routing Convention
 
-Two distinct concerns share this name. Read both — they apply at different
+Two distinct concerns share this name. Read both, they apply at different
 moments.
 
 ## 1. gbrain's internal tier system (v0.31.12+)
@@ -17,10 +17,10 @@ Four tiers:
 | `deep` | slow, expensive reasoning | `claude-opus-5-5` | `gbrain think`, auto-think, cross-modal eval slot B |
 | `subagent` | multi-turn tool loop (capability-gated) | `claude-sonnet-5-5` | `gbrain agent run` |
 
-The Default column shows the Anthropic defaults — used when
+The Default column shows the Anthropic defaults, used when
 `ANTHROPIC_API_KEY` is present (Anthropic wins when both keys exist) and kept
 as the keyless floor. **Tier defaults are key-aware (v0.46.21+):** when
-`OPENAI_API_KEY` is the only chat key, every tier resolves to OpenAI instead —
+`OPENAI_API_KEY` is the only chat key, every tier resolves to OpenAI instead
 the newest usable models discovered from your own account (`GET /v1/models`,
 priced-only, 24h cache at `<configDir>/model-cache.json`,
 `GBRAIN_MODEL_DISCOVERY=off` kill switch), with the openai recipe's ranked
@@ -32,14 +32,14 @@ Override priority (highest first):
 1. CLI flag (`--model opus`)
 2. Per-task config (`gbrain config set models.dream.synthesize opus`)
 3. Deprecated per-task config (stderr-warns once, then honored)
-4. **Tier override** (`gbrain config set models.tier.reasoning opus`) —
+4. **Tier override** (`gbrain config set models.tier.reasoning opus`)
    tier-specific beats the generic default (#3873)
-5. **Global default** (`gbrain config set models.default opus`) — single hammer
+5. **Global default** (`gbrain config set models.default opus`): single hammer
 6. Env var (`GBRAIN_MODEL=opus`)
 7. Key-aware tier default (the table above; provider chosen by which keys exist)
 8. Hardcoded caller fallback
 
-One exception: the dream triage judge pre-reads `models.dream.triage` first —
+One exception: the dream triage judge pre-reads `models.dream.triage` first
 when that key is set, it wins over this entire chain (`gbrain models` reports
 it as the effective route).
 
@@ -48,7 +48,7 @@ File-plane pins are a separate seam: the gateway's boot/reconnect fallback
 env > servable `chat_model` pin in `~/.gbrain/config.json` (honored only while
 its provider's key is present; an unservable pin warns once and falls through)
 > key-aware tier default. `gbrain init` no longer persists auto-detected chat
-pins (v0.46.21+) — only a pin you set yourself survives reconnect.
+pins (v0.46.21+): only a pin you set yourself survives reconnect.
 
 Power-user recipes:
 
@@ -78,12 +78,12 @@ capability, not provider: a model without tool calling (or an unrecognized
 provider) is refused and falls back to `TIER_DEFAULTS.subagent` with a warn; a
 tool-capable provider without prompt caching (e.g. OpenAI) runs the loop hot
 with a once-per-model cost warn. Setting `models.default = openai:gpt-6.2-sol` no
-longer silently breaks the loop — it runs, at higher per-turn cost. Three
+longer silently breaks the loop, it runs, at higher per-turn cost. Three
 enforcement layers: submit-time guard in `MinionQueue.add`,
 `enforceSubagentCapable` in `resolveModel`, doctor `subagent_capability`
 check.
 
-When adding a new LLM call, route through `resolveModel()` with a tier —
+When adding a new LLM call, route through `resolveModel()` with a tier
 never hardcode a model string. The v0.31.6 chat default
 (`claude-sonnet-4-6-20250929`) was a phantom ID that 404'd the Anthropic
 API and made `extractFactsFromTurn` silently return `[]`. The tier system
