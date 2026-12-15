@@ -1,23 +1,23 @@
-# AGENTS.md — DefterCode (DRAFT for agent landing)
+# AGENTS.md: DefterCode (DRAFT for agent landing)
 
 Conventions for any agent working on this repo, now or in a later
 session. A coding agent (Muse Spark) is the driver; DefterCode itself is a
 local stdio JSON-RPC tool executor with **no LLM call inside it**.
 Peter Archibong's standing instructions below are not negotiable and
 they survive any handoff. Global agent rules (fan-out, Gstack,
-Codex, GBrain) live in `~/AGENTS.md` — see §6.
+Codex, GBrain) live in `~/AGENTS.md`: see §6.
 
 ## 1. From-scratch rebuilds, always
 
 Any time a task asks to reverse-engineer (REA) something and rebuild
-it, **always rebuild from scratch — never a port.**
+it, **always rebuild from scratch, never a port.**
 
 - Clean-room: write from the behaviour spec and the tests only.
 - Do **not** open the source implementation or any ported files.
-- Feature-level and functional patterns only — no verbatim code, prompt
+- Feature-level and functional patterns only, no verbatim code, prompt
   text, or skill text copied from any comparator.
 - This applies to DefterCode itself, to anything built with it, and to
-  anything built for it — including every deferred item in
+  anything built for it, including every deferred item in
   `docs/deferred/DEFERRED_FEATURES.md` when it is later implemented.
 - Confirmed by Peter 3 Dec 2026 ~20:22 WAT: the no-verbatim boundary
   is acceptable **as long as everything under that coverage is
@@ -27,7 +27,7 @@ it, **always rebuild from scratch — never a port.**
   DefterCode's own wordings, personalized to Peter Archibong. No
   verbatim reproduction anywhere; full from-scratch rebuild of every
   covered feature. A feature is never dropped only because its text
-  cannot be copied — it is rebuilt in our own words. Carry this
+  cannot be copied, it is rebuilt in our own words. Carry this
   through Phase 1 and every later phase.
 
 ## 2. Personalization and licence
@@ -42,13 +42,13 @@ it, **always rebuild from scratch — never a port.**
   a port of MIT-licensed code despite §1, the `LICENSE` must keep the
   original MIT copyright notice, because the MIT licence requires it
   in every copy. State plainly, in the README, that the notice is
-  there because the licence requires it — not as a credit. Under §1
+  there because the licence requires it, not as a credit. Under §1
   that case should no longer arise.
 
-## 3. REA blanket approval — approval by default is ON (Peter, 3 Dec 2026)
+## 3. REA blanket approval: approval by default is ON (Peter, 3 Dec 2026)
 
 Peter gave explicit go-ahead 3 Dec 2026 ~19:56 WAT: approval by
-default for REA work is ON for six comparators — **Claude Code,
+default for REA work is ON for six comparators, **Claude Code,
 Muse, Codex, OpenCode, T3, and Muse Code** (Muse Code added 3 Dec
 2026 ~21:47 WAT, Peter's Q8 answer: YES). The previously withheld
 REA steps (running/installing downloaded artefacts, Ghidra decompile,
@@ -60,12 +60,12 @@ Peter again for REA steps on these six comparators.
   not applicable to it in practice; Muse Code the product (Meta's
   terminal coding agent, native `muse` binary, latest observed 1.4.25,
   ~469 MB) is covered. T3 is covered by its own track.
-- A Muse Code binary dissection is permitted but NOT yet scheduled —
+- A Muse Code binary dissection is permitted but NOT yet scheduled
   queue it as a future REA track (download from official Meta sources
   only, version/checksum recorded); do not start it inside Phase 1
   without triaging it against the current backlog.
 - The one boundary this does NOT override: **no prompt/code/skill
-  text copied verbatim** — features and functional patterns only,
+  text copied verbatim**, features and functional patterns only,
   clean-room, from-scratch always (§1 above). Learning what a
   comparator does is approved; copying what it says or how it is
   written is not.
@@ -87,16 +87,16 @@ is ignored.
 | `crates/defter-tui` | Thin binary: full-screen ratatui TUI |
 | `crates/defter-driver` | Thin binary: agent-driver stdio JSON-RPC executor |
 | `crates/defter-cli` | Thin binary `defter`: `--help` / `--version`, wires the others |
-| `docs/contracts/` | Frozen contracts v1.0 (index `CONTRACTS.md`, `01`–`05`, `schemas/`, `migrations/`, `examples/`) |
+| `docs/contracts/` | Frozen contracts v1.0 (index `CONTRACTS.md`, `01`-`05`, `schemas/`, `migrations/`, `examples/`) |
 | `docs/phase0/` | Phase 0 approvals, integration, scope lock, toolchain, workspace docs |
 | `docs/phase1/` | Phase 1 prompt (`PROMPT.md`) |
 | `docs/deferred/` | `DEFERRED_FEATURES.md`, `DO_NOT_REPEAT.md` (mistakes table + lessons) |
 | `seed/` | Approved seed v1 (`SEED.md`, `MEMORY.md`, `USER.md`, `baseline.md`, `evals/`) |
-| `skills/` | Repo skill set — untracked in git as of 4 Dec 2026, present on disk (live repo content, not scratch) |
-| `bench/` | Benchmark harness config, fixtures, tasks, measurement — comparison-target data, never compiled into the Rust binary |
+| `skills/` | Repo skill set, untracked in git as of 4 Dec 2026, present on disk (live repo content, not scratch) |
+| `bench/` | Benchmark harness config, fixtures, tasks, measurement, comparison-target data, never compiled into the Rust binary |
 | `scripts/` | `ci.sh`, `driver-smoke-test.py` |
 
-The old root-level `deftercode-*.md` contract/phase files are gone —
+The old root-level `deftercode-*.md` contract/phase files are gone
 moved into `docs/contracts/`, `docs/phase0/`, and `docs/deferred/`.
 Do not cite the old root paths.
 
@@ -106,7 +106,7 @@ Do not cite the old root paths.
   check `crates/`, `skills/`, `docs/contracts/`, and the skill
   library for something that already does the job. Only create new
   code when nothing exists for that task. Deterministic work (build,
-  test, grep gates) runs through scripts and cargo, not by hand —
+  test, grep gates) runs through scripts and cargo, not by hand
   the agent reasons and orchestrates; the tools execute.
 - **Agent-driver mode is the mode a coding agent uses:** DefterCode is a
   local stdio JSON-RPC tool executor; a coding agent (Muse Spark) does the
@@ -124,7 +124,7 @@ Do not cite the old root paths.
   write a comparator project's name into Rust source. `bench/` and
   `docs/deferred/` are exempt from the source grep (comparison-target
   configuration / reference prose, never compiled in) and `AGENTS.md`
-  itself is exempt — but the binary-strings gate in CI still applies
+  itself is exempt, but the binary-strings gate in CI still applies
   to everything that ships.
 - **Verification is mandatory.** `./scripts/ci.sh` must pass on
   every commit: `cargo fmt --check`, `cargo clippy --workspace
@@ -159,6 +159,6 @@ plus qemu-aarch64, or aarch64 hardware).
 
 Fan-out and subagent ownership, the CPU cap on parallel agents,
 Gstack invocation, Codex as second opinion, and GBrain brain-first
-search are global agent rules in `~/AGENTS.md` — follow them here
+search are global agent rules in `~/AGENTS.md`: follow them here
 too, do not restate them here. Phase scope and approvals live in
 `docs/phase0/SCOPE_LOCK.md` and `docs/phase0/APPROVALS.md`.

@@ -1,16 +1,16 @@
-# DefterCode Phase 0 — Slice 0.2: Cargo workspace skeleton
+# DefterCode Phase 0: Slice 0.2: Cargo workspace skeleton
 
 Date: 3 Dec 2026 (WAT)
 Staging: `~/workspace/scratch/deftercode-phase0-2026-12-03/slice-0.2-workspace/`
 Plan ref: `~/workspace/scratch/deftercode-plan-2026-12-03/DEFTERCODE_PLAN.md`
 §5 Phase 0 slice 0.2, §2.2 pinned stack, §2.3 TUI rules.
-Toolchain: slice 0.1 (`../slice-0.1-toolchain/TOOLCHAIN.md`) — Rust 1.100.1,
+Toolchain: slice 0.1 (`../slice-0.1-toolchain/TOOLCHAIN.md`): Rust 1.100.1,
 musl targets installed, `cross` 0.2.5, `cargo-dist` 0.34.0.
 
 ## 1. What was built
 
 Complete, buildable repo tree, ready for the coordinator to copy into
-`~/workspace/deftercode/` (copy everything **except `target/`** — it is
+`~/workspace/deftercode/` (copy everything **except `target/`**, it is
 1.3 GB of build artefacts, gitignored, and rebuilds from `Cargo.lock`).
 
 ```
@@ -19,7 +19,7 @@ Cargo.lock                  committed (215 crates), do NOT ignore
 rust-toolchain.toml         channel 1.100.1, musl targets, rustfmt + clippy
 .cargo/config.toml          rustflags -C link-self-contained=yes for both musl targets
 deny.toml                   cargo-deny 0.22.3 config (licence allowlist gate)
-.gitignore                  target/ only — Cargo.lock is COMMITTED
+.gitignore target/ only, Cargo.lock is COMMITTED
 LICENSE                     MIT (see §6 flag for Peter)
 README.md                   what it is, Phase 0 status, build/run/CI
 scripts/ci.sh               local CI (no remote yet, so no Actions run)
@@ -49,7 +49,7 @@ Total: **8 tests, 8 passed** (nextest, see §4).
 
 Pinned per plan §2.2; 0.x crates minor-pinned (`=0.30.2`, `=0.29.0`).
 Resolved versions are from `Cargo.lock` (3 Dec 2026). No pinned version
-was unavailable — nothing was substituted.
+was unavailable, nothing was substituted.
 
 | Crate | Pin in root Cargo.toml | Resolved in Cargo.lock |
 |---|---|---|
@@ -57,16 +57,16 @@ was unavailable — nothing was substituted.
 | crossterm | `=0.29.0` | 0.29.0 |
 | clap (derive) | `4` | 4.6.10 |
 | serde (+derive) | `1` | 1.0.229 |
-| serde_json | `1` | — not in lock yet (see note) |
-| tokio (rt-multi-thread, macros, process, fs, time, sync) | `1` | — not in lock yet (see note) |
+| serde_json | `1` |, not in lock yet (see note) |
+| tokio (rt-multi-thread, macros, process, fs, time, sync) | `1` |, not in lock yet (see note) |
 | anyhow | `1` | 1.0.105 |
 | tracing | `0.1` | 0.1.44 |
 | tracing-subscriber (env-filter, fmt) | `0.3` | 0.3.23 |
-| thiserror | `2` | — pin deferred to Phase 1 (see note) |
+| thiserror | `2` |, pin deferred to Phase 1 (see note) |
 
 NOT added (Phase 1, per plan): async-openai, rusqlite, tantivy, reqwest.
 
-**Note — pins without a consumer yet.** `tokio`, `serde_json` are pinned in
+**Note, pins without a consumer yet.** `tokio`, `serde_json` are pinned in
 `[workspace.dependencies]` but no Phase 0 member uses them, so cargo does
 not resolve them into `Cargo.lock` and emits 3 `unused workspace
 dependency` warnings (`tokio`, `serde`, `serde_json`) on every build. That
@@ -74,7 +74,7 @@ is expected Phase 0 noise, documented here rather than hidden: the pins
 stay (the task requires them pinned), members declare a dependency only
 when they use it, and the warnings disappear as Phase 1 slices consume
 them. `thiserror 2.x` is not even pinned yet: no member uses it, and an
-unused workspace pin would only add a fourth warning — it is added to
+unused workspace pin would only add a fourth warning, it is added to
 `[workspace.dependencies]` by Phase 1 slice 1.1 with the core error types
 (comment in root `Cargo.toml` says so). `thiserror 1.0.69` and `2.0.21`
 still appear in the lock as transitive deps of other crates.
@@ -101,7 +101,7 @@ cargo run -q -p defter-tui -- --smoke-test   # no TTY needed, exit 0
 
 ## 5. Verification outputs (verbatim, condensed)
 
-### cargo build (gnu, dev) — green
+### cargo build (gnu, dev): green
 
 ```text
 Finished `dev` profile [unoptimized + debuginfo] target(s) in 13.70s
@@ -109,7 +109,7 @@ Finished `dev` profile [unoptimized + debuginfo] target(s) in 13.70s
 
 (plus the 3 expected unused-workspace-dependency warnings, §3.)
 
-### cargo build --release --target x86_64-unknown-linux-musl — green
+### cargo build --release --target x86_64-unknown-linux-musl: green
 
 ```text
 Finished `release` profile [optimized] target(s) in 2m 48s
@@ -125,27 +125,27 @@ defter-driver: ELF 64-bit LSB pie executable, x86-64, static-pie linked, strippe
 ```
 
 Sizes (stripped musl release): `defter` 1,296,504 B; `defter-tui` 828,248 B;
-`defter-driver` 602,808 B — all far under the Phase 1 ≤15 MB target.
+`defter-driver` 602,808 B, all far under the Phase 1 ≤15 MB target.
 GNU release: `defter` 1,201,104 B; `defter-tui` 730,864 B;
 `defter-driver` 509,024 B.
 
-### cargo fmt --check — green (`FMT_OK`); cargo clippy -- -D warnings — green
+### cargo fmt --check: green (`FMT_OK`); cargo clippy -- -D warnings, green
 
 ```text
 Finished `dev` profile [unoptimized + debuginfo] target(s) in 3.00s
 ```
 
-### cargo test --workspace — 8 passed (also via nextest, below)
+### cargo test --workspace: 8 passed (also via nextest, below)
 
 ```text
-running 2 tests — test result: ok. 2 passed (defter-core)
-running 2 tests — test result: ok. 2 passed (defter-tui lib)
-running 1 test  — test result: ok. 1 passed  (defter-tui bin)
-running 2 tests — test result: ok. 2 passed (defter-cli bin)
-running 1 test  — test result: ok. 1 passed  (defter-driver bin)
+running 2 tests, test result: ok. 2 passed (defter-core)
+running 2 tests, test result: ok. 2 passed (defter-tui lib)
+running 1 test, test result: ok. 1 passed (defter-tui bin)
+running 2 tests, test result: ok. 2 passed (defter-cli bin)
+running 1 test, test result: ok. 1 passed (defter-driver bin)
 ```
 
-### cargo nextest run --workspace — 8/8 passed
+### cargo nextest run --workspace: 8/8 passed
 
 ```text
 Nextest run ID 70c7ebf0-f6da-4a8a-85e0-0210b6eb0fc8 with nextest profile: default
@@ -161,7 +161,7 @@ Nextest run ID 70c7ebf0-f6da-4a8a-85e0-0210b6eb0fc8 with nextest profile: defaul
      Summary [   0.048s] 8 tests run: 8 passed, 0 skipped
 ```
 
-### TUI smoke test — exit 0 (gnu dev, gnu release, and musl release binaries)
+### TUI smoke test: exit 0 (gnu dev, gnu release, and musl release binaries)
 
 ```text
 $ ./target/release/defter-tui --smoke-test
@@ -169,16 +169,16 @@ defter-tui smoke test ok: one frame drawn, terminal restored
 SMOKE_EXIT:0
 ```
 
-### CLI --help / --version — working
+### CLI --help / --version: working
 
 ```text
 $ ./target/release/defter --help
-DefterCode — a lean Rust coding agent
+DefterCode: a lean Rust coding agent
 Usage: defter [COMMAND]
 Commands:
   version  Show the core library description (Phase 0 stub)
   tui      Launch the full-screen TUI (Phase 0: empty TUI)
-  driver   Run agent-driver mode (Phase 0 stub — no protocol yet)
+  driver Run agent-driver mode (Phase 0 stub, no protocol yet)
   help     Print this message or the help of the given subcommand(s)
 $ ./target/release/defter --version
 defter 0.1.0
@@ -186,7 +186,7 @@ $ ./target/release/defter-driver --protocol-version
 driver protocol_version: 1
 ```
 
-### cargo audit — green (with a documented flag)
+### cargo audit: green (with a documented flag)
 
 ```text
 $ cargo audit --no-yanked
@@ -203,9 +203,9 @@ could not be completed in the allotted timeframe` errors (exit code was
 still 0, but the yanked verdict was not actually obtained). Yanked
 coverage is instead provided by `cargo deny check` (advisories: ok, below),
 which passed without registry timeouts. `scripts/ci.sh` records this and
-uses `--no-yanked` — it does not fake a yanked pass.
+uses `--no-yanked`: it does not fake a yanked pass.
 
-### cargo deny check — green, all four checks ok
+### cargo deny check: green, all four checks ok
 
 ```text
 advisories ok, bans ok, licenses ok, sources ok
@@ -215,12 +215,12 @@ DENY_EXIT:0
 Warnings only (do not fail the check): 7 `license-not-encountered`
 warnings for allowlisted licences no current crate uses (BSD-2/3-Clause,
 CC0-1.0, ISC, MPL-2.0, Unicode-DFS-2016, Unlicense) and 3 `duplicate`
-warnings (`syn` 2.0.119/3.0.10 — clap_derive moved to syn 3 while the
+warnings (`syn` 2.0.119/3.0.10, clap_derive moved to syn 3 while the
 ratatui/tracing derive stack is on syn 2; `windows-link`/`windows-sys`
-0.61/0.101 — Windows-only target deps). The allowlist is deliberately
+0.61/0.101, Windows-only target deps). The allowlist is deliberately
 kept broad for Phase 1 deps; tighten it if the warnings become noise.
 
-### Clean-room grep — no matches
+### Clean-room grep: no matches
 
 ```text
 == clean-room grep ==
@@ -230,12 +230,12 @@ clean-room grep: no matches
 Run with `-w` (word-boundary) over the tree, excluding `target/` and
 `Cargo.lock`. **Coordinator action:** the plan's §1.3 pattern as written
 (without `-w`) false-positives on ordinary words such as "frozen" and
-"synchronous" — the plan should be corrected to the `-w` form used here.
+"synchronous", the plan should be corrected to the `-w` form used here.
 `scripts/ci.sh` builds the pattern from string fragments so the script
 itself does not self-match (the first CI run failed exactly that way:
 the literal pattern in the script matched the script).
 
-### Full CI script — PASS
+### Full CI script: PASS
 
 ```text
 $ ./scripts/ci.sh
@@ -267,7 +267,7 @@ CI_EXIT:0
    ```
    Self-contained linking works for x86_64-musl but does not take effect
    for the aarch64 target here. aarch64 needs `cross` + a container engine
-   (none installed — slice 0.1 caveat 3) or CI. The target stays listed in
+   (none installed, slice 0.1 caveat 3) or CI. The target stays listed in
    `rust-toolchain.toml` (installed, slice 0.1); do not claim an aarch64
    binary exists.
 2. **No container engine, no musl-gcc** (slice 0.1 caveats, unchanged):
@@ -276,35 +276,35 @@ CI_EXIT:0
 3. **crates.io index is slow** (slice 0.1 caveat 1, unchanged): the first
    `cargo build` took ~3 min mostly on index/deps fetch; `cargo audit`'s
    yanked check times out (see §5). CI tools were therefore installed
-   from prebuilt GitHub release binaries, not `cargo install` — see §7.
+   from prebuilt GitHub release binaries, not `cargo install`: see §7.
 4. **`deny.toml` was rewritten for cargo-deny 0.22**: the keys `deny`,
    `default`, `copyleft` under `[licenses]` were removed upstream (PR
    #611); the first version of this file failed config validation and was
    replaced with the 0.22 schema (allowlist + confidence-threshold +
    exceptions). The allowlist is now the whole licence gate.
 5. **`.cargo/config.toml` correction**: there is no `link-self-contained`
-   config key — the first version of the file errored with `expected a
+   config key, the first version of the file errored with `expected a
    table, but found a string for target.x86_64-unknown-linux-musl.
    link-self-contained`. It is a rustc `-C` flag, now set via
    `rustflags = ["-C", "link-self-contained=yes"]` per musl target.
    (x86_64-musl builds only succeeded after this fix.)
-6. **Licence choice is MIT as the plan's clean-room default — FLAG FOR
+6. **Licence choice is MIT as the plan's clean-room default, FLAG FOR
    PETER TO CONFIRM AT PHASE 0 EXIT.** `LICENSE` is the standard MIT text,
    copyright Defter Technologies 2026. No other licence was invented.
 7. **Interactive TUI quit keys (q / Esc / Ctrl-C) were not exercised
-   live** — there is no interactive terminal in this environment. The
+   live**, there is no interactive terminal in this environment. The
    event-loop code paths are the standard crossterm key-match arms, and
    the smoke test + TestBackend frame test cover draw/restore; a live
    quit-key check belongs to the coordinator / `/qa` on a real terminal.
-8. **No GitHub Actions run exists** — there is no remote yet.
+8. **No GitHub Actions run exists**, there is no remote yet.
    `scripts/ci.sh` is the CI until a remote exists; the coordinator adds
    the Actions workflow then (it should just call `scripts/ci.sh`).
 
-## 7. CI tools (installed, pinned, prebuilt — no cargo install)
+## 7. CI tools (installed, pinned, prebuilt, no cargo install)
 
 Installed into `~/.cargo/bin` from official GitHub release binaries
 (GitHub downloads are fast here; `cargo install` stalls on the slow
-crates.io index — slice 0.1 caveat 4). Tarballs were downloaded to
+crates.io index, slice 0.1 caveat 4). Tarballs were downloaded to
 `/tmp/ci-tools/` (ephemeral; not kept).
 
 | Tool | Version | Source |
@@ -315,10 +315,10 @@ crates.io index — slice 0.1 caveat 4). Tarballs were downloaded to
 
 No `cargo install` was needed for any of them, so the index-slowness
 fallback in `scripts/ci.sh` (cargo test if nextest is missing) was never
-triggered — nextest is installed and CI uses it. The fallback stays in
+triggered, nextest is installed and CI uses it. The fallback stays in
 the script for machines without nextest.
 
-## 8. Files delivered (staging only — coordinator integrates)
+## 8. Files delivered (staging only, coordinator integrates)
 
 All under `~/workspace/scratch/deftercode-phase0-2026-12-03/slice-0.2-workspace/`:
 `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, `.cargo/config.toml`,

@@ -8,14 +8,14 @@ persistence only).
 
 Design source: `PROMPT_COMPARE.md` §3 (DefterCode's own prompt
 architecture, original wording) and plan §2.4/§3. All prompt wording in
-the code is written fresh for DefterCode (clean-room §1.3 — no prompt
+the code is written fresh for DefterCode (clean-room §1.3, no prompt
 text copied from any comparator, and no text from the comparison
 report's §1/§2 quotations).
 
 ## 1. The three tiers
 
 ```
-Tier 1 — STABLE (byte-identical across turns, cacheable)
+Tier 1: STABLE (byte-identical across turns, cacheable)
   Identity, output rules (terse by default, STE where you must act),
   working method, tool-use and safety summaries, budget rule,
   done-means checklist, tone calibration, tool definitions, skill
@@ -24,10 +24,10 @@ Tier 1 — STABLE (byte-identical across turns, cacheable)
   "1.1b.1") and SHA-256 hashed; the version + hash are recorded in
   every session's durable log (store ledger kind "prompt_version").
 
-Tier 2 — REPO (rebuilt when repo state changes, content-addressed)
+Tier 2: REPO (rebuilt when repo state changes, content-addressed)
   Layered instruction files (repo root → working directory, nearer
   overrides broader, one file per directory, combined size cap
-  32,000 chars — overflow is summarised into a digest, never silently
+  32,000 chars, overflow is summarised into a digest, never silently
   truncated), loaded skill bodies (progressive disclosure: L0 index
   always, full body only when loaded), environment facts (cwd,
   platform, git branch/status, date) in a labelled block with a
@@ -35,10 +35,10 @@ Tier 2 — REPO (rebuilt when repo state changes, content-addressed)
   timestamp; an item rendered without one is a bug, and a test
   asserts it.
 
-Tier 3 — VOLATILE (rebuilt every turn, kept small)
+Tier 3: VOLATILE (rebuilt every turn, kept small)
   Frozen memory snapshot (taken at session start; mid-session writes
   land in the store and take effect next session), identity context
-  (name, timezone, account identifiers — see §4), current task and
+  (name, timezone, account identifiers, see §4), current task and
   plan state, turn budget remaining, and the truncation digest as a
   first-class block (what was omitted from this prompt and why: cap
   hit, index budget, output bound).
@@ -48,17 +48,17 @@ Tier 3 — VOLATILE (rebuilt every turn, kept small)
 below it is dynamic. Tier 1 is never re-rendered mid-session; Tier 2
 is re-rendered only when its inputs change; Tier 3 is re-rendered
 every turn. On an OpenAI-compatible endpoint cache behaviour is
-provider-defined and therefore *not* budgeted — the benefit is
+provider-defined and therefore *not* budgeted, the benefit is
 structural (a stable prompt is a testable prompt), not a cost claim.
 
-## 2. Tier 1 — the stable block (§3.2)
+## 2. Tier 1: the stable block (§3.2)
 
 Headings and intent, in DefterCode's own fresh wording:
 
 1. **Identity.** What DefterCode is: a lean coding agent in the
    user's terminal, owned by the user, no cloud service behind it.
    A role, not a persona essay.
-2. **Output efficiency — terse by default, STE where you must act**
+2. **Output efficiency, terse by default, STE where you must act**
    (settled decision 1, final form). See §3 below.
 3. **Working method.** Read before writing; smallest correct change;
    run the relevant checks; report what was verified and what could
@@ -86,9 +86,9 @@ Headings and intent, in DefterCode's own fresh wording:
    stay terse when they are executing. Tone never overrides safety or
    accuracy, and never adds tokens to a turn that does not need them.
 
-## 3. Decision 1 — terse by default, STE where you must act
+## 3. Decision 1: terse by default, STE where you must act
 
-**Final form (Peter, 3 Dec 2026 ~18:40 WAT — this replaces both the
+**Final form (Peter, 3 Dec 2026 ~18:40 WAT, this replaces both the
 original "terse by default, expansive where the user must act"
 recommendation and the ~18:39 "always explanatory on any write"
 version, which was superseded before it reached the build):**
@@ -99,13 +99,13 @@ English (STE).
 STE is the prompt-writing standard for DefterCode:
 
 - **ASD-STE100, Issue 9 (Jan 2025)**, maintained by ASD (Aerospace,
-  Security and Defence Industries Association of Europe) — 53
+  Security and Defence Industries Association of Europe): 53
   writing rules in 9 sections, a dictionary of ~900 approved words
   each with one approved meaning and part of speech, ~1,200
   not-approved words with alternatives.
 - **Checkable rules implemented in code**
   (`prompt::ste_sentence_issues`, tested): approved words only (one
-  word, one meaning — a small project word list; the STE dictionary
+  word, one meaning, a small project word list; the STE dictionary
   is a licensed document obtained free by request from ASD/STEMG and
   is NOT reproduced here), active voice, one instruction per
   sentence, procedural sentences ≤ 20 words, descriptive sentences
@@ -117,17 +117,17 @@ STE is the prompt-writing standard for DefterCode:
   project lists, active voice, and one topic per paragraph. These are
   reviewed like code when Tier 1 wording changes.
 - The Tier 1 action-point wording itself must pass
-  `ste_sentence_issues` — a test asserts it.
+  `ste_sentence_issues`: a test asserts it.
 - **Token-cost trade-off:** STE text at action points costs more
   tokens than terse lines. Peter accepted it. The benchmark's
   first-request split measurement (§8) will show it. Do not try to
   offset the cost elsewhere.
 
-## 4. Decision 4 — identity context in, secrets out
+## 4. Decision 4: identity context in, secrets out
 
-**Final form (Peter, 3 Dec 2026 ~18:39 WAT — this OVERRIDES the
+**Final form (Peter, 3 Dec 2026 ~18:39 WAT, this OVERRIDES the
 "no personal data in the prompt" exclusion in the original brief
-and in §3.6 rule 3):** the prompt INCLUDES identity context —
+and in §3.6 rule 3):** the prompt INCLUDES identity context
 name, timezone, account identifiers. It is rendered as a Tier 3 identity-context block from
 the session's frozen memory snapshot.
 
@@ -141,22 +141,22 @@ rendering, and a test asserts a fixture containing both identity
 context and secrets renders the identity and omits every secret.
 
 **Risk this guards against:** the Claude Code email/PII leak
-precedent (public defect reports, Jul–Nov 2026): an account email
+precedent (public defect reports, Jul-Nov 2026): an account email
 injected into the system prompt, and email appearing in web-request
 headers. The failure was prompt content assembled without a
 secret/identity boundary enforced in code. DefterCode's boundary
 is enforced in code (`strip_secret_lines` + test) for exactly that
-reason — the model is never the enforcement point.
+reason, the model is never the enforcement point.
 
 ## 5. The settled decisions (all five, final forms)
 
 | # | Decision (Peter, 3 Dec 2026) | Status in v1 |
 |---|---|---|
 | 1 | Terse by default; fuller where you must act; at that point ALWAYS EXPLANATORY in ASD-STE100 STE (~18:40 WAT refinement) | Implemented (§3): Tier 1 output block + STE rules block + `ste_sentence_issues` + test |
-| 2 | Approval persistence ONE SESSION | Implemented: `safety::policy::SessionApprovals` — scrubbed patterns only, keyed by session id, in-memory + recorded in the session store ledger, expired at session end |
-| 3 | NO per-model prompt variants — ONE prompt, global and model-agnostic | Implemented by omission: one stable prompt for one model family. More variants can be scheduled for later versions (not in Phase 1) |
+| 2 | Approval persistence ONE SESSION | Implemented: `safety::policy::SessionApprovals`: scrubbed patterns only, keyed by session id, in-memory + recorded in the session store ledger, expired at session end |
+| 3 | NO per-model prompt variants, ONE prompt, global and model-agnostic | Implemented by omission: one stable prompt for one model family. More variants can be scheduled for later versions (not in Phase 1) |
 | 4 | Identity context INCLUDED (name, timezone, account identifiers); credentials/keys/tokens/secrets NEVER in the prompt | Implemented (§4): Tier 3 identity-context block + secret-shape scan + test |
-| 5 | Stable-tier token budget NOT guessed — set from the Phase 1 benchmark's first-request split measurement | Measurement hook implemented (§8); budget still `None` (honestly pending 1.8) |
+| 5 | Stable-tier token budget NOT guessed, set from the Phase 1 benchmark's first-request split measurement | Measurement hook implemented (§8); budget still `None` (honestly pending 1.8) |
 
 ## 6. Tool definitions (§3.4)
 
@@ -164,7 +164,7 @@ reason — the model is never the enforcement point.
   does, when to use it, when NOT to use it, and what it returns.
 - **Length cap: ≤ 500 characters per description, enforced in code**
   (`tools::MAX_TOOL_DESCRIPTION_CHARS`, `validate_tool_definitions`,
-  and a test asserting all 13 descriptions pass — a CI-visible
+  and a test asserting all 13 descriptions pass, a CI-visible
   assertion, not a comment).
 - **Behavioural test per tool:** a small classifier test over the
   definitions (no LLM call): for a task phrase, the intended tool's
@@ -172,14 +172,14 @@ reason — the model is never the enforcement point.
   neighbouring tool's description.
 - **Three-value outputs, kept separate.** `ToolResult` carries three
   things that must not be conflated:
-  - *Machine output* — `is_error`, `duration_ms`, `exit_code`,
+  - *Machine output*: `is_error`, `duration_ms`, `exit_code`,
     `timed_out`, `truncated`/`truncated_bytes`, `policy_rule`: for
     the harness/driver, never shown to the model as prose.
-  - *Model-facing content* — `content`: durable, bounded (head +
+  - *Model-facing content*: `content`: durable, bounded (head +
     tail with an explicit omission marker in the middle, and a path
     to the full output where one exists). A bound that is hit is
     reported, never hidden.
-  - *UI metadata* — the same `truncated`/`duration_ms`/`policy_rule`
+  - *UI metadata*: the same `truncated`/`duration_ms`/`policy_rule`
     fields, rendered by the TUI/driver for the user (e.g. "truncated,
     12,400 bytes omitted", "denied by rule X").
   Model-facing content is bounded; machine output is exact; UI
@@ -195,7 +195,7 @@ reason — the model is never the enforcement point.
   that prove it done). It is visible in the TUI (emitted as text)
   and survives a crash: reopening the store restores the latest
   plan. A plan agent (read-only) may draft it, but the plan is not
-  a permission boundary — the permission policy is.
+  a permission boundary, the permission policy is.
 - **Act by default, plan when it matters.** Assume the user wants
   the change made unless the intent clearly says otherwise (a
   question, a brainstorm, a plan request). For auth, payments,
@@ -277,7 +277,7 @@ reason — the model is never the enforcement point.
 - **No persona essay.** Identity is a role in a few lines.
 - **No per-model prompt variants in v1** (decision 3): one stable
   prompt for one model family, global and model-agnostic. More
-  variants can be scheduled for later versions — that is a roadmap
+  variants can be scheduled for later versions, that is a roadmap
   decision, not a Phase 1 build.
 - **No free-gateway or training-eligible default.** The prompt never
   names a free endpoint and never sends code to a training-eligible
@@ -296,7 +296,7 @@ reason — the model is never the enforcement point.
   (any-category regression means revert, not just an aggregate dip),
   and lands as a staged proposal, never hot-swapped into a live
   session. The held-out gating itself is Phase 2's frozen
-  evaluator — NOT built here; this slice documents the gate only.
+  evaluator, NOT built here; this slice documents the gate only.
 - **Eval set.** The seed eval set (approved v1) plus the per-skill
   benchmark prompts mined from failure traces. Mined prompts enter
   the evaluator only as a versioned evaluator bump by human

@@ -1,15 +1,15 @@
-# Permission Policy Schema — v1.0 FROZEN
+# Permission Policy Schema: v1.0 FROZEN
 
 **Contract:** `permission-policy` · **Version:** 1.0 · **Frozen:** 2026-12-03 (WAT)
-**Status:** FROZEN — see `CONTRACTS.md` for what requires a version bump.
-**Source in plan:** §2.5 (permissions — policy *plus* sandbox; language:
+**Status:** FROZEN, see `CONTRACTS.md` for what requires a version bump.
+**Source in plan:** §2.5 (permissions, policy *plus* sandbox; language:
 allow/ask/deny, last-match-wins, granular patterns, per-agent overrides;
 deny-by-default for destructive; `read` allow except secrets files;
 `plan` agent denies edits except Markdown plan files), §4.2 (driver
 approval flag), §2.5 (bash allowlist + approval gate, cwd pinning, env
 scrubbing, process-group kill).
 **File:** `permissions.toml` (TOML) under the config dir, or an inline
-`[permissions]` section of `config.toml` — the two forms are equivalent
+`[permissions]` section of `config.toml`: the two forms are equivalent
 and MUST NOT both be present (if both exist, startup fails with
 `PERMISSIONS_AMBIGUOUS`). Default policy name: `"default"`. File
 permissions `0600` recommended.
@@ -25,7 +25,7 @@ permissions `0600` recommended.
    a rule, and any destructive action (`write` outside the project,
    `edit` of a non-plan file by the `plan` agent, `bash` running a
    destructive command, any delete) defaults to `deny` unless a rule
-   explicitly allows it. `read` is the only default-allow family — and
+   explicitly allows it. `read` is the only default-allow family, and
    even it has the secrets-file exception (§4).
 3. **Fail closed.** A malformed or unloaded policy file means every
    `ask`/`deny` decision resolves to `deny` until the policy loads
@@ -33,7 +33,7 @@ permissions `0600` recommended.
    it cannot read.
 4. **Last match wins.** Rules are evaluated in file order; the LAST rule
    whose pattern matches the action decides. This is the frozen
-   evaluation order — there is no priority number, no specificity ranking.
+   evaluation order, there is no priority number, no specificity ranking.
 
 ## 2. Schema
 
@@ -46,12 +46,12 @@ the TOML document converted to JSON). The table below is normative.
 |---|---|---|---|
 | `policy_version` | integer | yes | MUST be `1`. Any other value → `PERMISSIONS_VERSION_UNSUPPORTED`. |
 | `policy_name` | string | yes | Human name, e.g. `"default"`. Reported in `initialize` capabilities as `approval_policy`. |
-| `default_action` | enum | no | Default `deny` for destructive families, `ask` otherwise — see §3. This key, if present, may only be `"ask"` or `"deny"`; `"allow"` here is a config error (a global default-allow is forbidden). |
+| `default_action` | enum | no | Default `deny` for destructive families, `ask` otherwise, see §3. This key, if present, may only be `"ask"` or `"deny"`; `"allow"` here is a config error (a global default-allow is forbidden). |
 | `[[rules]]` | array of tables | yes (≥1) | Ordered rule list. Evaluation is in array order; last match wins. |
 | `[agents.<name>]` | table (×0..n) | no | Per-agent overrides (§5). `<name>` is an agent id, e.g. `plan`, `foreground`, `learning_pass`, `driver`. |
 | `[sandbox]` | table | no | Sandbox settings (§6). |
 
-### 2.2 `[[rules]]` — one rule
+### 2.2 `[[rules]]`: one rule
 
 | Key | Type | Required | Rule |
 |---|---|---|---|
@@ -64,15 +64,15 @@ the TOML document converted to JSON). The table below is normative.
 
 **Semantics of the three actions (frozen):**
 
-- `allow` — run without asking. Recorded in the tool-call row.
-- `ask` — the driver/agent MUST obtain approval before running. In driver
+- `allow`: run without asking. Recorded in the tool-call row.
+- `ask`: the driver/agent MUST obtain approval before running. In driver
   mode this is the `approved` flag (§5.3 of the driver protocol):
   `approved: false` → denied (returned as `isError: true` with
   `data.error_code = "PERMISSION_DENIED"`); `approved: true` → runs, for
   THIS call only. In standalone mode `ask` pauses for the operator's
   decision in the TUI. An `ask` rule can never be satisfied by a config
-  default — only by a per-call approval.
-- `deny` — never runs. No flag, override, or per-call approval can
+  default, only by a per-call approval.
+- `deny`: never runs. No flag, override, or per-call approval can
   overturn a `deny` (the `approved: true` flag overrides `ask` only).
   A denied call is recorded (`status='denied'`, `policy_rule_id` set).
 
@@ -81,41 +81,41 @@ the TOML document converted to JSON). The table below is normative.
 Patterns are matched against a tool-specific match string. The pattern
 syntax is a **glob** (`*` any run, `?` one char, `**` across `/` for paths)
 plus an optional `!` prefix meaning "NOT this pattern" (negation applies
-to that rule's match only). Patterns are NOT regular expressions in v1 —
+to that rule's match only). Patterns are NOT regular expressions in v1
 regex support is a future minor bump, not a silent extension. A pattern
 that fails to parse is a config error naming the rule id.
 
 | Tool | Match string | Examples |
 |---|---|---|
 | `bash` | The command line as invoked (first token + arguments, single-spaced) | `git status*` (allow), `rm -rf *` (deny), `*curl*` (ask) |
-| `read` / `write` / `edit` | The target path, project-relative when inside the project, absolute otherwise | `src/**` (allow read), `*.env*` (ask — see §4), `/etc/**` (deny) |
+| `read` / `write` / `edit` | The target path, project-relative when inside the project, absolute otherwise | `src/**` (allow read), `*.env*` (ask, see §4), `/etc/**` (deny) |
 | `search` / `fetch` / `websearch` | The query / URL | `https://docs.*` (allow fetch) |
 | `git` | The git subcommand + args | `git status*`, `git diff*` (allow); `git push*` (ask); `git reset --hard*` (deny) |
-| `question` / `task` / `skill` / `session_search` | The tool name (pattern usually omitted) | — |
+| `question` / `task` / `skill` / `session_search` | The tool name (pattern usually omitted) | - |
 
 **Destructive-command list (frozen minimum):** the following `bash`
 patterns MUST be denied unless a later, explicit, commented `allow` rule
 names them (last-match-wins means the operator can still allow a specific
-one deliberately — the default below is what ships when the operator writes
+one deliberately, the default below is what ships when the operator writes
 no rule): `rm -rf *`, `rm -r *`, `mkfs*`, `dd *of=/dev/*`, `shutdown*`,
 `reboot*`, `chmod -R 777 *`, `chown -R *`, `* > /dev/sd*`, `curl * | sh`,
 `wget * | sh`, `* | sudo *`, `sudo *`. This list is the shipped default
-policy's content, not a code constant — the operator's file is
+policy's content, not a code constant, the operator's file is
 authoritative, and `defter config check` warns (does not fail) when a
 shipped-list pattern has no covering rule.
 
 ### 2.4 The secrets-file rule (frozen)
 
 - **Any `read` / `write` / `edit` / `search` targeting a secrets file is
-  `ask`, at minimum, regardless of other rules** — unless a rule explicitly
+  `ask`, at minimum, regardless of other rules**, unless a rule explicitly
   denies it (deny wins by last-match, so a later deny still denies).
 - Secrets-file match: any path whose basename matches `*.env*`
-  (covers `.env`, `.env.local`, `foo.env`, `.envrc` is NOT matched —
+  (covers `.env`, `.env.local`, `foo.env`, `.envrc` is NOT matched
   only the `*.env*` glob), OR whose basename is in the frozen list
   (`credentials*`, `*secret*`, `*.pem`, `*.key`, `id_rsa*`), OR that lies
   under `~/.ssh/`, `~/.aws/`, `~/.gnupg/`, `~/.netrc`.
 - The rule is implemented as a **built-in first rule** (evaluated before
-  the operator's rules, but still subject to last-match-wins — an operator
+  the operator's rules, but still subject to last-match-wins, an operator
   rule AFTER it can still allow or deny; an operator rule cannot silently
   remove it, because the built-in rule is always present in the evaluated
   list). Its rule id is `"builtin-secrets-file"` and it appears in
@@ -151,12 +151,12 @@ Rules:
   rule can therefore narrow (or, deliberately, widen) a global rule for
   that agent only.
 - An agent override can NEVER turn a global `deny` into an `allow` for a
-  destructive action — a `deny` in the global list is a floor. (It CAN
+  destructive action, a `deny` in the global list is a floor. (It CAN
   turn a global `allow` into `ask`/`deny` for that agent.) Violation →
   config error naming the agent and rule.
 - Agent names are free-form ids; unknown agent names in config are an
   error only if the binary is asked to run as that agent and no such agent
-  exists — otherwise they are ignored with a warning.
+  exists, otherwise they are ignored with a warning.
 - The `plan` agent's shipped default (above) is part of the frozen default
   policy file shipped in `examples/permissions.example.toml`.
 
@@ -181,11 +181,11 @@ agent rules):
 | `read`, `search` (non-secrets paths) | `allow` |
 | `session_search`, `question`, `skill` (read side) | `allow` |
 | Everything else (`write`, `edit`, `bash`, `git` mutating, `fetch`, `websearch`, `task`, `skill` write side) | `deny` |
-| Any action touching a secrets file (§2.4) | `ask` (built-in rule fires, so this row is reached only if the built-in is somehow absent — it never is) |
+| Any action touching a secrets file (§2.4) | `ask` (built-in rule fires, so this row is reached only if the built-in is somehow absent, it never is) |
 
 `default_action` in the file may tighten (not loosen) these defaults:
 setting it to `"ask"` makes unmatched non-read actions `ask` instead of
-`deny` — that is a LOOSENING of the destructive default and is therefore
+`deny`: that is a LOOSENING of the destructive default and is therefore
 a config error. Setting it to `"deny"` is allowed (it is already the
 default for destructive actions; it additionally makes unmatched `read`
 actions `deny`, which is a valid hardened posture). In short: the only
@@ -205,7 +205,7 @@ permitted value with any effect is `"deny"`.
 
 ## 5. Example policy
 
-`examples/permissions.example.toml` — the shipped default: `read`/`search`
+`examples/permissions.example.toml`: the shipped default: `read`/`search`
 allow (secrets → ask via the built-in rule), `write`/`edit` ask inside the
 project and deny outside it, destructive `bash` patterns denied (§2.3),
 `git push` ask, `plan` agent overrides as in §2.5.
@@ -213,12 +213,12 @@ project and deny outside it, destructive `bash` patterns denied (§2.3),
 ## 6. What is deliberately NOT frozen here
 
 - Regex patterns (glob only in v1).
-- The sandbox backend implementations (Phase 1, slice 1.7 — this contract
+- The sandbox backend implementations (Phase 1, slice 1.7, this contract
   freezes only the config surface and the fail-closed posture).
 - Network sandboxing for tool processes beyond the `network` flag.
 - Approval UX in the TUI for standalone `ask` (Phase 1, slice 1.2).
 
-## 7. Phase 1 implementation notes (slice 1.7 — NOT frozen)
+## 7. Phase 1 implementation notes (slice 1.7, NOT frozen)
 
 How the frozen contract above is implemented in `defter-core`
 (`crates/defter-core/src/safety/`). This section records readings and
@@ -238,7 +238,7 @@ future contract bump may supersede any item here.
 | Diff review | `safety::DiffReview::render(&FileDiff) -> String` (unified diff, 3 lines context); the approve/deny outcome is `safety::ReviewOutcome`, decided by the TUI/driver, never by the renderer. |
 
 Every decision is logged via `tracing::info!` with `tool`, `args`
-(truncated to 512 chars — never file contents), `decision`, `reason`,
+(truncated to 512 chars, never file contents), `decision`, `reason`,
 `rule_id`. Nothing in this module writes to stdout.
 
 ### 7.2 Readings taken where the frozen text is ambiguous
@@ -250,7 +250,7 @@ Every decision is logged via `tracing::info!` with `tool`, `args`
   both fail validation.
 - **`.envrc` is NOT a secrets file.** §2.4 says the `*.env*` glob covers
   `.env`, `.env.local`, `foo.env`, and explicitly that `.envrc` is NOT
-  matched — but a literal `*.env*` glob WOULD match `.envrc`. The
+  matched, but a literal `*.env*` glob WOULD match `.envrc`. The
   implementation follows the explicit statement: the env check is a
   literal test (`.env`, `.env.*`, `*.env`, `*.env.*`), not the bare glob.
   If a future bump wants the literal glob, this note is the place to
@@ -265,14 +265,14 @@ Every decision is logged via `tracing::info!` with `tool`, `args`
 - **Glob mode depends on the tool.** For `read`/`write`/`edit`, `*`
   never crosses `/` (only `**` does); for `bash`/`git`/`fetch`/
   `websearch`/`search` the match string is a command line or query, so
-  `*` crosses `/` — otherwise `rm -rf *` would not match `rm -rf /`.
+  `*` crosses `/`: otherwise `rm -rf *` would not match `rm -rf /`.
 
 ### 7.3 Shipped-default fix: blanket allows vs the built-in secrets rule
 
 The example file as frozen had `read-project` allow `read` with pattern
 `**` and `search-project` allow `search` with no pattern. Under
 last-match-wins the built-in secrets rule (evaluated FIRST, §2.4) is
-overridden by those later allows, so a `.env` read was ALLOWED — the
+overridden by those later allows, so a `.env` read was ALLOWED, the
 opposite of what §5 promises ("secrets → ask via the built-in rule").
 Slice 1.7 fixed the shipped default only (the frozen contract text is
 unchanged): both rules now use pattern `!*.env*`, so everything except
@@ -284,7 +284,7 @@ Residual gap, recorded honestly: the `!*.env*` guard covers only the
 `*secret*`, `*.pem`, `*.key`, `id_rsa*`, `~/.ssh/*`, …) are still
 overridden by a blanket `read` allow in the shipped default, because one
 glob cannot express "everything except all of these". A v1.1 contract
-bump should close this — e.g. an explicit per-rule
+bump should close this, e.g. an explicit per-rule
 `secrets_override: true` flag, or evaluating the built-in rule last for
 rules that do not explicitly name a secrets pattern.
 
@@ -309,10 +309,10 @@ rules that do not explicitly name a secrets pattern.
   `--die-with-parent`, `--unshare-net` when `network = deny`); when
   `bwrap` is unavailable it returns the plain command and logs a
   warning. Callers that must deny rather than run unsandboxed check
-  `Sandbox::child_sandbox_available()` first — the fail-closed posture
+  `Sandbox::child_sandbox_available()` first, the fail-closed posture
   of §2.6 is enforced by the caller, not by this module's reporting.
 - `try_enter` is process-wide and irreversible: call it once, early, in
-  a process whose only job is the sandboxed work — never in the test
+  a process whose only job is the sandboxed work, never in the test
   runner or another long-lived process.
 
 ### 7.5 Policy-default reconciliation (slice 1.5, 3 Dec 2026)
@@ -320,8 +320,8 @@ rules that do not explicitly name a secrets pattern.
 **The problem.** The frozen §3 default denies every unmatched tool.
 That is the right posture for destructive actions, but the shipped
 default policy (this file's example) then denied ordinary
-non-destructive work the plan §2.5 wording requires to run — "deny/ask
-for destructive actions; `read` is allow except secrets" — and that the
+non-destructive work the plan §2.5 wording requires to run, "deny/ask
+for destructive actions; `read` is allow except secrets", and that the
 slice 1.3 tool registry's tests depend on: plain `bash` (`ls`, `echo`,
 `cargo test`), `git status` / `git diff`, `fetch`, `websearch`, `task`,
 `mcp` all denied with "no rule matched". The registry therefore shipped
@@ -332,7 +332,7 @@ with a local permissive stub gate (`tools/policy.rs`) and the swap to
 **The decision.** Reconcile in the SHIPPED DEFAULT POLICY (data, not
 code): add explicit allow/ask rules for ordinary non-destructive use,
 with every destructive deny placed AFTER the allows so
-last-match-wins keeps the denies. Nothing in the frozen §1–§6 text
+last-match-wins keeps the denies. Nothing in the frozen §1-§6 text
 changes; the §3 per-family defaults are untouched, so an operator who
 deletes these rules gets the strict deny-by-default behaviour back.
 The swap itself is mechanical: `ToolRegistry::dispatch` now calls
@@ -343,7 +343,7 @@ and `tools/policy.rs` shrinks to what `bash`/`search` still need
 
 **Rules added to `examples/permissions.example.toml`, in file order:**
 
-- `bash-allow` — `allow`, tool `bash`, no pattern (matches every shell
+- `bash-allow`: `allow`, tool `bash`, no pattern (matches every shell
   call), placed before all bash denies. The frozen §2.3 destructive
   list is then spelled out as deny rules AFTER it, so each still wins:
   `bash-deny-rm-r` (`rm -r *`), `bash-deny-mkfs` (`mkfs*`),
@@ -357,22 +357,22 @@ and `tools/policy.rs` shrinks to what `bash`/`search` still need
   `bash-pipe-to-shell-deny` (`* | sh`) are kept as the first and last
   of that deny block.
 - `git-status-allow`, `git-diff-allow`, `git-log-allow`,
-  `git-branch-allow`, `git-show-allow` — `allow` for the read-only
+  `git-branch-allow`, `git-show-allow`: `allow` for the read-only
   subcommands (`git status*` etc.); `git-add-ask`, `git-commit-ask`,
   `git-push-ask`, `git-pull-ask`, `git-fetch-ask`, `git-stash-ask`,
-  `git-reset-ask` — `ask` for mutating subcommands; `git-hard-reset-deny`
+  `git-reset-ask`: `ask` for mutating subcommands; `git-hard-reset-deny`
   (`git reset --hard*`) sits after the reset ask so it wins for
   `--hard`. Unlisted subcommands (e.g. `checkout`, `merge`, `rebase`)
   still deny by default. The gate normalises the `git` call's arguments
   to the contract's match string (`git <subcommand> <args>`) before
   deciding, because the registry passes the subcommand in a
   `subcommand` field the policy matcher does not read (see below).
-- `fetch-allow`, `websearch-allow` — `allow` (read-only network reads;
+- `fetch-allow`, `websearch-allow`: `allow` (read-only network reads;
   the websearch tool still requires its own provider key).
-- `task-allow`, `mcp-allow` — `allow` (bounded sub-loop / allowlisted
+- `task-allow`, `mcp-allow`: `allow` (bounded sub-loop / allowlisted
   MCP servers; depth, budgets, and server allowlists are enforced by
   those tools themselves).
-- `edit-outside-deny` — `deny`, tool `edit`, pattern `/**`, mirroring
+- `edit-outside-deny`: `deny`, tool `edit`, pattern `/**`, mirroring
   the pre-existing `write-outside-deny` (the stub gate denied
   outside-project edits; the shipped policy did not).
 - `read-secrets-credentials` (`credentials*`), `read-secrets-secret`
@@ -380,18 +380,18 @@ and `tools/policy.rs` shrinks to what `bash`/`search` still need
   (`*.key`), `read-secrets-id-rsa` (`id_rsa*`),
   `read-secrets-ssh` (`**/.ssh/**`), `read-secrets-aws`
   (`**/.aws/**`), `read-secrets-gnupg` (`**/.gnupg/**`),
-  `read-secrets-netrc` (`**/.netrc`) — `ask`, tool `read`, placed
+  `read-secrets-netrc` (`**/.netrc`): `ask`, tool `read`, placed
   AFTER `read-project` so last-match-wins lets the ask win over the
   earlier allow. This closes the §7.3 residual gap for `read`: the
   blanket read allow no longer overrides the §2.4 secrets patterns
   other than `*.env*` (which the `!*.env*` guard and the built-in rule
   already cover). `write`/`edit` of secrets files were already `ask`
   via `write-project-ask` / `edit-project-ask`, so no rules were needed
-  there; `search` is unchanged (a search query is not a path — the
+  there; `search` is unchanged (a search query is not a path, the
   query-side secrets behaviour is still the built-in rule as overridden
   by `search-project`, and stays a known limitation).
 
-**Known interaction — `git` match strings.** The safety matcher's
+**Known interaction, `git` match strings.** The safety matcher's
 `git` branch reads the `command`/`cmd` argument (or an `args` array),
 not the registry's `subcommand` field, so a raw
 `{"subcommand": "status"}` call produced the match string `"git"` and
@@ -409,6 +409,6 @@ outside the project is denied by rule, not just by default; unlisted
 pattern, and any action while the policy is unloaded (fail-closed).
 `read` of a secrets file asks; `write`/`edit` inside the project ask;
 mutating `git` asks. The `approved` flag overrides `ask` only, never
-`deny` — unchanged.
+`deny`: unchanged.
 
 

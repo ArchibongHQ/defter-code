@@ -1,11 +1,11 @@
-# Provider Config Schema — v1.0 FROZEN
+# Provider Config Schema: v1.0 FROZEN
 
 **Contract:** `provider-config` · **Version:** 1.0 · **Frozen:** 2026-12-03 (WAT)
-**Status:** FROZEN — see `CONTRACTS.md` for what requires a version bump.
+**Status:** FROZEN, see `CONTRACTS.md` for what requires a version bump.
 **Source in plan:** §2.6 (provider), §2.2 (config row), §4.1 (standalone mode),
 §4.2 (driver fail-closed), §2.5/§3.1 (budgets, triggers).
 **File:** `config.toml`, located per §2.7 of the plan (XDG config or
-`~/.deftercode/` — location decided in Phase 0 by the coordinator; this
+`~/.deftercode/`: location decided in Phase 0 by the coordinator; this
 contract freezes the *contents*, not the path). File permissions MUST be
 `0600` if it ever holds a key reference; in practice it holds NO keys at all
 (§4), so `0600` is still recommended.
@@ -46,12 +46,12 @@ below is normative; the schema file is a validation aid.
 | `[triggers]` | table | no | Learning-loop trigger thresholds (§4). Defaults apply when absent. |
 | `[paths]` | table | no | Optional overrides for data/config/skill directories (§5). |
 
-### 2.2 `[providers.<name>]` — one provider row
+### 2.2 `[providers.<name>]`: one provider row
 
 | Key | Type | Required | Rule |
 |---|---|---|---|
-| `base_url` | string (URL) | yes | HTTPS URL of the provider's OpenAI-compatible base (no trailing path beyond the version prefix the provider documents, e.g. `https://api.example.test/v1`). `http://` is allowed ONLY for loopback hosts (`localhost`, `127.0.0.1`, `::1`) — local model servers. Any other `http://` URL is a config error. No URL may embed credentials (`https://user:pass@…` is rejected). |
-| `model` | string | yes | Model ID as the provider names it, e.g. `muse-spark-1.3`. Free-form, ≤128 chars. DefterCode sends it verbatim; it does not validate it against a catalog at runtime (no runtime model catalog — plan §1.3). |
+| `base_url` | string (URL) | yes | HTTPS URL of the provider's OpenAI-compatible base (no trailing path beyond the version prefix the provider documents, e.g. `https://api.example.test/v1`). `http://` is allowed ONLY for loopback hosts (`localhost`, `127.0.0.1`, `::1`), local model servers. Any other `http://` URL is a config error. No URL may embed credentials (`https://user:pass@…` is rejected). |
+| `model` | string | yes | Model ID as the provider names it, e.g. `muse-spark-1.3`. Free-form, ≤128 chars. DefterCode sends it verbatim; it does not validate it against a catalog at runtime (no runtime model catalog, plan §1.3). |
 | `surface` | enum | yes | `"responses"` or `"chat-completions"`. Recorded, never auto-detected (§1.3). |
 | `api_key_env` | string | yes | Name of the environment variable holding this provider's key, e.g. `DEFTER_API_KEY` or `EXAMPLE_PROVIDER_API_KEY`. MUST match `^[A-Z][A-Z0-9_]*_API_KEY$`. The variable's *value* is never written in this file. If the variable is unset/empty at startup, the provider is **unavailable** (not a startup failure): it is listed as unavailable in logs and any attempt to use it returns `PROVIDER_KEY_MISSING`. The default provider being unavailable IS a startup failure for standalone mode (nothing to call), but NOT for driver mode (driver mode needs no provider at all). |
 | `timeout_ms` | integer | no | Per-request HTTP timeout. Default `120000`, min `1000`, max `600000`. |
@@ -69,10 +69,10 @@ recognised; a provider row pointing at a variable that does not end in
 `https://api.meta.ai/v1` with model `muse-spark-1.3` (fast) /
 `muse-wonder-1.0` (hard) is the plan's own example and is the only real
 provider endpoint named in this contract. Every other provider in the
-example file uses placeholder hosts (`api.example.test`) — see
+example file uses placeholder hosts (`api.example.test`): see
 `examples/config.example.toml`.
 
-### 2.3 `[caps]` — spend and execution caps
+### 2.3 `[caps]`: spend and execution caps
 
 All caps are per the stated scope; hitting one is a hard stop (§1.4).
 `0` means "no cap" ONLY where the table says so; otherwise `0` is invalid.
@@ -81,10 +81,10 @@ All caps are per the stated scope; hitting one is a hard stop (§1.4).
 |---|---|---|---|
 | `max_tokens_per_session` | integer | `0` (uncapped) | Input + output tokens, all calls in one session. `0` = uncapped. |
 | `max_tokens_per_day` | integer | `0` (uncapped) | Input + output tokens per UTC calendar day, across sessions. `0` = uncapped. |
-| `max_tool_calls_per_session` | integer | `1000` | Min `1`. Applies in BOTH modes (driver mode included — the LLM-token caps do not apply there, this one does). |
+| `max_tool_calls_per_session` | integer | `1000` | Min `1`. Applies in BOTH modes (driver mode included, the LLM-token caps do not apply there, this one does). |
 | `max_wall_clock_ms_per_session` | integer | `3600000` (1 h) | Min `60000`. Applies in both modes. |
 | `max_tool_calls_per_day` | integer | `0` (uncapped) | Across sessions per UTC day. |
-| `max_cost_usd_per_day` | number | `0` (uncapped) | Estimated USD/day from recorded usage × the provider's price table (price table is operator-supplied in Phase 1; until it exists this cap is unenforceable and MUST be left `0` — setting it without a price table is a config error). |
+| `max_cost_usd_per_day` | number | `0` (uncapped) | Estimated USD/day from recorded usage × the provider's price table (price table is operator-supplied in Phase 1; until it exists this cap is unenforceable and MUST be left `0`, setting it without a price table is a config error). |
 | `max_output_bytes_per_tool_call` | integer | `204800` (~200 KB) | Min `1024`, max `1048576` (1 MiB). The global tool-output cap (§6.3 of the driver protocol). Per-tool overrides live in the tool registry, not here. |
 | `max_context_tokens` | integer | `0` (use provider default) | Context-window ceiling the harness plans against (compaction threshold derives from it). `0` = ask the provider / fall back to the surface default in Phase 1. |
 
@@ -93,10 +93,10 @@ cached/uncached, reasoning) is recorded per turn in SQLite, split by system
 prompt / skill index / tool definitions / user / output (plan §2.6). The
 system-prompt + tool-definition subtotal is the harness "tax".
 
-### 2.4 `[triggers]` — learning-loop trigger thresholds
+### 2.4 `[triggers]`: learning-loop trigger thresholds
 
 These thresholds belong in config (not code) so the operator can tune the
-loop's cost without a rebuild. They are *thresholds only* — the loop itself
+loop's cost without a rebuild. They are *thresholds only*: the loop itself
 ships in Phase 2; Phase 1 code MUST read them but MUST NOT act on them
 except to record "review due" state.
 
@@ -111,7 +111,7 @@ except to record "review due" state.
 | `curator_interval_days` | integer | `7` | Curator run when idle AND `last_run_at` older than N days AND idle ≥ 2 h. Min `1`. |
 | `curator_idle_hours` | integer | `2` | Min `1`. |
 
-### 2.5 `[paths]` — directory overrides
+### 2.5 `[paths]`: directory overrides
 
 | Key | Type | Default | Rule |
 |---|---|---|---|
@@ -134,7 +134,7 @@ Relative paths are resolved against the process cwd and then canonicalised.
 3. `default_provider` naming a missing table → error.
 4. Duplicate provider names (TOML forbids this structurally) → parse error.
 5. Any key-like field holding a non-empty value (`api_key`, `apiKey`,
-   `token`, `secret`, `password`, `bearer` — case-insensitive substring
+   `token`, `secret`, `password`, `bearer`: case-insensitive substring
    match on the key name, excluding `api_key_env` which holds a *name*,
    not a value) → error `CONFIG_CONTAINS_SECRET`. This check runs before
    any other validation so a secret is never logged as part of a larger
@@ -157,25 +157,25 @@ Relative paths are resolved against the process cwd and then canonicalised.
 - Key rotation: no in-file mechanism. Rotate by changing the environment
   variable; DefterCode picks it up on next use (§4, first bullet).
 - The Secure Vault flow (operator supplies the key) is out of scope for
-  this contract — the contract only states where the key is read FROM.
+  this contract, the contract only states where the key is read FROM.
 
 ## 5. Example config
 
-`examples/config.example.toml` — commented, placeholder values only, no
+`examples/config.example.toml`: commented, placeholder values only, no
 real keys. The Meta Model API row is the plan's own example; all other
 providers are `api.example.test` placeholders. Copying the example verbatim
 is a valid config that starts (standalone mode will report the default
-provider unavailable until `DEFTER_API_KEY` is set — by design).
+provider unavailable until `DEFTER_API_KEY` is set, by design).
 
 ## 6. What is deliberately NOT frozen here
 
 - The price table for `max_cost_usd_per_day` (Phase 1, with the provider
-  implementation — until it exists the cap must stay `0`).
+  implementation, until it exists the cap must stay `0`).
 - The exact XDG-vs-`~/.deftercode` location decision (Phase 0 coordinator;
   this contract freezes contents, and the `[paths]` overrides that let an
   operator move them).
 - Per-model capability flags (e.g. "this model supports native tool
-  calling vs code-mode") — Phase 1, slice 1.1, as a provider-row extension
+  calling vs code-mode"): Phase 1, slice 1.1, as a provider-row extension
   (minor bump, see `CONTRACTS.md`).
 - Gateway/voice/desktop settings (later phases; separate config sections,
   separate minor bumps).
